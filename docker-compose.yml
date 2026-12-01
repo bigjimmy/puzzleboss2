@@ -38,11 +38,6 @@ services:
     volumes:
       - ./scripts/setup-mysql-ssl.sh:/setup-mysql-ssl.sh:ro
       - mysql_certs:/certs
-    depends_on:
-      mysql:
-        condition: service_healthy
-    networks:
-      - puzzleboss
     restart: "no"
 
   redis:
