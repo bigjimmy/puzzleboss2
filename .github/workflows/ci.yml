@@ -19,6 +19,7 @@ jobs:
   unit-tests:
     name: Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: github.repository == 'bigjimmy/puzzleboss2'
 
     steps:
@@ -40,6 +41,7 @@ jobs:
   api-integration-tests:
     name: API Integration Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: unit-tests
     if: github.repository == 'bigjimmy/puzzleboss2'
 
@@ -66,7 +68,7 @@ jobs:
         run: |
           echo "Waiting for app to be ready..."
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:5000/apidocs > /dev/null 2>&1; then
+            if curl -sf --max-time 5 http://localhost:5000/apidocs > /dev/null 2>&1; then
               echo "App is ready!"
               break
             fi
@@ -74,7 +76,7 @@ jobs:
             sleep 5
           done
           # Final check — fail loudly if still not up
-          curl -sf http://localhost:5000/apidocs > /dev/null || (echo "App failed to start" && docker compose logs && exit 1)
+          curl -sf --max-time 5 http://localhost:5000/apidocs > /dev/null || (echo "App failed to start" && docker compose logs && exit 1)
 
       - name: Run API integration tests
         run: |
@@ -107,6 +109,7 @@ jobs:
   ui-tests:
     name: UI Tests (Playwright)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: unit-tests
     if: github.repository == 'bigjimmy/puzzleboss2'
 
@@ -133,14 +136,14 @@ jobs:
         run: |
           echo "Waiting for app to be ready..."
           for i in $(seq 1 30); do
-            if curl -sf http://localhost:5000/apidocs > /dev/null 2>&1; then
+            if curl -sf --max-time 5 http://localhost:5000/apidocs > /dev/null 2>&1; then
               echo "App is ready!"
               break
             fi
             echo "Attempt $i/30 - not ready yet, waiting 5s..."
             sleep 5
           done
-          curl -sf http://localhost:5000/apidocs > /dev/null || (echo "App failed to start" && docker compose logs && exit 1)
+          curl -sf --max-time 5 http://localhost:5000/apidocs > /dev/null || (echo "App failed to start" && docker compose logs && exit 1)
 
       - name: Run UI tests
         run: |
