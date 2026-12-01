@@ -111,7 +111,7 @@ def seed():
     statuses = [s["name"] for s in api("GET", "/huntinfo").get("statuses", [])]
     print(f"  statuses: {statuses}")
 
-    for name in ("Atrium", "Boiler Room", "Catacombs"):
+    for name in ("Atrium", "BoilerRoom", "Catacombs"):
         api("POST", "/rounds", json={"name": name})
     rounds = {r["name"]: r["id"] for r in api("GET", "/rounds").get("rounds", [])}
 
@@ -126,10 +126,10 @@ def seed():
     for i, status in enumerate(statuses):
         puzzle(f"Status{i:02d}", "Atrium")
     puzzle("AtriumMeta", "Atrium", ismeta=1)
-    puzzle("LongNamedPuzzleThatOverflowsItsColumn", "Boiler Room")
-    puzzle("Commented", "Boiler Room")
-    puzzle("Tagged", "Boiler Room")
-    puzzle("Mine", "Boiler Room")
+    puzzle("LongNamedPuzzleThatOverflowsItsColumn", "BoilerRoom")
+    puzzle("Commented", "BoilerRoom")
+    puzzle("Tagged", "BoilerRoom")
+    puzzle("Mine", "BoilerRoom")
     puzzle("CatacombsMeta", "Catacombs", ismeta=1)
     puzzle("CatacombsOne", "Catacombs")
 
