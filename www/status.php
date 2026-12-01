@@ -9,7 +9,7 @@ $solver = getauthenticatedsolver();
     <title>Hunt Status Overview</title>
     <link rel="stylesheet" href="./pb-ui.css">
 </head>
-<body class="status-page">
+<body class="app-page">
     <div id="app">
         <div class="status-header">
             <h1>Hunt Status Overview</h1>
@@ -157,7 +157,7 @@ $solver = getauthenticatedsolver();
                 <h3>Column Visibility</h3>
             </div>
             <div class="info-box-content" v-show="showColumnVisibility">
-                <div class="controls-section" style="flex-wrap: wrap;">
+                <div class="controls-section">
                     <div class="filter" :class="{ active: visibleColumns.round }" @click="visibleColumns.round = !visibleColumns.round">Round <input type="checkbox" :checked="visibleColumns.round" @change="visibleColumns.round = !visibleColumns.round" @click.stop /></div>
                     <div class="filter" :class="{ active: visibleColumns.status }" @click="visibleColumns.status = !visibleColumns.status">Status <input type="checkbox" :checked="visibleColumns.status" @change="visibleColumns.status = !visibleColumns.status" @click.stop /></div>
                     <div class="filter" :class="{ active: visibleColumns.doc }" @click="visibleColumns.doc = !visibleColumns.doc">Doc (📊) <input type="checkbox" :checked="visibleColumns.doc" @change="visibleColumns.doc = !visibleColumns.doc" @click.stop /></div>
@@ -204,7 +204,7 @@ $solver = getauthenticatedsolver();
                         <a :href="'editpuzzle.php?pid=' + puzzle.id" target="_blank" class="gear-icon" data-tooltip="Edit puzzle">⚙️</a>
                     </td>
                     <td :class="{ 'hidden-column': !visibleColumns.round }">{{ getRoundName(puzzle.id) }}</td>
-                    <td class="name-col" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
+                    <td class="col-name" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
                     <td :data-tooltip="'Status: ' + statusEdits[puzzle.id]" :class="{ 'hidden-column': !visibleColumns.status }">
                         <select v-model="statusEdits[puzzle.id]" @change="updateStatus(puzzle.id)">
                             <option v-for="status in selectableStatuses" :key="status.name || status" :value="status.name || status" :title="status.name || status">
@@ -215,13 +215,13 @@ $solver = getauthenticatedsolver();
                     <td :class="{ 'hidden-column': !visibleColumns.doc }"><a :href="safeUrl(puzzle.drive_uri)" target="_blank" data-tooltip="Spreadsheet">📊</a></td>
                     <td :class="{ 'hidden-column': !visibleColumns.sheetcount }">{{ puzzle.sheetcount || 0 }}</td>
                     <td :class="{ 'hidden-column': !visibleColumns.chat }"><a :href="safeUrl(puzzle.chat_channel_link)" target="_blank" data-tooltip="Discord">🗣️</a></td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
                         <div v-for="solver in formatSolvers(puzzle.cursolvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.solvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.solvers }">
                         <div v-for="solver in formatSolvers(puzzle.solvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="location-col" :class="{ 'hidden-column': !visibleColumns.location }">
+                    <td class="col-location" :class="{ 'hidden-column': !visibleColumns.location }">
                         <div v-if="puzzle.xyzloc" class="cell-display">{{ puzzle.xyzloc }}</div>
                         <div class="inline-group">
                             <input type="text"
@@ -233,8 +233,8 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td class="tags-col" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
-                    <td class="comment-col" :class="{ 'hidden-column': !visibleColumns.comment }">
+                    <td class="col-tags" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
+                    <td class="col-comment" :class="{ 'hidden-column': !visibleColumns.comment }">
                         <div v-if="puzzle.comments" class="cell-display comment-display">{{ puzzle.comments }}</div>
                         <div class="inline-group">
                             <input type="text"
@@ -281,7 +281,7 @@ $solver = getauthenticatedsolver();
                         <a :href="'editpuzzle.php?pid=' + puzzle.id" target="_blank" class="gear-icon" data-tooltip="Edit puzzle">⚙️</a>
                     </td>
                     <td :class="{ 'hidden-column': !visibleColumns.round }">{{ getRoundName(puzzle.id) }}</td>
-                    <td class="name-col" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
+                    <td class="col-name" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
                     <td :data-tooltip="'Status: ' + statusEdits[puzzle.id]" :class="{ 'hidden-column': !visibleColumns.status }">
                         <select v-model="statusEdits[puzzle.id]" @change="updateStatus(puzzle.id)">
                             <option v-for="status in selectableStatuses" :key="status.name || status" :value="status.name || status" :title="status.name || status">
@@ -292,13 +292,13 @@ $solver = getauthenticatedsolver();
                     <td :class="{ 'hidden-column': !visibleColumns.doc }"><a :href="safeUrl(puzzle.drive_uri)" target="_blank" data-tooltip="Spreadsheet">📊</a></td>
                     <td :class="{ 'hidden-column': !visibleColumns.sheetcount }">{{ puzzle.sheetcount || 0 }}</td>
                     <td :class="{ 'hidden-column': !visibleColumns.chat }"><a :href="safeUrl(puzzle.chat_channel_link)" target="_blank" data-tooltip="Discord">🗣️</a></td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
                         <div v-for="solver in formatSolvers(puzzle.cursolvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.solvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.solvers }">
                         <div v-for="solver in formatSolvers(puzzle.solvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="location-col" :class="{ 'hidden-column': !visibleColumns.location }">
+                    <td class="col-location" :class="{ 'hidden-column': !visibleColumns.location }">
                         <div v-if="puzzle.xyzloc" class="cell-display">{{ puzzle.xyzloc }}</div>
                         <div class="inline-group">
                             <input type="text"
@@ -310,8 +310,8 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td class="tags-col" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
-                    <td class="comment-col" :class="{ 'hidden-column': !visibleColumns.comment }">
+                    <td class="col-tags" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
+                    <td class="col-comment" :class="{ 'hidden-column': !visibleColumns.comment }">
                         <div v-if="puzzle.comments" class="cell-display comment-display">{{ puzzle.comments }}</div>
                         <div class="inline-group">
                             <input type="text"
@@ -358,7 +358,7 @@ $solver = getauthenticatedsolver();
                         <a :href="'editpuzzle.php?pid=' + puzzle.id" target="_blank" class="gear-icon" data-tooltip="Edit puzzle">⚙️</a>
                     </td>
                     <td :class="{ 'hidden-column': !visibleColumns.round }">{{ getRoundName(puzzle.id) }}</td>
-                    <td class="name-col" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
+                    <td class="col-name" :title="puzzle.name"><a :href="safeUrl(puzzle.puzzle_uri)" target="_blank">{{ puzzle.name }}</a></td>
                     <td :data-tooltip="'Status: ' + statusEdits[puzzle.id]" :class="{ 'hidden-column': !visibleColumns.status }">
                         <select v-model="statusEdits[puzzle.id]" @change="updateStatus(puzzle.id)">
                             <option v-for="status in selectableStatuses" :key="status.name || status" :value="status.name || status" :title="status.name || status">
@@ -369,13 +369,13 @@ $solver = getauthenticatedsolver();
                     <td :class="{ 'hidden-column': !visibleColumns.doc }"><a :href="safeUrl(puzzle.drive_uri)" target="_blank" data-tooltip="Spreadsheet">📊</a></td>
                     <td :class="{ 'hidden-column': !visibleColumns.sheetcount }">{{ puzzle.sheetcount || 0 }}</td>
                     <td :class="{ 'hidden-column': !visibleColumns.chat }"><a :href="safeUrl(puzzle.chat_channel_link)" target="_blank" data-tooltip="Discord">🗣️</a></td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.cursolvers }">
                         <div v-for="solver in formatSolvers(puzzle.cursolvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="solver-col" :class="{ 'hidden-column': !visibleColumns.solvers }">
+                    <td class="col-solver" :class="{ 'hidden-column': !visibleColumns.solvers }">
                         <div v-for="solver in formatSolvers(puzzle.solvers)" :key="solver">{{ solver }}</div>
                     </td>
-                    <td class="location-col" :class="{ 'hidden-column': !visibleColumns.location }">
+                    <td class="col-location" :class="{ 'hidden-column': !visibleColumns.location }">
                         <div v-if="puzzle.xyzloc" class="cell-display">{{ puzzle.xyzloc }}</div>
                         <div class="inline-group">
                             <input type="text"
@@ -387,8 +387,8 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td class="tags-col" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
-                    <td class="comment-col" :class="{ 'hidden-column': !visibleColumns.comment }">
+                    <td class="col-tags" :class="{ 'hidden-column': !visibleColumns.tags }">{{ formatTags(puzzle.tags) }}</td>
+                    <td class="col-comment" :class="{ 'hidden-column': !visibleColumns.comment }">
                         <div v-if="puzzle.comments" class="cell-display comment-display">{{ puzzle.comments }}</div>
                         <div class="inline-group">
                             <input type="text"

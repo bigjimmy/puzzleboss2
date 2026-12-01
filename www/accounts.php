@@ -5,169 +5,9 @@
   <meta charset="UTF-8">
   <title>Accounts Management</title>
   <link rel="stylesheet" href="./pb-ui.css">
-  <style>
-    #accounts-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    #accounts-table th {
-      position: sticky;
-      top: 0;
-      background: var(--bg-light-blue);
-      border-bottom: 2px solid var(--border-medium);
-      padding: 8px 6px;
-      text-align: left;
-      cursor: pointer;
-      user-select: none;
-      white-space: nowrap;
-      font-size: 12px;
-    }
-    #accounts-table th:hover {
-      background: var(--bg-light-gray);
-    }
-    #accounts-table th .sort-arrow {
-      opacity: 0.3;
-      margin-left: 4px;
-    }
-    #accounts-table th.sorted .sort-arrow {
-      opacity: 1;
-    }
-    #accounts-table td {
-      padding: 4px 6px;
-      border-bottom: 1px solid var(--border-light);
-      vertical-align: middle;
-    }
-    #accounts-table tr:hover {
-      background: var(--bg-light-blue);
-    }
-    #accounts-table .col-id {
-      width: 40px;
-      color: var(--text-tertiary);
-      text-align: right;
-    }
-    #accounts-table .col-username {
-      font-family: var(--font-mono);
-      font-weight: 600;
-    }
-    #accounts-table .col-discord {
-      color: var(--text-secondary);
-    }
-    #accounts-table .col-google {
-      color: var(--text-secondary);
-      font-size: 12px;
-    }
-    #accounts-table .col-google.na {
-      color: var(--text-tertiary);
-    }
-    #accounts-table tr.no-google {
-      background: var(--warning-bg);
-    }
-    #accounts-table tr.no-google:hover {
-      background: #fff0e0;
-    }
-    #accounts-table tr.no-solver {
-      background: var(--bg-page);
-    }
-    #accounts-table tr.no-solver:hover {
-      background: #e0f0ff;
-    }
-    .mismatch-badge {
-      font-size: 10px;
-      padding: 1px 5px;
-      border-radius: 3px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .mismatch-badge.no-google {
-      background: #fff0e0;
-      color: var(--warning-color);
-    }
-    .mismatch-badge.no-solver {
-      background: #e0f0ff;
-      color: #1a5fb4;
-    }
-    #accounts-table .priv-yes {
-      color: green;
-      font-weight: bold;
-    }
-    #accounts-table .priv-no {
-      color: var(--text-tertiary);
-    }
-    #accounts-table .col-priv-header,
-    #accounts-table .col-priv {
-      text-align: center;
-      min-width: 40px;
-    }
-    #accounts-table .col-priv {
-      cursor: pointer;
-      user-select: none;
-    }
-    #accounts-table .col-priv:hover {
-      background: var(--bg-light-gray);
-      border-radius: 3px;
-    }
-    #accounts-table .col-priv.pending {
-      font-style: italic;
-      background: #fff8e0;
-    }
-    .col-actions {
-      white-space: nowrap;
-    }
-    .update-btn { margin-right: 4px; }
-    .account-count {
-      color: var(--text-secondary);
-      font-size: 14px;
-      font-weight: normal;
-    }
-    .google-note {
-      color: var(--text-tertiary);
-      font-size: 12px;
-      font-style: italic;
-    }
-    .filter-input { width: 250px; }
-    .suspended-badge {
-      background: var(--danger-bg-light);
-      color: var(--danger-color);
-      padding: 1px 6px;
-      border-radius: 3px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .admin-badge {
-      background: var(--bg-light-blue);
-      color: var(--primary-blue);
-      padding: 1px 6px;
-      border-radius: 3px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    /* Delete confirmation modal overrides (base in pb-ui.css) */
-    .modal { max-width: 480px; }
-    .modal h3 { color: var(--danger-color); }
-    .modal .warning {
-      background: #fff3f3;
-      border: 1px solid #fcc;
-    }
-    .modal .confirm-input {
-      width: 100%;
-      padding: 8px;
-      border: 2px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 16px;
-      margin: 10px 0;
-      box-sizing: border-box;
-    }
-    .modal .confirm-input.matched {
-      border-color: var(--danger-color);
-    }
-    .status-msg { margin: 10px 0; }
-  </style>
   <script type="module" src="./pb-utils.js"></script>
 </head>
-<body class="status-page">
+<body class="app-page">
 
 <?php
 require_once('puzzlebosslib.php');
@@ -253,29 +93,29 @@ if ($hasGoogle) {
 
 <?php if (count($pendingUsers) > 0): ?>
 <div class="info-box" id="pending-box">
-  <div class="info-box-header" onclick="togglePending()" style="cursor: pointer;">
+  <div class="info-box-header" onclick="togglePending()">
     <span class="collapse-icon" id="pending-icon">▼</span>
     <h3>Pending Registrations <span class="account-count">(<?= count($pendingUsers) ?>)</span></h3>
   </div>
   <div class="info-box-content" id="pending-body">
-    <table id="pending-table" style="width: 100%; border-collapse: collapse; font-size: 13px;">
+    <table id="pending-table">
       <thead>
         <tr>
-          <th style="text-align: left; padding: 6px; border-bottom: 2px solid var(--border-medium);">Username</th>
-          <th style="text-align: left; padding: 6px; border-bottom: 2px solid var(--border-medium);">Full Name</th>
-          <th style="text-align: left; padding: 6px; border-bottom: 2px solid var(--border-medium);">Email</th>
-          <th style="text-align: left; padding: 6px; border-bottom: 2px solid var(--border-medium);">Created</th>
-          <th style="padding: 6px; border-bottom: 2px solid var(--border-medium);"></th>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Created</th>
+          <th></th>
         </tr>
       </thead>
       <tbody>
         <?php foreach ($pendingUsers as $pu): ?>
         <tr id="pending-<?= (int)$pu->id ?>">
-          <td style="padding: 4px 6px; border-bottom: 1px solid var(--border-light); font-family: var(--font-mono); font-weight: 600;"><?= htmlspecialchars($pu->username) ?></td>
-          <td style="padding: 4px 6px; border-bottom: 1px solid var(--border-light);"><?= htmlspecialchars($pu->fullname) ?></td>
-          <td style="padding: 4px 6px; border-bottom: 1px solid var(--border-light);"><?= htmlspecialchars($pu->email) ?></td>
-          <td style="padding: 4px 6px; border-bottom: 1px solid var(--border-light); color: var(--text-secondary);"><?= htmlspecialchars(substr($pu->created_at, 0, 16)) ?></td>
-          <td style="padding: 4px 6px; border-bottom: 1px solid var(--border-light); white-space: nowrap;">
+          <td class="col-username"><?= htmlspecialchars($pu->username) ?></td>
+          <td><?= htmlspecialchars($pu->fullname) ?></td>
+          <td><?= htmlspecialchars($pu->email) ?></td>
+          <td class="text-muted"><?= htmlspecialchars(substr($pu->created_at, 0, 16)) ?></td>
+          <td class="col-actions">
             <button class="btn-danger" onclick="deletePending(<?= (int)$pu->id ?>, '<?= htmlspecialchars($pu->username, ENT_QUOTES) ?>')">Delete</button>
           </td>
         </tr>
@@ -288,7 +128,7 @@ if ($hasGoogle) {
 
 <div class="toolbar">
   <input type="text" class="filter-input" id="filter" placeholder="Filter by username or name..." oninput="filterTable()">
-  <button class="refresh-btn" onclick="location.reload()">Refresh</button>
+  <button onclick="location.reload()">Refresh</button>
   <span class="account-count"><?= count($solvers) ?> solvers, <?= $googleCount ?> Google accounts<?php
     if ($solversMissingGoogle > 0 || count($googleOrphans) > 0) {
       $parts = [];
@@ -371,11 +211,11 @@ if ($hasGoogle) {
       <td class="col-google <?= $g ? '' : 'na' ?>"><?= $g ? ($g->lastLoginTime ? substr($g->lastLoginTime, 0, 10) : 'never') : '—' ?></td>
       <td class="col-google">
         <?php if ($g): ?>
-          <?php if ($g->suspended): ?><span class="suspended-badge">SUSPENDED</span><?php endif; ?>
-          <?php if ($g->isAdmin): ?><span class="admin-badge">ADMIN</span><?php endif; ?>
+          <?php if ($g->suspended): ?><span class="tag-badge is-danger">SUSPENDED</span><?php endif; ?>
+          <?php if ($g->isAdmin): ?><span class="tag-badge is-accent">ADMIN</span><?php endif; ?>
           <?php if (!$g->suspended && !$g->isAdmin): ?>OK<?php endif; ?>
         <?php elseif ($hasGoogle): ?>
-          <span class="mismatch-badge no-google">NO GOOGLE</span>
+          <span class="tag-badge is-warning">NO GOOGLE</span>
         <?php else: ?>
           <span class="na">—</span>
         <?php endif; ?>
@@ -412,9 +252,9 @@ if ($hasGoogle) {
       <td class="col-google"><?= substr($gu->creationTime, 0, 10) ?></td>
       <td class="col-google"><?= $gu->lastLoginTime ? substr($gu->lastLoginTime, 0, 10) : 'never' ?></td>
       <td class="col-google">
-        <span class="mismatch-badge no-solver">NO SOLVER</span>
-        <?php if ($gu->suspended): ?> <span class="suspended-badge">SUSPENDED</span><?php endif; ?>
-        <?php if ($gu->isAdmin): ?> <span class="admin-badge">ADMIN</span><?php endif; ?>
+        <span class="tag-badge is-accent">NO SOLVER</span>
+        <?php if ($gu->suspended): ?> <span class="tag-badge is-danger">SUSPENDED</span><?php endif; ?>
+        <?php if ($gu->isAdmin): ?> <span class="tag-badge is-accent">ADMIN</span><?php endif; ?>
       </td>
       <td class="col-priv na">—</td>
       <td class="col-priv na">—</td>
@@ -426,13 +266,13 @@ if ($hasGoogle) {
 
 <!-- Delete confirmation modal -->
 <div class="modal-overlay" id="delete-modal">
-  <div class="modal">
+  <div class="modal is-danger">
     <h3>⚠️ Delete Account</h3>
     <p>This will <strong>permanently delete</strong> the following account:</p>
     <div class="warning">
       <strong>Username:</strong> <code id="modal-username"></code><br><br>
       This action will:
-      <ul style="margin: 5px 0;">
+      <ul>
         <li>Remove the user from the Puzzleboss solver database</li>
         <li>Delete their Google Workspace account</li>
       </ul>
@@ -441,8 +281,8 @@ if ($hasGoogle) {
     <p>Type the username to confirm:</p>
     <input type="text" class="confirm-input" id="confirm-input" autocomplete="off" oninput="checkConfirmInput()">
     <div class="modal-buttons">
-      <button class="btn-cancel btn-secondary" onclick="closeModal()">Cancel</button>
-      <button class="btn-delete btn-danger" id="btn-confirm-delete" disabled onclick="executeDelete()">Delete Account</button>
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-danger" id="btn-confirm-delete" disabled onclick="executeDelete()">Delete Account</button>
     </div>
   </div>
 </div>

@@ -123,7 +123,7 @@ function get_user_network() {
 $user_network = get_user_network();
 if ($user_network === 'MIT GUEST' || isset($_GET['wifi_debug'])) {
   $wifi_warning = <<<HTML
-  <div class="error" style="max-width: 700px;">
+  <div class="error wifi-warning">
     <strong>WARNING:</strong>&nbsp;
     You are on <tt>MIT GUEST</tt> Wifi right now, which does NOT support
     Discord audio calls and is much slower!

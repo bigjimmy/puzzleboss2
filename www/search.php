@@ -41,7 +41,7 @@ if (isset($_GET['tag']) && !empty($_GET['tag'])) {
   <title>Search Puzzles by Tag</title>
   <link rel="stylesheet" href="./pb-ui.css">
 </head>
-<body class="status-page">
+<body class="app-page">
 <h1>Search Puzzles by Tag</h1>
 <p>You are: <?= htmlentities($username) ?> | <a href="index.php">Back to Main Board</a></p>
 

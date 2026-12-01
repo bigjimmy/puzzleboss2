@@ -17,7 +17,7 @@ $bookmarkuri = trim(str_replace(['<<<PBROOTURI>>>', '<<>>'], [$pbroot, $pbroot],
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
-<body class="status-page">
+<body class="app-page">
 <div id="app">
 <div class="status-header">
   <h1>Puzzleboss-only Admin Tools</h1>
@@ -208,7 +208,7 @@ try {
       <form action="pbtools.php" method="post" class="inline-form" onsubmit="return confirm('Are you sure you want to delete tag \'<?= htmlentities($tag->name) ?>\'? This will remove it from all puzzles.');">
         <?= pb_csrf_field() ?>
         <input type="hidden" name="tag_to_delete" value="<?= htmlentities($tag->name) ?>">
-        <input type="submit" name="delete_tag" value="Delete" style="color: red;">
+        <input type="submit" name="delete_tag" value="Delete" class="btn-danger">
       </form>
     </td>
   </tr>

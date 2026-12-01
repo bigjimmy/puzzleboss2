@@ -1583,15 +1583,15 @@ def test_status_location_immediate():
             print("    ✓ Puzzle listed under Missing Location")
 
             print("  Setting the location...")
-            noloc_row.locator(".location-col input").fill(location)
-            noloc_row.locator(".location-col input").press("Enter")
+            noloc_row.locator(".col-location input").fill(location)
+            noloc_row.locator(".col-location input").press("Enter")
 
             # Immediately (well under the 15s cache TTL): gone from the
             # missing-location table, shown with its location in the overview.
             page.wait_for_selector(f"#puzzle-noloc-{puzzle_id}", state="detached", timeout=1500)
             overview_row = page.locator(f"#puzzle-overview-{puzzle_id}")
-            page.wait_for_selector(f"#puzzle-overview-{puzzle_id} .location-col .cell-display", timeout=1500)
-            shown = overview_row.locator(".location-col .cell-display").inner_text().strip()
+            page.wait_for_selector(f"#puzzle-overview-{puzzle_id} .col-location .cell-display", timeout=1500)
+            shown = overview_row.locator(".col-location .cell-display").inner_text().strip()
             assert shown == location, f"Expected {location!r} shown right away, got {shown!r}"
             print("    ✓ Location visible immediately, puzzle left the missing-location table")
 
@@ -1604,7 +1604,7 @@ def test_status_location_immediate():
             # The page polls /all every 5s. Within the TTL that poll returns the
             # stale blob; the local edit must not be clobbered by it.
             page.wait_for_timeout(6000)
-            still = overview_row.locator(".location-col .cell-display")
+            still = overview_row.locator(".col-location .cell-display")
             assert still.count() == 1 and still.inner_text().strip() == location, \
                 "Location was clobbered by a poll that read the stale cache"
             assert page.locator(f"#puzzle-noloc-{puzzle_id}").count() == 0, \

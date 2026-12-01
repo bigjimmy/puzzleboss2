@@ -802,7 +802,7 @@ export default {
 
         <!-- puzzle-settings -->
         <div v-if="type === 'puzzle-settings'">
-            <p style="color: red; font-weight: bold; border: 2px solid red; padding: 10px; background-color: #ffe0e0;">
+            <p class="danger-callout">
                 ⚠️ WARNING: Be careful. Only make changes here after consulting with puzzleboss.
             </p>
             <p>
@@ -819,7 +819,7 @@ export default {
                 </select>
                 <span v-if="allRounds.length === 0"> (loading rounds...)</span>
             </p>
-            <hr style="margin: 15px 0; border-color: #ccc;">
+            <hr>
             <p v-if="!confirmDelete">
                 <button class="delete-btn" @click.stop="confirmDelete = true">Delete Puzzle</button>
             </p>
@@ -842,11 +842,11 @@ export default {
             <br v-if="lastActInfo"/>
             {{lastActTime ? lastActTime : ''}}
         </p>
-        <div v-if="type === 'status' && puzzleHints().length > 0" style="margin: 6px 0;">
+        <div v-if="type === 'status' && puzzleHints().length > 0" class="dialog-line">
             <em>Pending hints:</em>
             <span v-for="h in puzzleHints()" :key="h.id"> #{{h.queue_position}} ({{h.solver}})<small v-if="h.status === 'ready'"> [ready]</small><small v-else-if="h.status === 'submitted'"> [submitted]</small></span>
         </div>
-        <p v-if="type === 'status' && !showHintSubmit" style="margin: 6px 0;">
+        <p v-if="type === 'status' && !showHintSubmit" class="dialog-line">
             <button class="btn-secondary btn-hint-request" @click.stop="showHintSubmit = true"
                     :disabled="puzzle.status === 'Solved'">💡 Request Hint</button>
         </p>

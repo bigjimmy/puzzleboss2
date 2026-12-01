@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
-<body class="status-page">
+<body class="app-page">
 <?php
 require_once('puzzlebosslib.php');
 
@@ -545,9 +545,9 @@ if (isset($puzzleobj->lastact->time)) {
   </div>
   <div class="info-box-content" v-show="showHints">
     <?php if (count($puzzleHints) > 0): ?>
-      <div style="margin-bottom: 12px;">
+      <div class="hint-list">
         <?php foreach ($puzzleHints as $hint): ?>
-          <div style="margin: 4px 0;">
+          <div>
             <strong>#<?= $hint->queue_position ?></strong>
             (<?= htmlentities($hint->solver) ?>)
             <?php if ($hint->status === 'ready'): ?>

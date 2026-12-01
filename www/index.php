@@ -17,19 +17,13 @@ require_once('puzzlebosslib.php');
                     <h3>Hunt Status</h3>
                 </div>
                 <div class="info-box-content" v-show="showHuntInfo" v-cloak>
-                    <h2 style="margin-top: 0;">Hello, {{username}}! It is currently {{time}} TIMEMIT.</h2>
+                    <h2>Hello, {{username}}! It is currently {{time}} TIMEMIT.</h2>
                     <div id = "status">
                         <p>{{roundStats["solved"]}} rounds solved out of {{roundStats["count"]}} open.
                             {{puzzleStats["Solved"]}} puzzles solved out of {{puzzleStats["Count"]}} open. Page status: </p>
                         <div :class = updateState></div>
                     </div>
-                    <?php
-                    // Render navbar with special styling for index.php
-                    $navbar = render_navbar('index');
-                    // Add inline style to the nav-links div
-                    $navbar = str_replace('<div class="nav-links">', '<div class="nav-links" style="margin-top: 15px;">', $navbar);
-                    echo $navbar;
-                    ?>
+                    <?= render_navbar('index') ?>
                 </div>
             </div>
 
