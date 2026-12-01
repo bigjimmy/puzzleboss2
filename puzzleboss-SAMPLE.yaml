@@ -18,12 +18,16 @@ MYSQL:
     HOST: mysql              # For Docker (docker-compose service name)
                              # For native: Change to "127.0.0.1" or your MySQL host
     DATABASE: puzzleboss
-    # SSL Configuration (optional - comment out to disable SSL)
-    # For Docker: Uses auto-generated MySQL certs from /var/lib/mysql-certs
-    # For RDS: Download CA bundle from AWS (see docs/SETUP.md#rds)
+    # TLS (optional - comment out the SSL block for a plain connection).
+    # An SSL block alone means "encrypt, but do not check the server
+    # certificate". Add VERIFY: true to check it against CA; HOST must then be
+    # a name on the certificate (an RDS endpoint name, not a CNAME to one).
+    # For Docker: the ssl-setup service issues a certificate for "mysql".
+    # For RDS: download the CA bundle from AWS (see docs/SETUP.md#rds).
     SSL:
         CA: /var/lib/mysql-certs/ca.pem  # For Docker
-        # CA: /etc/ssl/certs/rds-ca-bundle.pem  # For RDS (uncomment and download cert)
+        # CA: /etc/ssl/certs/rds-ca-bundle.pem  # For RDS
+        VERIFY: true
 
 API:
     APIURI: http://localhost:5000

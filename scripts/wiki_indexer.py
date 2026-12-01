@@ -27,7 +27,7 @@ import urllib3
 
 # Add parent directory to path to import pblib
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from pblib import get_mysql_ssl_config
+from pblib import mysql_tls_options
 
 # Suppress SSL warnings for localhost wiki access
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -75,10 +75,7 @@ def load_config():
         "charset": "utf8mb4",
     }
 
-    # Add SSL configuration if present
-    ssl_config = get_mysql_ssl_config(yaml_config)
-    if ssl_config:
-        connect_params["ssl"] = ssl_config
+    connect_params.update(mysql_tls_options(yaml_config))
 
     conn = MySQLdb.connect(**connect_params)
     cursor = conn.cursor(MySQLdb.cursors.DictCursor)
