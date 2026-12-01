@@ -273,7 +273,14 @@ def run(out, scheme):
             print("  WARNING: no hint dialog opened")
 
         # --- admin pages
-        go("config.php", ".config-row")
+        # config.php opens behind a warning dialog; capture it, then the editor.
+        go("config.php", ".modal")
+        capture(page, out, "config-warning")
+        page.evaluate("dismissWarning()")
+        try:
+            page.wait_for_selector(".config-row", timeout=15000)
+        except Exception:
+            print("  WARNING: config.php: editor never appeared")
         capture(page, out, "config")
         probe(page, out, "config", [
             ("hover", ".config-row"), ("hover", ".category-header"), ("hover", ".bool-toggle span"),
