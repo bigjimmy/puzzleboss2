@@ -306,7 +306,7 @@ form.inline-form select {
     min-width: 250px;
 }
 
-form.inline-form input[type="submit"] {
+body.app-page form.inline-form input[type="submit"] {
     margin-left: auto;
     min-width: 80px;
     flex-shrink: 0;
@@ -632,15 +632,10 @@ body.app-page input[type="text"] {
 /* Search box in a toolbar */
 .filter-input {
     width: 300px;
-    padding: 6px 12px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    font-size: 14px;
 }
 
 body.app-page select:focus,
 body.app-page input[type="text"]:focus,
-.filter-input:focus,
 .hint-textarea:focus,
 .config-value input:focus,
 .config-value textarea:focus,
@@ -961,17 +956,9 @@ dialog .dialog-line {
     max-width: 480px;
 }
 
-.modal.is-danger h3 {
-    color: var(--danger);
-}
-
 .modal.is-danger .warning {
     background: var(--danger-surface-subtle);
     border: 1px solid var(--danger-border);
-}
-
-.modal.is-warning h3 {
-    color: var(--warning);
 }
 
 .modal.is-warning .warning {
@@ -986,24 +973,10 @@ dialog .dialog-line {
     margin-top: 20px;
 }
 
-.modal-buttons button {
-    padding: 8px 20px;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: normal;
-    min-width: 0;
-}
-
 /* Type-to-confirm field */
 .modal .confirm-input {
     width: 100%;
-    padding: 8px;
-    border: 2px solid var(--border);
-    border-radius: 4px;
     font-family: var(--font-mono);
-    font-size: 16px;
     margin: 10px 0;
     box-sizing: border-box;
 }
@@ -1587,14 +1560,6 @@ body.app-page .puzzle-table select {
 }
 
 /* Compact buttons inside hint table rows and puzzle hint columns */
-.hint-table button,
-.hint-actions button,
-td > .btn-hint-request {
-    padding: 2px 6px;
-    font-size: 0.85em;
-    min-width: auto;
-}
-
 .btn-hint-request:hover {
     background: var(--warning-surface);
     border-color: var(--warning-border);
@@ -1723,10 +1688,14 @@ td > .btn-hint-request {
 }
 
 /* Every value editor is a bordered monospace field */
+/* Text inputs keep the app-page input box and only switch to monospace */
 .config-value input[type="text"],
+.add-config input[type="text"] {
+    font-family: var(--font-mono);
+}
+
 .config-value input[type="number"],
 .config-value textarea,
-.add-config input[type="text"],
 .add-config textarea {
     padding: 5px 8px;
     border: 1px solid var(--border);
@@ -1768,10 +1737,6 @@ td > .btn-hint-request {
     flex-direction: column;
     gap: 4px;
     min-width: 70px;
-}
-
-.save-btn {
-    min-width: 60px;
 }
 
 .save-btn.saved {
@@ -1899,9 +1864,7 @@ td > .btn-hint-request {
     border-bottom: none;
 }
 
-.meta-editor input[type="text"],
-.meta-editor input[type="number"],
-.meta-editor select {
+.meta-editor input[type="number"] {
     padding: 3px 6px;
     border: 1px solid var(--border-subtle);
     border-radius: 3px;
@@ -2325,6 +2288,10 @@ body.app-page #query-input {
     border-radius: 2rem;
     font-size: 1rem;
     transition: border-color 0.2s;
+}
+
+body.app-page #query-input:focus {
+    border-color: var(--accent);
 }
 
 #query-input::placeholder {
