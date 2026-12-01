@@ -185,8 +185,8 @@ require('puzzlebosslib.php');
   }
   </script>
 </head>
-<body class="status-page">
-<main style="max-width: none;">
+<body class="app-page">
+<main>
 <?php
 
 $round_id = null;
@@ -649,14 +649,14 @@ try {
       </tbody>
     </table>
       <div id="current-puzzle-info" class="info-callout" style="display: none;">
-        <p style="margin: 0 0 5px 0; font-weight: bold; font-size: 90%;">Current puzzle values:</p>
-        <p style="margin: 5px 0; font-size: 85%; font-family: 'Courier New', Courier, monospace;">
+        <p>Current puzzle values:</p>
+        <p>
           <strong>Name:</strong> <span id="current-puzzle-name"></span><br>
           <strong>Round:</strong> <span id="current-puzzle-round"></span><br>
           <strong>URI:</strong> <span id="current-puzzle-uri"></span>
         </p>
       </div>
-      <p style="font-size: 90%; font-style: italic; margin: 10px 0 0 0; color: #666;">
+      <p class="field-hint">
         Fill in the name, round, and URI fields below to update the puzzle. Leave blank to keep current values.
       </p>
   </div>
@@ -682,7 +682,7 @@ try {
           value="<?= htmlspecialchars($puzzname) ?>"
           size="40"
         />
-        <span id="name-optional-hint" style="display: none; font-size: 85%; font-style: italic; color: #666;">
+        <span id="name-optional-hint" class="field-hint" style="display: none;">
           (optional when promoting)
         </span>
       </td>

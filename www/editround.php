@@ -69,7 +69,7 @@ foreach ($round->puzzles as $puzzle) {
     <title>Edit Round: <?= htmlspecialchars($round->name) ?></title>
     <link rel="stylesheet" href="./pb-ui.css">
 </head>
-<body class="status-page" style="max-width: 800px; margin: 0 auto;">
+<body class="app-page narrow">
 
     <div class="status-header">
         <h1>Edit Round: <?= htmlspecialchars($round->name) ?></h1>

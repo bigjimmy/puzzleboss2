@@ -1,64 +1,123 @@
+/*
+ * Puzzleboss UI stylesheet. The only stylesheet for everything under www/.
+ *
+ *   1. Tokens        every colour and shadow, as custom properties
+ *   2. Base          element defaults
+ *   3. Layout        page shells and generic layout helpers
+ *   4. Components    boxes, messages, badges, buttons, pills, inputs,
+ *                    tables, navigation, dialogs, tooltips
+ *   5. Board         the main puzzle board (index.php)
+ *   6. Pages         rules only one page needs
+ *
+ * Colours: rules below section 1 never name a colour. They use a token, so
+ * a theme is one block that redefines the tokens and nothing else.
+ */
+
 /* ========================================
-   COLOR PALETTE
+   1. TOKENS
+   Named for the job a colour does, not for the colour it is.
    ======================================== */
 :root {
-    /* Primary/Brand Colors */
-    --primary-blue: #0066cc;
-    --primary-blue-hover: #0052a3;
-    --primary-blue-dark: #004080;
+    color-scheme: light;
 
-    /* Background Colors */
-    --bg-page: aliceblue;           /* Main page background */
-    --bg-white: #fff;                /* White backgrounds */
-    --bg-light-gray: #f5f5f5;        /* Light gray backgrounds */
-    --bg-gray: #f0f0f0;              /* Medium gray backgrounds */
-    --bg-light-blue: #e6f2ff;        /* Light blue backgrounds (headers, badges, info boxes) */
-    --bg-lighter-blue: #f0f7ff;      /* Lighter blue (hover states) */
+    /* Surfaces */
+    --surface-page: aliceblue;          /* behind everything */
+    --surface: #fff;                    /* boxes, inputs, dialogs */
+    --surface-muted: #f5f5f5;           /* resting pills, code, row hover */
+    --surface-strong: #e0e0e0;          /* section bands */
+    --surface-inverse: #333;            /* tooltips */
 
-    /* Text Colors */
-    --text-primary: #333;            /* Primary text color */
-    --text-secondary: #666;          /* Secondary text color */
-    --text-tertiary: #999;           /* Tertiary text color */
+    /* Text */
+    --text: #333;
+    --text-muted: #666;
+    --text-faint: #999;
+    --text-strong: #000;
+    --text-inverse: #fff;               /* on --surface-inverse */
+    --on-fill: #fff;                    /* on --accent and --danger fills */
 
-    /* Border Colors */
-    --border-light: #ddd;            /* Light borders */
-    --border-medium: #ccc;           /* Medium borders */
-    --border-blue: #cce5ff;          /* Blue borders (unified from #cce5ff/#cce7ff) */
+    /* Borders */
+    --border: #ccc;
+    --border-subtle: #ddd;
+    --border-strong: #666;
 
-    /* State Colors - Success */
-    --success-bg: lightgreen;        /* Success background */
-    --success-bg-light: #d4f4dd;     /* Light success background */
-    --success-green: #66FF99;        /* Active/success green */
-    --success-border: #66cc66;       /* Success border green */
+    /* Accent: links, primary buttons, selected state */
+    --accent: #0066cc;
+    --accent-hover: #0052a3;
+    --accent-strong: #004080;
+    --accent-surface: #e6f2ff;
+    --accent-surface-hover: #f0f7ff;
+    --accent-border: #cce5ff;
+    --focus-ring: 0 0 0 2px rgba(0, 102, 204, 0.2);
 
-    /* State Colors - Error/Danger */
-    --error-bg: lightpink;           /* Error background */
-    --error-border: #ffcccc;         /* Error border */
-    --danger-color: #c00;            /* Destructive/delete text and backgrounds */
-    --danger-color-dark: #900;       /* Destructive hover states */
-    --danger-bg-light: #fee;         /* Light red/pink for danger indicators */
+    /* Success */
+    --success: green;
+    --success-surface: lightgreen;
+    --success-surface-subtle: #d4f4dd;
+    --success-border: #66cc66;
 
-    /* State Colors - Warning */
-    --warning-color: #b45309;        /* Warning text (amber) */
-    --warning-bg: #fff8f0;           /* Warning background (light amber) */
-    --warning-border: #fed7aa;       /* Warning border (amber) */
+    /* Danger */
+    --danger: #c00;
+    --danger-strong: #900;
+    --danger-surface: lightpink;
+    --danger-surface-subtle: #fee;
+    --danger-border: #ffcccc;
 
-    /* State Colors - Info */
-    --info-bg: lightyellow;          /* Info/warning background */
+    /* Warning */
+    --warning: #b45309;
+    --warning-surface: #fff8f0;
+    --warning-surface-strong: #fff0e0;
+    --warning-border: #fed7aa;
 
-    /* Neutral Grays */
-    --gray-hover: #e0e0e0;           /* Hover gray */
-    --gray-medium: gray;             /* Medium gray for closed/disabled states */
-    --gray-light: lightgray;         /* Light gray for solved states */
+    /* Notice (the yellow .info message) */
+    --notice-surface: lightyellow;
+
+    /* Shade: translucent black for shadows, scrims and tints */
+    --shade-faint: rgba(0, 0, 0, 0.1);
+    --shade-soft: rgba(0, 0, 0, 0.2);
+    --shade: rgba(0, 0, 0, 0.3);
+    --shade-strong: rgba(0, 0, 0, 0.5);
+    --shadow-box: 0 2px 4px var(--shade-faint);
+    --shadow-raised: 0 4px 8px var(--shade-soft);
+    --shadow-modal: 0 8px 32px var(--shade);
+
+    /* Board: rounds and puzzle rows */
+    --round-header: var(--shade-faint);
+    --round-header-hover: var(--shade);
+    --round-header-solved: rgba(144, 238, 144, 0.1);
+    --round-header-solved-hover: rgba(144, 238, 144, 0.3);
+    --round-header-highlight: orangered;
+    --puzzle-meta: rgba(120, 255, 255, 0.8);
+    --puzzle-solved: lightgray;
+    --puzzle-closed: gray;
+    --puzzle-current-outline: greenyellow;
+    --spoiler: black;
+    --indicator-live: #66ff99;
+    --indicator-stale: rgba(0, 0, 0, 0.4);
+    --flash: rgba(0, 255, 100, 0.4);
+
+    /* Dashboard rows (status.php) */
+    --row-meta: var(--surface-strong);
+    --row-new: var(--success-surface-subtle);
+    --row-critical: var(--danger-border);
+
+    /* Chat (puzzbot.php) */
+    --chat-user-surface: #f0e6ff;
+    --chat-user-border: #d9ccff;
+    --chat-code: rgba(0, 0, 0, 0.08);
 
     /* Fonts */
+    --font-sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     --font-mono: 'Courier New', Courier, monospace;
 }
 
+/* ========================================
+   2. BASE
+   ======================================== */
+
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background: var(--bg-page);
-    color: var(--text-primary);
+    font-family: var(--font-sans);
+    background: var(--surface-page);
+    color: var(--text);
     margin: 0;
     padding: 0;
 }
@@ -67,587 +126,65 @@ body {
     display: none;
 }
 
+textarea {
+    resize: none;
+}
+
+code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+}
+
+#main a,
+body.app-page a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+#main a:hover,
+body.app-page a:hover {
+    text-decoration: underline;
+    color: var(--accent-strong);
+}
+
+/* ========================================
+   3. LAYOUT
+   Three page shells: #main (the board), body.app-page (every dashboard,
+   editor and admin page), body.form-page (the plain one-form pages).
+   ======================================== */
+
 #main {
     display: flex;
     flex-direction: column;
     padding: 20px;
 }
 
-.info-box {
-    background: var(--bg-white);
-    border: 1px solid var(--border-medium);
-    border-radius: 8px;
-    padding: 15px;
-    margin-bottom: 15px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
-
-.info-box-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    user-select: none;
-}
-
-.info-box-header:hover {
-    opacity: 0.8;
-}
-
-.info-box-header h2,
-.info-box-header h3 {
-    margin: 0;
-    color: inherit;
-    font-size: 1.1em;
-}
-
-.info-box-header h2,
-.info-box-header h3 {
-    flex: 1;
-}
-
-.collapse-icon {
-    display: inline-block;
-    transition: transform 0.2s;
-}
-
-.collapse-icon.collapsed {
-    transform: rotate(-90deg);
-}
-
-.info-box-content {
-    margin-top: 10px;
-}
-
-/* ========================================
-   GENERAL UI ELEMENTS
-   ======================================== */
-
-textarea {
-    resize: none;
-}
-
-/* Modal dialogs - ensure they appear above all other content */
-dialog {
-    z-index: 9999;
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    max-width: 90vw;
-    max-height: 90vh;
-    overflow-y: auto;
-    border: 2px solid var(--text-primary);
-    border-radius: 8px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+body.app-page {
     padding: 20px;
-    background: var(--bg-white);
-    margin: 0;
+    min-height: 100vh;
 }
 
-dialog::backdrop {
-    background: rgba(0, 0, 0, 0.5);
+/* A single centred column, for short editors */
+body.app-page.narrow {
+    max-width: 800px;
+    margin: 0 auto;
 }
 
-dialog .modal-actions {
-    margin-top: 14px;
-    display: flex;
-    gap: 8px;
+body.app-page h1,
+body.app-page h2,
+body.app-page h3 {
+    color: inherit;
 }
 
-dialog .delete-btn {
-    background-color: var(--danger-color);
-    color: white;
-    border: none;
-    padding: 6px 14px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: bold;
+body.app-page footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    color: var(--text-muted);
 }
-
-dialog .delete-btn:hover {
-    background-color: var(--danger-color-dark);
-}
-
-dialog .confirm-banner {
-    margin-top: 10px;
-    padding: 10px 14px;
-    border-radius: 6px;
-    font-weight: bold;
-}
-
-dialog .confirm-banner.confirm-save {
-    background-color: #fff3e0;
-    border: 1px solid #e0a030;
-    color: #7a4f00;
-}
-
-dialog .confirm-banner.confirm-delete {
-    background-color: #fde8e8;
-    border: 1px solid #dc3545;
-    color: #8b1a1a;
-}
-
-dialog .confirm-banner .confirm-buttons {
-    margin-top: 8px;
-    display: flex;
-    gap: 8px;
-}
-
-/* ========================================
-   CONTROL BAR (Search and Settings panel)
-   ======================================== */
-
-#control-bar {
-    display: contents;
-}
-
-/* Toggle row: horizontal strip of label+checkbox pairs */
-.toggle-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-}
-
-.toggle-row label {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    padding: 4px 0;
-    white-space: nowrap;
-}
-
-/* Pill-style toggle buttons (hide checkbox, style as clickable pill) */
-.toggle-row.pills label {
-    padding: 0 12px;
-    height: 28px;
-    line-height: 28px;
-    font-size: 13.6px;
-    border-radius: 4px;
-    border: 1px solid var(--border-medium);
-    background: var(--bg-light-gray);
-    transition: all 0.15s;
-    gap: 0;
-}
-
-.toggle-row.pills label:hover {
-    background: var(--bg-lighter-blue);
-    border-color: var(--primary-blue);
-}
-
-.toggle-row.pills label.on {
-    background: var(--bg-light-blue);
-    border-color: var(--primary-blue);
-    color: var(--primary-blue);
-    font-weight: 600;
-}
-
-.toggle-row.pills input[type="number"] {
-    margin-left: 6px;
-}
-
-
-/* Solve sound file input (sits inside pill label) */
-.sound-file-input {
-    font-size: 0.85em;
-    max-width: 200px;
-    margin-left: 8px;
-}
-
-/* Section divider within control bar */
-.controls-divider {
-    width: 100%;
-    border: none;
-    border-top: 1px solid var(--border-light);
-    margin: 4px 0;
-}
-
-/* Advanced controls area */
-#detailed-controls {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.controls-section {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-}
-
-.controls-section > span {
-    font-weight: 600;
-    margin-right: 4px;
-}
-
-/* Filter pills for puzzle status toggles */
-.filter {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--border-medium);
-    background: var(--bg-light-gray);
-    cursor: pointer;
-    user-select: none;
-    transition: all 0.15s;
-    font-size: 12px;
-}
-
-.filter:hover {
-    background: var(--bg-lighter-blue);
-    border-color: var(--primary-blue);
-}
-
-.filter.active {
-    background: var(--bg-light-blue);
-    border-color: var(--primary-blue);
-    color: var(--primary-blue);
-    font-weight: 600;
-}
-
-/* Action pills (Hide All / Show All) without checkboxes — match height of checkbox-containing filter pills */
-.filter.filter-action {
-    min-height: 29px;
-    box-sizing: border-box;
-    font-weight: 600;
-}
-
-/* Keep Hide All / Show All together as one unit when flex-wrapping */
-.filter-action-group {
-    display: inline-flex;
-    gap: 6px;
-}
-
-/* Settings bar: tag search + pill toggles on one row */
-#settings-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 0.85em;
-}
-
-#tag-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-#tag-search label {
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-#control-bar > .toggle-row.pills {
-    flex-wrap: nowrap;
-}
-
-#status > p {
-    margin-top: 0;
-    margin-bottom: 0.5em;
-}
-
-#main a,
-body.status-page a {
-    color: var(--primary-blue);
-    text-decoration: none;
-}
-
-#main a:hover,
-body.status-page a:hover {
-    text-decoration: underline;
-    color: var(--primary-blue-dark);
-}
-
-/*
- * #Allrounds contains two columns; the left side is #Rounds, and the right
- * side is #Roundshidden.
- *
- */
- 
-#allrounds {
-    display: flex;
-    flex-direction: column;
-}
-
-#allrounds.usecolumns {
-    min-width: 100%;
-    width: max-content;
-}
-
-
-#roundshidden {
-    display: flex;
-    flex-direction: column;
-    padding: 10px;
-    gap: 10px;
-    margin-top: 20px;
-}
-
-#roundshidden h4 {
-    margin: 0 0 10px 0;
-    padding-left: 10px;
-}
-
-
-/*
- * #rounds is a flex container of .round cards.
- * Each .round consists of a .round-header and .round-body.
- *
- * The header is clickable and highlights on hover.
- * The body contains .puzzle rows and can be collapsed with .hiding class.
- *
- */
-
-/* Consolidate box-sizing and overflow for round cards and puzzle rows */
-.round, .round * {
-    box-sizing: border-box;
-}
-
-.round-header, .round-header > h3, .puzzle, .puzzle-name, .answer {
-    overflow: hidden;
-}
-
-.round-header > h3, .puzzle-name, .answer {
-    white-space: nowrap;
-}
-
-#rounds {
-    display: flex;
-    flex-wrap: wrap;
-    padding: 10px;
-    gap: 10px;
-    align-items: flex-start;
-}
-
-#rounds.usecolumns {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-}
-
-.round {
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 4px 8px 0 rgba(0,0,0,0.2);
-    width: 450px;
-    flex-shrink: 0;
-}
-
-.round-header {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 5px;
-    align-items: center;
-    padding: 8px;
-    box-shadow: 0 0 8px 0 rgba(0,0,0,0.5);
-    background-color: rgba(0,0,0,0.1);
-    transition: background-color 0.5s ease;
-    cursor: pointer;
-    user-select: none;
-    font-size: 14px;
-    -webkit-text-size-adjust: 100%;
-}
-
-.round-header > h3 {
-    width: 190px;
-    font-size: 1.1em;
-    margin: 0 4px 0 0;
-}
-
-.round-header-stats {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 5px;
-    font-size: 1em;
-}
-
-.round-header-stats p {
-    margin: 0;
-    line-height: 1;
-}
-
-.round-header.solved {
-    background-color: rgba(144, 238, 144, 0.1);
-}
-
-.round-header:hover {
-    background-color: rgba(0,0,0,0.3);
-}
-
-.round-header.solved:hover {
-    background-color: rgba(144, 238, 144, 0.3);
-}
-
-.round-body {
-    display: flex;
-    flex-direction: column;
-}
-
-.hiding {
-    max-height: 0;
-    transition: max-height 0.5s ease;
-    overflow: hidden;
-}
-
-.round-header.highlighted, .round-header.highlighted:hover, .round-header.solved.highlighted, .round-header.solved.highlighted:hover {
-    background-color: orangered;
-}
-
-.round a {
-    text-decoration: none;
-}
-
-.round-header-icons {
-    display: flex;
-    line-height: 1;
-}
-
-/*
- * Puzzles are laid out horizontally in a flex row.
- *
- * Each .puzzle contains icons, name, and answer field.
- * Meta puzzles have cyan background and bold text.
- *
- */
-
-.puzzle {
-    padding: 10px;
-    display: flex;
-    align-items: center;
-    box-shadow: 0 0 2px 0 rgba(0,0,0,0.2);
-    transition: background-color 0.5s ease;
-    font-size: 14px;
-    -webkit-text-size-adjust: 100%;
-}
-
-.puzzle.saved, .puzzle.meta.saved, .puzzle.meta.solved.saved {
-    background-color: var(--success-bg);
-}
-
-.puzzle.closed, .puzzle.meta.closed, .puzzle.meta.solved.closed {
-    background-color: var(--gray-medium);
-}
-
-.puzzle > * {
-    margin: 0;
-    flex-grow: 0;
-    flex-shrink: 0;
-}
-
-
-.puzzle-icon {
-    cursor: pointer;
-    padding: 0;
-    margin: 0;
-    line-height: 1;
-}
-
-.puzzle-icon:hover {
-    transform: scale(1.25);
-}
-
-.puzzle-name {
-    width: 175px;
-    min-width: 0;
-    margin-left: 5px;
-    margin-right: 5px;
-}
-
-.puzzle.meta, .puzzle.meta.solved {
-    background-color: rgba(120, 255, 255, 0.8);
-}
-
-p.meta, p.meta.solved {
-    font-weight: bold;
-}
-
-.solved {
-    background-color: var(--gray-light);
-}
-
-div.currpuzz {
-    outline: 6px outset rgba(173,255,47,1);
-}
-
-/*
- * Answers are constant-width (18 characters in monospace font).
- *
- * An unspoiled answer is blacked out and can be revealed on hover
- * or by clicking "spoil all" (adds the .spoil class).
- *
- */
-
-.answer {
-    font-family: var(--font-mono);
-    flex: 1 0 17ch;
-    font-size: 0.85em;
-    margin-left: 5px;
-    margin-right: 5px;
-}
-
-.answer.done {
-    color: black;
-    background-color: black;
-}
-
-.answer.done:hover, .answer.done.spoil {
-    background-color: transparent;
-    opacity: 1;
-}
-
-/*
- * Status indicator from https://codepen.io/saigowthamr/pen/PowdZqy.
- */ 
-
-#status {
-    display: flex;
-    gap: 15px;
-    align-items: center;
-}
-
-.active {
-    background: var(--success-green);
-}
-
-.stale {
-    background: rgba(0,0,0,0.4);
-}
-
-.circle {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    box-shadow: 0 0 1px 1px #0000001a;
-}
-
-.pulse {
-    animation: pulse-animation 1s infinite;
-}
-
-@keyframes pulse-animation {
-    0% {
-        box-shadow: 0 0 0 0px rgba(0, 0, 0, 0.2);
-    }
-    100% {
-        box-shadow: 0 0 0 20px rgba(0, 0, 0, 0);
-    }
-}
-
-/*
- * Common form page styles
- * Used by addpuzzle, editpuzzle, addround, editround, admin, etc.
- */
 
 body.form-page {
-    background-color: var(--bg-page);
     display: grid;
     height: 100vh;
     justify-items: center;
@@ -690,75 +227,2160 @@ body.form-page input[type="submit"]:disabled {
     cursor: not-allowed;
 }
 
-/* Old-style rounds table (old.php) */
-table.rounds td {
-    vertical-align: top;
-}
-
-table.rounds span.round-stats {
-    font-weight: normal;
-    font-size: 70%;
-}
-
-/* Search form box (used by search.php) */
-.search-form {
-    background-color: var(--bg-white);
-    border: 1px solid var(--border-medium);
-    padding: 20px;
+/* Page title row */
+.status-header {
+    display: flex;
+    align-items: center;
+    gap: 15px;
     margin-bottom: 20px;
-    max-width: 600px;
 }
 
-.search-form h3 {
+.status-header h1 {
+    margin: 0;
+    line-height: 1.15;  /* Normalize height when names contain emojis */
+}
+
+/* Grid of boxes */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 20px;
+    margin-bottom: 15px;
+}
+
+.stats-grid .info-box {
+    margin-bottom: 0;
+}
+
+/* Horizontal bar: filter input, buttons, a count */
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+/* Row of labelled fields */
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    align-items: flex-end;
+    margin: 8px 0;
+}
+
+.filter-row > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* Row of pills that wraps */
+.controls-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.controls-section > span {
+    font-weight: 600;
+    margin-right: 4px;
+}
+
+.inline-group {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+}
+
+form.inline-form {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+form.inline-form input[type="text"],
+form.inline-form select {
+    flex: 0 1 auto;
+    min-width: 250px;
+}
+
+body.app-page form.inline-form input[type="submit"] {
+    margin-left: auto;
+    min-width: 80px;
+    flex-shrink: 0;
+}
+
+/* ========================================
+   4. COMPONENTS
+   ======================================== */
+
+/* ---------- Box: the white card every page is built from ---------- */
+
+.info-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 15px;
+    box-shadow: var(--shadow-box);
+}
+
+.info-box-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.info-box-header:hover {
+    opacity: 0.8;
+}
+
+.info-box-header h2,
+.info-box-header h3 {
+    margin: 0;
+    color: inherit;
+    font-size: 1.1em;
+    flex: 1;
+}
+
+.info-box-content {
+    margin-top: 10px;
+}
+
+/* A box header used outside a box, as a section heading */
+.section-header {
+    margin-bottom: 15px;
+}
+
+.collapse-icon {
+    display: inline-block;
+    transition: transform 0.2s;
+}
+
+.collapse-icon.collapsed {
+    transform: rotate(-90deg);
+}
+
+.field-label {
+    font-weight: bold;
+    font-size: 0.85em;
+    margin-bottom: 2px;
+    margin-top: 10px;
+}
+
+.info-box-content > .field-label:first-child {
     margin-top: 0;
 }
 
-.tag-list {
-    max-height: 200px;
-    overflow-y: auto;
-    border: 1px solid var(--border-light);
+/* ---------- Messages and callouts ---------- */
+
+.error, .success, .info {
     padding: 10px;
     margin: 10px 0;
 }
 
-.tag-list label {
-    display: block;
-    padding: 2px 0;
-    cursor: pointer;
-}
+.error   { background-color: var(--danger-surface); }
+.success { background-color: var(--success-surface); }
+.info    { background-color: var(--notice-surface); }
 
-.tag-list label:hover {
-    background-color: var(--bg-gray);
-}
-
-/* Results table (used by search.php) */
-table.results {
-    border-collapse: collapse;
+/* Transient feedback written by showStatus() in pb-utils.js */
+.status-msg {
+    padding: 10px;
     margin: 10px 0;
+    border-radius: 4px;
+    font-size: 14px;
 }
 
-table.results th, table.results td {
-    border: 1px solid var(--text-secondary);
-    padding: 5px 10px;
+/* Blue box for notices and tips */
+.info-callout {
+    background-color: var(--accent-surface);
+    border: 2px solid var(--accent);
+    border-radius: 6px;
+    color: var(--accent-strong);
+    padding: 15px;
+    margin: 20px 0;
+}
+
+.info-callout h3 {
+    margin-top: 0;
+    color: var(--accent);
+}
+
+/* Red box for "be careful" warnings */
+.danger-callout {
+    background-color: var(--danger-surface-subtle);
+    border: 2px solid var(--danger);
+    color: var(--danger);
+    font-weight: bold;
+    padding: 10px;
+}
+
+.code-block {
+    background-color: var(--surface-muted);
+    padding: 10px;
+    overflow-x: auto;
+    word-break: break-all;
+}
+
+/* ---------- Badges ---------- */
+
+.badge {
+    background: var(--accent-surface);
+    color: var(--accent);
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 0.85em;
+    border: 1px solid var(--accent-border);
+}
+
+/* Small square tags in table cells: add .is-accent / .is-danger / .is-warning */
+.tag-badge {
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tag-badge.is-accent  { background: var(--accent-surface); color: var(--accent); }
+.tag-badge.is-danger  { background: var(--danger-surface-subtle); color: var(--danger); }
+.tag-badge.is-warning { background: var(--warning-surface-strong); color: var(--warning); }
+
+/* ---------- Buttons ----------
+   Every button and submit on an app page is a primary button. Variants:
+   .btn-secondary, .btn-danger, .btn-danger-light, .btn-success. The variant
+   classes also work where there is no default (dialogs on the board). */
+
+body.app-page button,
+body.app-page input[type="submit"],
+.round-header button,
+.btn-secondary,
+.btn-danger {
+    border: none;
+    padding: 4px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.75em;
+    transition: all 0.2s;
+    min-width: 45px;
+    white-space: nowrap;
+}
+
+body.app-page button,
+body.app-page input[type="submit"],
+.round-header button {
+    background: var(--accent);
+    color: var(--on-fill);
+}
+
+body.app-page button:hover,
+body.app-page input[type="submit"]:hover,
+.round-header button:hover {
+    background: var(--accent-hover);
+}
+
+/* The element + body prefix lets a variant outrank the app-page default above */
+body button.btn-secondary,
+body input[type="submit"].btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: normal;
+    font-size: 12px;
+}
+
+body button.btn-secondary:hover,
+body input[type="submit"].btn-secondary:hover {
+    background: var(--surface-muted);
+}
+
+body button.btn-danger,
+body input[type="submit"].btn-danger {
+    background: var(--danger);
+    color: var(--on-fill);
+    border: 1px solid var(--danger-strong);
+    font-size: 12px;
+}
+
+body button.btn-danger:hover,
+body input[type="submit"].btn-danger:hover {
+    background: var(--danger-strong);
+}
+
+body button.btn-danger-light {
+    background: var(--danger-surface-subtle);
+    border: 1px solid var(--danger-border);
+    color: var(--danger);
+}
+
+body button.btn-danger-light:hover {
+    background: var(--danger-surface);
+}
+
+body button.btn-success {
+    background: var(--success-surface-subtle);
+    border: 1px solid var(--success-border);
+    color: var(--text);
+    font-weight: 600;
+}
+
+body button.btn-success:hover {
+    background: var(--success-surface);
+}
+
+body.app-page button:disabled,
+body.app-page input[type="submit"]:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ---------- Pills ----------
+   Two shapes share one look: .toggle-row.pills label (on/off settings, state
+   class .on) and .filter (show/hide chips with a checkbox, state .active). */
+
+.toggle-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.toggle-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 4px 0;
+    white-space: nowrap;
+}
+
+.toggle-row.pills label,
+.filter {
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--surface-muted);
+    transition: all 0.15s;
+}
+
+.toggle-row.pills label:hover,
+.filter:hover {
+    background: var(--accent-surface-hover);
+    border-color: var(--accent);
+}
+
+.toggle-row.pills label.on,
+.filter.active {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.toggle-row.pills label {
+    padding: 0 12px;
+    height: 28px;
+    line-height: 28px;
+    font-size: 13.6px;
+    gap: 0;
+}
+
+.toggle-row.pills input[type="number"] {
+    margin-left: 6px;
+    width: 50px;
+}
+
+.filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+    user-select: none;
+    font-size: 12px;
+}
+
+/* Action pills (Hide All / Show All) have no checkbox: match the height of those that do */
+.filter.filter-action {
+    min-height: 29px;
+    box-sizing: border-box;
+    font-weight: 600;
+}
+
+/* Keep Hide All / Show All together as one unit when flex-wrapping */
+.filter-action-group {
+    display: inline-flex;
+    gap: 6px;
+}
+
+/* ---------- Inputs ---------- */
+
+body.app-page select,
+body.app-page input[type="text"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 0.8em;
+}
+
+/* Search box in a toolbar */
+.filter-input {
+    width: 300px;
+}
+
+body.app-page select:focus,
+body.app-page input[type="text"]:focus,
+.hint-textarea:focus,
+.config-value input:focus,
+.config-value textarea:focus,
+.config-value select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+}
+
+/* ---------- Tables ----------
+   body.app-page #app table   the default on app pages: boxed, with
+                              clickable (sortable) headers
+   .data-table                read-only, full width, plain headers
+   .hint-table, #accounts-table, #pending-table, .meta-editor table
+                              page tables that share the ruled-row look */
+
+body.app-page #app table {
+    border-collapse: collapse;
+    background: var(--surface);
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    width: auto;
+}
+
+body.app-page #app th,
+body.app-page #app td {
+    padding: 8px 10px;
     text-align: left;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.9em;
 }
 
-table.results th {
-    background-color: var(--border-light);
+body.app-page #app th {
+    background: var(--accent-surface);
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    position: relative;
 }
 
-/* Round section groups (used by search.php) */
-.round-section {
-    margin-bottom: 20px;
+body.app-page #app th:first-child,
+body.app-page #app td:first-child {
+    text-align: center;
+    width: 30px;
+    padding: 8px 4px;
 }
 
-.round-section h3 {
+body.app-page #app th:hover {
+    background: var(--accent-surface-hover);
+}
+
+body.app-page #app td {
+    position: relative;
+}
+
+body.app-page #app tbody tr:hover {
+    background: var(--surface-muted);
+}
+
+/* Full width inside a box */
+body.app-page #app .puzzle-table table,
+body.app-page #app .stats-grid table {
+    width: 100%;
+}
+
+/* Width and column-split helpers */
+body.app-page #app table.table-cols-65-35 {
+    max-width: 600px;
+}
+
+body.app-page #app table.table-wide {
+    max-width: 900px;
+}
+
+body.app-page #app table.table-cols-65-35 td:first-child,
+body.app-page #app table.table-cols-35-65 td:last-child {
+    width: 65%;
+}
+
+body.app-page #app table.table-cols-65-35 td:last-child,
+body.app-page #app table.table-cols-35-65 td:first-child {
+    width: 35%;
+}
+
+.sort-icon {
+    font-size: 0.7em;
+    margin-left: 4px;
+    opacity: 0.7;
+}
+
+/* Hidden column for column visibility toggle */
+.hidden-column {
+    display: none !important;
+}
+
+/* Label/value tables (editpuzzle.php and similar) */
+.info-table td:first-child,
+.edit-table td:first-child {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.info-table td:last-child {
+    min-width: 200px;
+}
+
+/* Ruled rows */
+.data-table,
+.hint-table,
+#accounts-table,
+#pending-table,
+.meta-editor table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td,
+.hint-table th,
+.hint-table td {
+    text-align: left;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.data-table th,
+.data-table td {
+    padding: 4px 8px;
+}
+
+.data-table th {
+    cursor: default;
+    user-select: auto;
+}
+
+/* ---------- Navigation bar ---------- */
+
+.nav-links {
+    margin-bottom: 15px;
+    font-size: 0;
+}
+
+.info-box-content .nav-links {
+    margin-bottom: 0;
+}
+
+/* The board shows the navbar under the hunt summary */
+#status + .nav-links {
+    margin-top: 15px;
+}
+
+.nav-links a {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 0.9rem;
+    padding: 8px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: inline-block;
+    margin-right: 10px;
+    margin-bottom: 10px;
+    transition: all 0.2s;
+}
+
+.nav-links a:last-child {
+    margin-right: 0;
+}
+
+.nav-links a:hover {
+    background: var(--accent-surface-hover);
+    text-decoration: none;
+}
+
+.nav-links a.current,
+.nav-links a.disabled {
+    cursor: default;
+    pointer-events: none;
+}
+
+.nav-links a.current {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+    color: var(--accent) !important;
+    font-weight: 600;
+}
+
+.nav-links a.disabled {
+    background: var(--surface-muted);
+    border-color: var(--border);
+    color: var(--text-faint) !important;
+}
+
+/* ---------- Dialogs ----------
+   <dialog> is used by the Vue pages (board, dashboard); .modal-overlay +
+   .modal by the plain-JS admin pages. */
+
+dialog {
+    z-index: 9999;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow-y: auto;
+    border: 2px solid var(--text);
+    border-radius: 8px;
+    box-shadow: var(--shadow-modal);
+    padding: 20px;
+    background: var(--surface);
+    color: var(--text);
+    margin: 0;
+}
+
+dialog::backdrop,
+.modal-overlay {
+    background: var(--shade-strong);
+}
+
+dialog .modal-actions {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+}
+
+dialog .delete-btn {
+    background-color: var(--danger);
+    color: var(--on-fill);
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+dialog .delete-btn:hover {
+    background-color: var(--danger-strong);
+}
+
+dialog .confirm-banner {
+    margin-top: 10px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+dialog .confirm-banner.confirm-save {
+    background-color: var(--warning-surface-strong);
+    border: 1px solid var(--warning-border);
+    color: var(--warning);
+}
+
+dialog .confirm-banner.confirm-delete {
+    background-color: var(--danger-surface-subtle);
+    border: 1px solid var(--danger);
+    color: var(--danger-strong);
+}
+
+dialog .confirm-banner .confirm-buttons {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+}
+
+dialog hr {
+    margin: 15px 0;
+    border-color: var(--border);
+}
+
+/* Spacing for the short lines in the puzzle status dialog */
+dialog .dialog-line {
+    margin: 6px 0;
+}
+
+.modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-overlay.active {
+    display: flex;
+}
+
+/* Add .is-danger or .is-warning for the heading and warning-box colours */
+.modal {
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 30px;
+    max-width: 520px;
+    width: 90%;
+    box-shadow: var(--shadow-modal);
+}
+
+.modal h3 {
+    margin-top: 0;
+}
+
+.modal .warning {
+    border-radius: 4px;
+    padding: 12px;
+    margin: 15px 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.modal .warning ul {
+    margin: 5px 0;
+    padding-left: 20px;
+}
+
+.modal.is-danger {
+    max-width: 480px;
+}
+
+.modal.is-danger .warning {
+    background: var(--danger-surface-subtle);
+    border: 1px solid var(--danger-border);
+}
+
+.modal.is-warning .warning {
+    background: var(--warning-surface);
+    border: 1px solid var(--warning-border);
+}
+
+.modal-buttons {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+/* Type-to-confirm field */
+.modal .confirm-input {
+    width: 100%;
+    font-family: var(--font-mono);
+    margin: 10px 0;
+    box-sizing: border-box;
+}
+
+.modal .confirm-input.matched {
+    border-color: var(--danger);
+}
+
+/* ---------- Tooltips: any element with data-tooltip ---------- */
+
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    background: var(--surface-inverse);
+    color: var(--text-inverse);
+    border-radius: 4px;
+    font-size: 0.75em;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.1s;
+    z-index: 1000;
     margin-bottom: 5px;
-    background-color: var(--gray-hover);
-    padding: 5px 10px;
 }
 
-/* Step-by-step progress indicator (used by addpuzzle.php) */
+[data-tooltip]:hover::after {
+    opacity: 1;
+}
+
+/* Table headers: below */
+th[data-tooltip]::after {
+    bottom: auto;
+    top: 100%;
+    margin-bottom: 0;
+    margin-top: 5px;
+}
+
+/* First column (gear icon): to the right */
+td:first-child [data-tooltip]::after {
+    left: 100%;
+    transform: translateY(-50%);
+    bottom: auto;
+    top: 50%;
+    margin-left: 5px;
+    margin-bottom: 0;
+}
+
+/* ---------- Small text helpers ---------- */
+
+.text-muted {
+    color: var(--text-muted);
+}
+
+/* Secondary remarks in the activity log: automated actors, deleted puzzles, legacy types */
+.system-solver,
+.deleted-puzzle,
+.help-table .type-legacy {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* Explanatory line under or beside a form field */
+.field-hint {
+    font-size: 85%;
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+p.field-hint {
+    margin: 10px 0 0;
+}
+
+.loading {
+    opacity: 0.5;
+}
+
+.flush {
+    margin: 0;
+}
+
+.flash {
+    animation: flash-green 0.5s ease-out;
+}
+
+@keyframes flash-green {
+    0% { background: var(--flash); }
+    100% { background: transparent; }
+}
+
+/* ========================================
+   5. BOARD (index.php; templates in round.js, settings.js, add-generic.js)
+   ======================================== */
+
+/* ---------- Hunt summary and live indicator ---------- */
+
+#status {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+}
+
+#status > p {
+    margin-top: 0;
+    margin-bottom: 0.5em;
+}
+
+.info-box-content > h2:first-child {
+    margin-top: 0;
+}
+
+/* Status indicator from https://codepen.io/saigowthamr/pen/PowdZqy. */
+.circle {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 1px 1px var(--shade-faint);
+}
+
+.circle.active {
+    background: var(--indicator-live);
+}
+
+.circle.stale {
+    background: var(--indicator-stale);
+}
+
+.pulse {
+    animation: pulse-animation 1s infinite;
+}
+
+@keyframes pulse-animation {
+    0% {
+        box-shadow: 0 0 0 0px var(--shade-soft);
+    }
+    100% {
+        box-shadow: 0 0 0 20px transparent;
+    }
+}
+
+/* ---------- Search and Settings panel ---------- */
+
+#settings-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.85em;
+}
+
+#tag-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#tag-search label {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* The settings component lays its rows straight into #settings-bar */
+#control-bar {
+    display: contents;
+}
+
+#control-bar > .toggle-row.pills {
+    flex-wrap: nowrap;
+}
+
+.controls-divider {
+    width: 100%;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    margin: 4px 0;
+}
+
+#detailed-controls {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Solve sound file input (sits inside a pill label) */
+.sound-file-input {
+    font-size: 0.85em;
+    max-width: 200px;
+    margin-left: 8px;
+}
+
+/* ---------- Rounds ----------
+   #allrounds holds #rounds (a flex container of .round cards) and
+   #roundshidden. Each .round is a .round-header and a .round-body; the body
+   holds .puzzle rows and collapses with .hiding. */
+
+#allrounds {
+    display: flex;
+    flex-direction: column;
+}
+
+#allrounds.usecolumns {
+    min-width: 100%;
+    width: max-content;
+}
+
+#rounds {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+#rounds.usecolumns {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+}
+
+#roundshidden {
+    display: flex;
+    flex-direction: column;
+    padding: 10px;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+#roundshidden h4 {
+    margin: 0 0 10px 0;
+    padding-left: 10px;
+}
+
+.round, .round * {
+    box-sizing: border-box;
+}
+
+.round-header, .round-header > h3, .puzzle, .puzzle-name, .answer {
+    overflow: hidden;
+}
+
+.round-header > h3, .puzzle-name, .answer {
+    white-space: nowrap;
+}
+
+.round {
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--shadow-raised);
+    width: 450px;
+    flex-shrink: 0;
+}
+
+.round a {
+    text-decoration: none;
+}
+
+.round-header {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    align-items: center;
+    padding: 8px;
+    box-shadow: 0 0 8px 0 var(--shade-strong);
+    background-color: var(--round-header);
+    transition: background-color 0.5s ease;
+    cursor: pointer;
+    user-select: none;
+    font-size: 14px;
+    -webkit-text-size-adjust: 100%;
+}
+
+.round-header:hover {
+    background-color: var(--round-header-hover);
+}
+
+.round-header.solved {
+    background-color: var(--round-header-solved);
+}
+
+.round-header.solved:hover {
+    background-color: var(--round-header-solved-hover);
+}
+
+.round-header.highlighted,
+.round-header.highlighted:hover,
+.round-header.solved.highlighted,
+.round-header.solved.highlighted:hover {
+    background-color: var(--round-header-highlight);
+}
+
+.round-header > h3 {
+    width: 190px;
+    font-size: 1.1em;
+    margin: 0 4px 0 0;
+}
+
+.round-header-stats {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    font-size: 1em;
+}
+
+.round-header-stats p {
+    margin: 0;
+    line-height: 1;
+}
+
+.round-header-icons {
+    display: flex;
+    line-height: 1;
+}
+
+/* The Spoilers button sits at the right end of the header */
+.round-header button {
+    margin-left: auto;
+}
+
+.round-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.hiding {
+    max-height: 0;
+    transition: max-height 0.5s ease;
+    overflow: hidden;
+}
+
+/* ---------- Puzzle rows ----------
+   A .puzzle is a flex row of icons, name and answer. It also carries its
+   status as a class (.solved, .new, ...), .meta for metas, .currpuzz for the
+   viewer's current puzzle, and .saved / .closed briefly after a dialog. */
+
+.puzzle {
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    box-shadow: 0 0 2px 0 var(--shade-soft);
+    transition: background-color 0.5s ease;
+    font-size: 14px;
+    -webkit-text-size-adjust: 100%;
+}
+
+.puzzle > * {
+    margin: 0;
+    flex-grow: 0;
+    flex-shrink: 0;
+}
+
+.solved {
+    background-color: var(--puzzle-solved);
+}
+
+.puzzle.meta, .puzzle.meta.solved {
+    background-color: var(--puzzle-meta);
+}
+
+.puzzle.saved, .puzzle.meta.saved, .puzzle.meta.solved.saved {
+    background-color: var(--success-surface);
+}
+
+.puzzle.closed, .puzzle.meta.closed, .puzzle.meta.solved.closed {
+    background-color: var(--puzzle-closed);
+}
+
+div.currpuzz {
+    outline: 6px outset var(--puzzle-current-outline);
+}
+
+p.meta, p.meta.solved {
+    font-weight: bold;
+}
+
+.puzzle-icon {
+    cursor: pointer;
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+}
+
+.puzzle-icon:hover {
+    transform: scale(1.25);
+}
+
+.puzzle-name {
+    width: 175px;
+    min-width: 0;
+    margin-left: 5px;
+    margin-right: 5px;
+}
+
+/* Answers are constant-width. A solved answer is blacked out until hovered,
+   or until "spoil all" adds .spoil. */
+.answer {
+    font-family: var(--font-mono);
+    flex: 1 0 17ch;
+    font-size: 0.85em;
+    margin-left: 5px;
+    margin-right: 5px;
+}
+
+.answer.done {
+    color: var(--spoiler);
+    background-color: var(--spoiler);
+}
+
+.answer.done:hover, .answer.done.spoil {
+    background-color: transparent;
+    opacity: 1;
+}
+
+/* ========================================
+   6. PAGES
+   ======================================== */
+
+/* ---------- status.php: puzzle dashboard ----------
+   col-* classes name a column and are always scoped to their table. */
+
+.stats-card table td:first-child {
+    white-space: nowrap;
+    min-width: 150px;
+}
+
+/* The box absorbs any overflow; the page never scrolls sideways. */
+.puzzle-table {
+    overflow-x: auto;
+}
+
+body.app-page #app .puzzle-table table {
+    font-size: 0.9em;
+}
+
+body.app-page .puzzle-table select {
+    max-width: 60px;
+    text-align: center;
+}
+
+.meta-row {
+    background: var(--row-meta) !important;
+}
+
+.new-row {
+    background: var(--row-new) !important;
+}
+
+.critical-row {
+    background: var(--row-critical) !important;
+}
+
+.currpuzz-row {
+    text-decoration: underline overline wavy;
+}
+
+.puzzle-table .col-name {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.puzzle-table .col-solver,
+.puzzle-table .col-tags,
+.puzzle-table .col-comment,
+.puzzle-table .col-location {
+    font-size: 0.8em;
+}
+
+.puzzle-table .col-solver {
+    white-space: nowrap;
+}
+
+.puzzle-table .col-tags,
+.puzzle-table .col-comment,
+.puzzle-table .col-location {
+    white-space: normal;
+    word-break: break-word;
+}
+
+.puzzle-table .col-tags {
+    max-width: 120px;
+}
+
+.puzzle-table .col-comment {
+    max-width: 250px;
+}
+
+.puzzle-table .col-comment input[type="text"] {
+    width: 150px;
+    min-width: 120px;
+}
+
+.puzzle-table .col-location {
+    max-width: 150px;
+}
+
+.puzzle-table .col-location input[type="text"] {
+    width: 100px;
+    min-width: 80px;
+}
+
+/* Current value shown above an inline editor */
+.cell-display {
+    margin-bottom: 3px;
+    color: var(--text-muted);
+    font-size: 0.85em;
+}
+
+.comment-display {
+    font-style: italic;
+    white-space: pre-wrap;
+}
+
+.gear-icon {
+    font-size: 1.1em;
+    opacity: 0.7;
+    transition: opacity 0.2s;
+}
+
+.gear-icon:hover {
+    opacity: 1;
+}
+
+/* ---------- Hint queue (status.php, editpuzzle.php, board dialogs) ---------- */
+
+.hint-queue-section {
+    border-left: 4px solid var(--warning);
+}
+
+.hint-table {
+    font-size: 0.9em;
+}
+
+.hint-table th,
+.hint-table td {
+    padding: 6px 10px;
+}
+
+.hint-ready,
+.hint-submitted,
+.hint-status-ready,
+.hint-status-submitted {
+    font-weight: 600;
+}
+
+.hint-ready            { background: var(--warning-surface); }
+.hint-submitted        { background: var(--success-surface-subtle); }
+.hint-status-ready     { color: var(--warning); }
+.hint-status-submitted { color: var(--success); }
+
+.hint-text-cell {
+    max-width: 300px;
+}
+
+.hint-preview {
+    cursor: pointer;
+    text-decoration: underline dotted;
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hint-preview:hover {
+    color: var(--accent);
+}
+
+.hint-actions {
+    display: flex;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+/* Compact buttons inside hint table rows and puzzle hint columns */
+.btn-hint-request:hover {
+    background: var(--warning-surface);
+    border-color: var(--warning-border);
+}
+
+.hint-submit-dialog {
+    max-width: 500px;
+    width: 90vw;
+}
+
+.hint-detail-dialog {
+    max-width: 600px;
+}
+
+.hint-detail-dialog .modal-actions {
+    justify-content: flex-end;
+}
+
+.hint-modal-info {
+    color: var(--text-muted);
+    font-size: 0.9em;
+    margin-bottom: 12px;
+}
+
+.hint-textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: 0.9em;
+    box-sizing: border-box;
+}
+
+.hint-full-text {
+    white-space: pre-wrap;
+    background: var(--surface-muted);
+    padding: 12px;
+    border-radius: 6px;
+    margin-top: 8px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+/* Pending hints listed on editpuzzle.php */
+.hint-list {
+    margin-bottom: 12px;
+}
+
+.hint-list > div {
+    margin: 4px 0;
+}
+
+/* ---------- config.php: configuration editor ---------- */
+
+.config-count {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+/* Category sections extend .info-box and .info-box-header */
+.config-category {
+    padding: 0;
+}
+
+.category-header {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.category-header .collapse-icon {
+    font-size: 12px;
+}
+
+.category-body {
+    padding: 0;
+}
+
+.category-body.hidden {
+    display: none;
+}
+
+.config-row {
+    display: flex;
+    align-items: flex-start;
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--border-subtle);
+    gap: 15px;
+}
+
+.config-row:last-child {
+    border-bottom: none;
+}
+
+.config-row:hover {
+    background: var(--surface-muted);
+}
+
+.config-row.just-saved {
+    background: var(--success-surface-subtle);
+}
+
+.config-key {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    min-width: 280px;
+    max-width: 280px;
+    padding-top: 6px;
+    word-break: break-all;
+    color: var(--text);
+}
+
+.config-key .key-description {
+    font-family: inherit;
+    font-weight: normal;
+    font-size: 11px;
+    color: var(--text-faint);
+    margin-top: 2px;
+    display: block;
+}
+
+.config-value {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Every value editor is a bordered monospace field */
+/* Text inputs keep the app-page input box and only switch to monospace */
+.config-value input[type="text"],
+.add-config input[type="text"] {
+    font-family: var(--font-mono);
+}
+
+.config-value input[type="number"],
+.config-value textarea,
+.add-config textarea {
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+}
+
+.config-value input[type="text"],
+.config-value textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.config-value textarea,
+.add-config textarea {
+    resize: vertical;
+}
+
+.config-value textarea {
+    font-size: 12px;
+    min-height: 60px;
+}
+
+.config-value input[type="number"] {
+    width: 120px;
+}
+
+.config-value select.status-select {
+    padding: 5px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-size: 14px;
+    min-width: 200px;
+}
+
+.config-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 70px;
+}
+
+.save-btn.saved {
+    background: var(--success);
+}
+
+/* True / False switch */
+.bool-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 2px;
+}
+
+.bool-toggle span {
+    padding: 4px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+    border-right: 1px solid var(--border);
+}
+
+.bool-toggle span:last-child {
+    border-right: none;
+}
+
+.bool-toggle span.active-true {
+    background: var(--success-surface-subtle);
+    color: var(--success);
+    font-weight: 600;
+}
+
+.bool-toggle span.active-false {
+    background: var(--danger-surface-subtle);
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.bool-toggle span:not(.active-true):not(.active-false) {
+    background: var(--surface);
+    color: var(--text-faint);
+}
+
+.bool-toggle span:hover:not(.active-true):not(.active-false) {
+    background: var(--surface-muted);
+}
+
+/* "Add New Config Key" row */
+.add-config {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 15px;
+}
+
+.add-config input[type="text"] {
+    width: 260px;
+}
+
+.add-config textarea {
+    flex: 1;
+    min-width: 200px;
+    min-height: 36px;
+}
+
+.secret-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    cursor: pointer;
+    user-select: none;
+    opacity: 0.85;
+    white-space: nowrap;
+}
+
+.secret-flag input[type="checkbox"] { cursor: pointer; }
+.secret-flag input[type="checkbox"]:disabled { cursor: not-allowed; }
+.secret-flag:has(input:disabled) { opacity: 0.5; }
+
+/* Structured editors (status list, metrics list): a table of inputs */
+.meta-editor {
+    width: 100%;
+}
+
+.meta-editor .editor-note {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    background: var(--accent-surface);
+    border-radius: 4px;
+    border: 1px solid var(--accent-border);
+    line-height: 1.5;
+}
+
+.meta-editor .editor-note strong {
+    color: var(--accent-strong);
+}
+
+.meta-editor table {
+    font-size: 12px;
+}
+
+.meta-editor th {
+    text-align: left;
+    padding: 4px 6px;
+    font-weight: 600;
+    color: var(--text-muted);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.meta-editor td {
+    padding: 3px 4px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+}
+
+.meta-editor tr:last-child td {
+    border-bottom: none;
+}
+
+.meta-editor input[type="number"] {
+    padding: 3px 6px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.meta-editor input[type="text"],
+.meta-editor input[type="number"] {
+    width: 100%;
+    font-family: var(--font-mono);
+    box-sizing: border-box;
+}
+
+.meta-editor input:focus,
+.meta-editor select:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+.meta-editor .col-name {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.meta-editor .col-name input[readonly] {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text);
+    cursor: default;
+}
+
+.meta-editor .col-emoji,
+.meta-editor .col-emoji input,
+.meta-editor .col-text,
+.meta-editor .col-text input {
+    width: 50px;
+}
+
+.meta-editor .col-order,
+.meta-editor .col-order input {
+    width: 55px;
+}
+
+.meta-editor .col-emoji,
+.meta-editor .col-emoji input,
+.meta-editor .col-text input,
+.meta-editor .col-order input,
+.meta-editor .col-actions {
+    text-align: center;
+}
+
+.meta-editor .col-type {
+    width: 90px;
+}
+
+.meta-editor .col-desc {
+    min-width: 200px;
+}
+
+.meta-editor .col-actions {
+    width: 30px;
+}
+
+body.app-page .meta-editor .remove-row-btn {
+    background: none;
+    border: none;
+    color: var(--text-faint);
+    cursor: pointer;
+    font-size: 16px;
+    padding: 2px 6px;
+    min-width: 0;
+    font-weight: normal;
+    line-height: 1;
+}
+
+body.app-page .meta-editor .remove-row-btn:hover {
+    color: var(--danger);
+    background: none;
+}
+
+body.app-page .meta-editor .add-row-btn {
+    background: var(--surface);
+    color: var(--accent);
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: normal;
+    min-width: 0;
+    margin-top: 6px;
+}
+
+body.app-page .meta-editor .add-row-btn:hover {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+}
+
+/* A structured editor takes the whole row */
+.config-row.wide-editor {
+    flex-direction: column;
+    gap: 8px;
+}
+
+.config-row.wide-editor .config-key {
+    max-width: none;
+    min-width: 0;
+}
+
+.config-row.wide-editor .config-value {
+    width: 100%;
+}
+
+.config-row.wide-editor .config-actions {
+    align-self: flex-end;
+    flex-direction: row;
+}
+
+/* ---------- accounts.php: solver and Google accounts ---------- */
+
+#accounts-table,
+#pending-table {
+    font-size: 13px;
+}
+
+#accounts-table th,
+#pending-table th {
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+}
+
+#accounts-table td,
+#pending-table td {
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+#pending-table th {
+    padding: 6px;
+}
+
+#accounts-table th {
+    position: sticky;
+    top: 0;
+    background: var(--accent-surface);
+    padding: 8px 6px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+#accounts-table th:hover {
+    background: var(--surface-muted);
+}
+
+#accounts-table th .sort-arrow {
+    opacity: 0.3;
+    margin-left: 4px;
+}
+
+#accounts-table th.sorted .sort-arrow {
+    opacity: 1;
+}
+
+#accounts-table td {
+    vertical-align: middle;
+}
+
+#accounts-table tr:hover {
+    background: var(--accent-surface);
+}
+
+/* Rows that exist on one side only */
+#accounts-table tr.no-google {
+    background: var(--warning-surface);
+}
+
+#accounts-table tr.no-google:hover {
+    background: var(--warning-surface-strong);
+}
+
+#accounts-table tr.no-solver {
+    background: var(--surface-page);
+}
+
+#accounts-table tr.no-solver:hover {
+    background: var(--accent-surface);
+}
+
+#accounts-table .col-id {
+    width: 40px;
+    color: var(--text-faint);
+    text-align: right;
+}
+
+#accounts-table .col-username,
+#pending-table .col-username {
+    font-family: var(--font-mono);
+    font-weight: 600;
+}
+
+#accounts-table .col-discord,
+#accounts-table .col-google {
+    color: var(--text-muted);
+}
+
+#accounts-table .col-google {
+    font-size: 12px;
+}
+
+#accounts-table .col-google.na {
+    color: var(--text-faint);
+}
+
+#accounts-table .col-actions,
+#pending-table .col-actions {
+    white-space: nowrap;
+}
+
+#accounts-table .col-priv-header,
+#accounts-table .col-priv {
+    text-align: center;
+    min-width: 40px;
+}
+
+#accounts-table .col-priv {
+    cursor: pointer;
+    user-select: none;
+}
+
+#accounts-table .col-priv:hover {
+    background: var(--surface-muted);
+    border-radius: 3px;
+}
+
+#accounts-table .col-priv.pending {
+    font-style: italic;
+    background: var(--warning-surface-strong);
+}
+
+#accounts-table .priv-yes {
+    color: var(--success);
+    font-weight: bold;
+}
+
+#accounts-table .priv-no {
+    color: var(--text-faint);
+}
+
+.update-btn {
+    margin-right: 4px;
+}
+
+.account-count {
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: normal;
+}
+
+.google-note {
+    color: var(--text-faint);
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* ---------- activity.php: activity log ---------- */
+
+.activity-table .col-time {
+    white-space: nowrap;
+}
+
+.activity-table td.col-time {
+    font-family: var(--font-mono);
+}
+
+.help-table th {
+    white-space: nowrap;
+}
+
+.help-table td {
+    vertical-align: top;
+}
+
+.help-table code {
+    font-size: 0.9em;
+}
+
+/* Bulleted notes inside a box */
+.info-box-content ul.compact {
+    margin: 4px 0;
+    padding-left: 20px;
+}
+
+/* ---------- puzzbot.php: chat ---------- */
+
+.chat-container {
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 1rem;
+    display: none;
+    flex-direction: column;
+    gap: 1rem;
+    overflow-y: auto;
+    max-height: 500px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 4px;
+}
+
+.chat-container.has-messages {
+    display: flex;
+}
+
+.message {
+    padding: 1rem 1.25rem;
+    border-radius: 1rem;
+    max-width: 85%;
+    line-height: 1.5;
+    animation: fadeIn 0.3s ease;
+    color: var(--text);
+    align-self: flex-start;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.message.bot {
+    background: var(--accent-surface);
+    border: 1px solid var(--accent-border);
+    border-bottom-left-radius: 0.25rem;
+}
+
+.message.user {
+    background: var(--chat-user-surface);
+    border: 1px solid var(--chat-user-border);
+    align-self: flex-end;
+    border-bottom-right-radius: 0.25rem;
+}
+
+.message.error {
+    background: var(--danger-surface-subtle);
+    border: 1px solid var(--danger-border);
+    color: var(--danger);
+}
+
+.message.loading {
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-muted);
+}
+
+.message.loading::after {
+    content: '...';
+    animation: dots 1.5s infinite;
+}
+
+@keyframes dots {
+    0%, 20% { content: '.'; }
+    40% { content: '..'; }
+    60%, 100% { content: '...'; }
+}
+
+.message code {
+    background: var(--chat-code);
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.25rem;
+    font-size: 0.9em;
+}
+
+.message ul, .message ol {
+    margin: 0.5rem 0;
+    padding-left: 1.5rem;
+}
+
+.message li {
+    margin: 0.25rem 0;
+}
+
+.message strong {
+    color: var(--text-strong);
+}
+
+.input-area {
+    background: var(--surface);
+    padding: 1rem 0;
+    margin-top: 1rem;
+}
+
+.input-wrapper {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.disclaimers {
+    margin-top: 1rem;
+    padding: 1rem;
+    background: var(--warning-surface-strong);
+    border: 1px solid var(--warning-border);
+    border-radius: 4px;
+}
+
+.disclaimers ul {
+    margin: 0;
+    padding-left: 1.5rem;
+    color: var(--warning);
+}
+
+.disclaimers li {
+    margin: 0.5rem 0;
+}
+
+/* The chat box and Send button are larger and rounder than the page default */
+body.app-page #query-input {
+    flex: 1;
+    padding: 0.875rem 1.25rem;
+    border: 2px solid var(--border);
+    border-radius: 2rem;
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+
+body.app-page #query-input:focus {
+    border-color: var(--accent);
+}
+
+#query-input::placeholder {
+    color: var(--text-faint);
+}
+
+body.app-page #send-btn {
+    padding: 0.875rem 1.75rem;
+    border-radius: 2rem;
+    font-size: 1rem;
+    transition: background 0.2s, transform 0.1s;
+}
+
+#send-btn:active {
+    transform: scale(0.98);
+}
+
+body.app-page #send-btn:disabled {
+    background: var(--border);
+}
+
+.example-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.example-chip {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.5rem 1rem;
+    border-radius: 1rem;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    color: var(--text);
+}
+
+.example-chip:hover {
+    border-color: var(--accent);
+    background: var(--accent-surface-hover);
+}
+
+.model-badge {
+    display: inline-block;
+    background: var(--accent-surface);
+    border: 1px solid var(--accent-border);
+    padding: 0.25rem 0.75rem;
+    border-radius: 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--text);
+}
+
+.system-instruction {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.system-instruction summary {
+    cursor: pointer;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+}
+
+.system-instruction summary:hover {
+    color: var(--accent);
+}
+
+.system-instruction pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    margin-top: 0.5rem;
+    max-height: 200px;
+    overflow-y: auto;
+    line-height: 1.4;
+    color: var(--text);
+    font-size: 0.75rem;
+}
+
+/* ---------- addpuzzle.php: step-by-step creation ---------- */
+
 #progress-container {
     margin: 20px 0;
     font-family: var(--font-mono);
@@ -775,20 +2397,21 @@ table.results th {
 
 .step.active {
     font-weight: bold;
+    background: var(--indicator-live);
 }
 
 .step.complete {
-    color: green;
+    color: var(--success);
 }
 
 .step.skipped {
     opacity: 0.7;
-    color: var(--text-secondary);
+    color: var(--text-muted);
     font-style: italic;
 }
 
 .step.error {
-    color: red;
+    color: var(--danger);
 }
 
 .step .status {
@@ -797,840 +2420,88 @@ table.results th {
     text-align: center;
 }
 
-/* Blue informational callout box (used for notices, tips) */
-.info-callout {
-    background-color: var(--bg-light-blue);
-    border: 2px solid var(--primary-blue);
-    border-radius: 6px;
-    color: var(--primary-blue-dark);
-    padding: 15px;
-    margin: 20px 0;
+/* Values of the puzzle being promoted */
+#current-puzzle-info p {
+    margin: 0 0 5px 0;
+    font-weight: bold;
+    font-size: 90%;
 }
 
-.info-callout h3 {
+#current-puzzle-info p + p {
+    margin: 5px 0;
+    font-weight: normal;
+    font-size: 85%;
+    font-family: var(--font-mono);
+}
+
+/* ---------- search.php ---------- */
+
+.search-form {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 20px;
+    max-width: 600px;
+}
+
+.search-form h3 {
     margin-top: 0;
-    color: var(--primary-blue);
 }
 
-/* Global message box styles (all pages) */
-.error, .success, .info {
+.tag-list {
+    max-height: 200px;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
     padding: 10px;
     margin: 10px 0;
 }
 
-.error   { background-color: var(--error-bg); }
-.success { background-color: var(--success-bg); }
-.info    { background-color: var(--info-bg); }
-
-/* Code and monospace text */
-code {
-    font-family: var(--font-mono);
-    font-size: 0.85em;
+.tag-list label {
+    display: block;
+    padding: 2px 0;
+    cursor: pointer;
 }
 
-.code-block {
-    background-color: var(--bg-light-gray);
-    padding: 10px;
-    overflow-x: auto;
-    word-break: break-all;
+.tag-list label:hover {
+    background-color: var(--surface-muted);
 }
 
-/*
- * Status page styles
- * Used by status.php
- */
-
-body.status-page {
-    padding: 20px;
-    min-height: 100vh;
+table.results {
+    border-collapse: collapse;
+    margin: 10px 0;
 }
 
-/* Headers use default black color to match index.php style */
-body.status-page h1,
-body.status-page h2,
-body.status-page h3 {
-    color: inherit;
+table.results th, table.results td {
+    border: 1px solid var(--border-strong);
+    padding: 5px 10px;
+    text-align: left;
 }
 
-.status-header {
-    display: flex;
-    align-items: center;
-    gap: 15px;
+table.results th {
+    background-color: var(--border-subtle);
+}
+
+.round-section {
     margin-bottom: 20px;
 }
 
-.status-header h1 {
-    margin: 0;
-    line-height: 1.15;  /* Normalize height when names contain emojis */
-}
-
-.stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 20px;
-    margin-bottom: 15px;
-}
-
-.stats-grid .info-box {
-    margin-bottom: 0;
-}
-
-/* Stats card h3 styling now handled by .info-box-header */
-
-.stats-card table td:first-child {
-    white-space: nowrap;
-    min-width: 150px;
-}
-
-/* All status-page tables (everything is inside #app) */
-body.status-page #app table {
-    border-collapse: collapse;
-    background: var(--bg-white);
-    border-radius: 8px;
-    overflow: hidden;
-    border: 1px solid var(--border-light);
-    width: auto;  /* Default: auto width for form tables */
-}
-
-body.status-page #app th,
-body.status-page #app td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-light);
-    font-size: 0.9em;
-}
-
-body.status-page #app th {
-    background: var(--bg-light-blue);
-    color: var(--primary-blue);
-    font-weight: 600;
-    cursor: pointer;
-    user-select: none;
-    position: relative;
-}
-
-/* Status page puzzle/stats tables: full width */
-body.status-page #app .puzzle-table table,
-body.status-page #app .stats-grid table {
-    width: 100%;
-}
-
-body.status-page #app th:first-child,
-body.status-page #app td:first-child {
-    text-align: center;
-    width: 30px;
-    padding: 8px 4px;
-}
-
-body.status-page #app th:hover {
-    background: var(--bg-lighter-blue);
-}
-
-body.status-page #app td {
-    position: relative;
-}
-
-.sort-icon {
-    font-size: 0.7em;
-    margin-left: 4px;
-    opacity: 0.7;
-}
-
-/* Fast custom tooltips */
-[data-tooltip] {
-    position: relative;
-}
-
-[data-tooltip]::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 4px 8px;
-    background: var(--text-primary);
-    color: var(--bg-white);
-    border-radius: 4px;
-    font-size: 0.75em;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.1s;
-    z-index: 1000;
+.round-section h3 {
     margin-bottom: 5px;
+    background-color: var(--surface-strong);
+    padding: 5px 10px;
 }
 
-[data-tooltip]:hover::after {
-    opacity: 1;
+/* ---------- old.php: legacy table view ---------- */
+
+table.rounds td {
+    vertical-align: top;
 }
 
-/* Tooltips for table headers appear below */
-th[data-tooltip]::after {
-    bottom: auto;
-    top: 100%;
-    margin-bottom: 0;
-    margin-top: 5px;
-}
-
-/* First column (gear icon) tooltips appear to the right */
-td:first-child [data-tooltip]::after {
-    left: 100%;
-    transform: translateY(-50%);
-    bottom: auto;
-    top: 50%;
-    margin-left: 5px;
-    margin-bottom: 0;
-}
-
-/* Hidden column for column visibility toggle */
-.hidden-column {
-    display: none !important;
-}
-
-/* status.php puzzle tables sit in an .info-box like every other box on the
-   page. The box absorbs any overflow; the page never scrolls sideways. */
-.puzzle-table {
-    overflow-x: auto;
-}
-
-/* Needs #app in the selector to outrank the status-page table default of
-   width: auto, which is right for the small stats tables but leaves these
-   ragged against their box. */
-body.status-page #app .puzzle-table table {
-    font-size: 0.9em;
-    width: 100%;
-}
-
-.name-col {
-    max-width: 220px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.meta-row {
-    background: var(--gray-hover) !important;
-}
-
-.new-row {
-    background: var(--success-bg-light) !important;
-}
-
-.critical-row {
-    background: var(--error-border) !important;
-}
-
-.currpuzz-row {
-    text-decoration: underline overline wavy;
-}
-
-body.status-page select,
-body.status-page input[type="text"] {
-    background: var(--bg-white);
-    border: 1px solid var(--border-medium);
-    color: var(--text-primary);
-    padding: 4px 6px;
-    border-radius: 4px;
-    font-size: 0.8em;
-}
-
-/* Compact selects in puzzle table cells (status.php) */
-body.status-page .puzzle-table select {
-    max-width: 60px;
-    text-align: center;
-}
-
-body.status-page select:focus,
-body.status-page input[type="text"]:focus {
-    outline: none;
-    border-color: var(--primary-blue);
-    box-shadow: 0 0 3px rgba(0, 102, 204, 0.3);
-}
-
-body.status-page button,
-body.status-page input[type="submit"],
-.round-header button {
-    background: var(--primary-blue);
-    border: none;
-    color: var(--bg-white);
-    padding: 4px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.75em;
-    transition: all 0.2s;
-    min-width: 45px;
-    white-space: nowrap;
-}
-
-body.status-page button:hover,
-body.status-page input[type="submit"]:hover,
-.round-header button:hover {
-    background: var(--primary-blue-hover);
-}
-
-/* Position the spoiler button on the right side of round header */
-.round-header button {
-    margin-left: auto;
-}
-
-/* Section headers extend .info-box-header with added margin */
-.section-header {
-    margin-bottom: 15px;
-}
-
-.badge {
-    background: var(--bg-light-blue);
-    color: var(--primary-blue);
-    padding: 4px 10px;
-    border-radius: 12px;
-    font-size: 0.85em;
-    border: 1px solid var(--border-blue);
-}
-
-body.status-page footer {
-    margin-top: 40px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border-medium);
-    text-align: center;
-    color: var(--text-secondary);
-}
-
-/* Consolidated column styling */
-.solver-col,
-.tags-col,
-.comment-col,
-.location-col {
-    font-size: 0.8em;
-}
-
-.tags-col,
-.comment-col,
-.location-col {
-    white-space: normal;
-    word-break: break-word;
-}
-
-/* Info/edit table styling (used by editpuzzle.php and similar pages) */
-.info-table td:first-child,
-.edit-table td:first-child {
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.info-table td:last-child {
-    min-width: 200px;
-}
-
-/* Inline input/button groups (used in status.php table cells) */
-.inline-group {
-    display: inline-flex;
-    gap: 5px;
-    align-items: center;
-}
-
-.solver-col {
-    white-space: nowrap;
-}
-
-.tags-col {
-    max-width: 120px;
-}
-
-.comment-col {
-    max-width: 250px;
-}
-
-.comment-col input[type="text"] {
-    width: 150px;
-    min-width: 120px;
-}
-
-/* Shared base for small display text in table cells */
-.cell-display {
-    margin-bottom: 3px;
-    color: var(--text-secondary);
-    font-size: 0.85em;
-}
-
-.comment-display {
-    font-style: italic;
-    white-space: pre-wrap;
-}
-
-.location-col {
-    max-width: 150px;
-}
-
-.location-col input[type="text"] {
-    width: 100px;
-    min-width: 80px;
-}
-
-.gear-icon {
-    font-size: 1.1em;
-    opacity: 0.7;
-    transition: opacity 0.2s;
-}
-
-.gear-icon:hover {
-    opacity: 1;
-}
-
-.flash {
-    animation: flash-green 0.5s ease-out;
-}
-
-@keyframes flash-green {
-    0% { background: rgba(0, 255, 100, 0.4); }
-    100% { background: transparent; }
-}
-
-.nav-links {
-    margin-bottom: 15px;
-    font-size: 0;
-}
-
-.info-box-content .nav-links {
-    margin-bottom: 0;
-}
-
-.nav-links a {
-    color: var(--primary-blue);
-    text-decoration: none;
-    font-size: 0.9rem;
-    padding: 8px 16px;
-    background: var(--bg-white);
-    border: 1px solid var(--border-medium);
-    border-radius: 4px;
-    display: inline-block;
-    margin-right: 10px;
-    margin-bottom: 10px;
-    transition: all 0.2s;
-}
-
-.nav-links a:last-child {
-    margin-right: 0;
-}
-
-.nav-links a:hover {
-    background: var(--bg-lighter-blue);
-    text-decoration: none;
-}
-
-.nav-links a.current,
-.nav-links a.disabled {
-    cursor: default;
-    pointer-events: none;
-}
-
-.nav-links a.current {
-    background: var(--bg-light-blue);
-    border-color: var(--primary-blue);
-    color: var(--primary-blue) !important;
-    font-weight: 600;
-}
-
-.nav-links a.disabled {
-    background: var(--bg-light-gray);
-    border-color: var(--border-medium);
-    color: var(--text-tertiary) !important;
-}
-
-/* Inline form layout (used by <form> elements in admin/tools/editpuzzle pages) */
-form.inline-form {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-}
-
-form.inline-form input[type="text"],
-form.inline-form select {
-    flex: 0 1 auto;
-    min-width: 250px;
-}
-
-form.inline-form input[type="submit"] {
-    margin-left: auto;
-    min-width: 80px;
-    flex-shrink: 0;
-}
-
-/* Admin page tables have hover effect on rows */
-body.status-page #app tbody tr:hover {
-    background: var(--bg-light-gray);
-}
-
-/* Table column width utility classes */
-body.status-page #app table.table-cols-65-35,
-body.status-page #app table.table-cols-40-auto {
-    max-width: 600px;
-}
-
-body.status-page #app table.table-wide {
-    max-width: 900px;
-}
-
-body.status-page #app table.table-cols-65-35 td:first-child {
-    width: 65%;
-}
-
-body.status-page #app table.table-cols-65-35 td:last-child {
-    width: 35%;
-}
-
-body.status-page #app table.table-cols-35-65 td:first-child {
-    width: 35%;
-}
-
-body.status-page #app table.table-cols-35-65 td:last-child {
-    width: 65%;
-}
-
-body.status-page #app table.table-cols-40-auto td:first-child {
-    width: 40%;
-    white-space: normal;
-}
-
-body.status-page #app table.table-cols-40-auto td:not(:first-child) {
-    width: auto;
-}
-
-/* Column visibility styling now handled by .info-box-header */
-
-
-/* ========================================
-   ADMIN PAGE SHARED STYLES
-   Used by config.php, accounts.php, and similar admin pages.
-   ======================================== */
-
-/* Toolbar: horizontal bar with filter input, button, and count */
-.toolbar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
-}
-
-.filter-input {
-    padding: 6px 12px;
-    border: 1px solid var(--border-medium);
-    border-radius: 4px;
-    font-size: 14px;
-}
-
-.filter-input:focus {
-    outline: none;
-    border-color: var(--primary-blue);
-    box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
-}
-
-/* Button variants: secondary (white/gray) and danger (red)
-   Include full base shape so these work on any page, not just body.status-page.
-   body prefix gives (0,1,2) to override body.status-page button by source order. */
-body button.btn-secondary {
-    background: var(--bg-white);
-    color: var(--text-primary);
-    border: 1px solid var(--border-medium);
+table.rounds span.round-stats {
     font-weight: normal;
-    padding: 4px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    min-width: 45px;
-    white-space: nowrap;
-    transition: all 0.2s;
+    font-size: 70%;
 }
 
-body button.btn-secondary:hover {
-    background: var(--bg-light-gray);
+.wifi-warning {
+    max-width: 700px;
 }
-
-body button.btn-danger {
-    background: var(--danger-color);
-    border: 1px solid var(--danger-color-dark);
-    padding: 4px 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-size: 12px;
-    min-width: 45px;
-    white-space: nowrap;
-    transition: all 0.2s;
-}
-
-body button.btn-danger:hover {
-    background: var(--danger-color-dark);
-}
-
-body button.btn-danger-light {
-    background: var(--danger-bg-light);
-    border: 1px solid var(--error-border);
-    color: var(--danger-color);
-}
-
-body button.btn-danger-light:hover {
-    background: var(--error-bg);
-}
-
-body button.btn-success {
-    background: var(--success-bg-light);
-    border: 1px solid var(--success-border);
-    color: var(--text-primary);
-    font-weight: 600;
-}
-
-body button.btn-success:hover {
-    background: var(--success-bg);
-}
-
-body.status-page button:disabled,
-body.status-page input[type="submit"]:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-/* Status feedback messages */
-.status-msg {
-    padding: 10px;
-    margin: 5px 0;
-    border-radius: 4px;
-    font-size: 14px;
-}
-
-.status-msg.success { background: var(--success-bg); }
-.status-msg.error { background: var(--error-bg); }
-
-/* Modal overlay + base modal box */
-.modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 1000;
-    justify-content: center;
-    align-items: center;
-}
-
-.modal-overlay.active {
-    display: flex;
-}
-
-.modal {
-    background: white;
-    border-radius: 8px;
-    padding: 30px;
-    max-width: 520px;
-    width: 90%;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-}
-
-.modal h3 {
-    margin-top: 0;
-}
-
-.modal .warning {
-    border-radius: 4px;
-    padding: 12px;
-    margin: 15px 0;
-    font-size: 14px;
-    line-height: 1.6;
-}
-
-.modal-buttons {
-    display: flex;
-    gap: 10px;
-    justify-content: flex-end;
-    margin-top: 20px;
-}
-
-.modal-buttons button {
-    padding: 8px 20px;
-    border-radius: 4px;
-    border: 1px solid var(--border-medium);
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: normal;
-    min-width: 0;
-}
-
-/* ========================================
-   HINT QUEUE
-   ======================================== */
-
-.hint-queue-section {
-    border-left: 4px solid var(--warning-color);
-}
-
-.hint-table {
-    width: 100%;
-    font-size: 0.9em;
-    border-collapse: collapse;
-}
-
-.hint-table th,
-.hint-table td {
-    padding: 6px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-light);
-}
-
-.hint-ready {
-    background: var(--warning-bg);
-    font-weight: 600;
-}
-
-.hint-submitted {
-    background: #e8f5e9;
-    font-weight: 600;
-}
-
-.hint-status-ready {
-    color: #e65100;
-    font-weight: 600;
-}
-
-.hint-status-submitted {
-    color: #2e7d32;
-    font-weight: 600;
-}
-
-.hint-text-cell {
-    max-width: 300px;
-}
-
-.hint-preview {
-    cursor: pointer;
-    text-decoration: underline dotted;
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.hint-preview:hover {
-    color: var(--primary-blue);
-}
-
-.hint-actions {
-    display: flex;
-    gap: 4px;
-    white-space: nowrap;
-}
-
-/* Compact buttons inside hint table rows and puzzle hint columns */
-.hint-table button,
-.hint-actions button,
-td > .btn-hint-request {
-    padding: 2px 6px;
-    font-size: 0.85em;
-    min-width: auto;
-}
-
-/* Inline hint request button in puzzle tables — warning hover for visibility */
-.btn-hint-request:hover {
-    background: var(--warning-bg);
-    border-color: var(--warning-border);
-}
-
-.hint-submit-dialog {
-    max-width: 500px;
-    width: 90vw;
-}
-
-.hint-modal-info {
-    color: var(--text-secondary);
-    font-size: 0.9em;
-    margin-bottom: 12px;
-}
-
-.hint-textarea {
-    width: 100%;
-    padding: 8px;
-    border: 1px solid var(--border-medium);
-    border-radius: 4px;
-    font-family: inherit;
-    font-size: 0.9em;
-    box-sizing: border-box;
-}
-
-.hint-textarea:focus {
-    outline: none;
-    border-color: var(--primary-blue);
-    box-shadow: 0 0 3px rgba(0, 102, 204, 0.3);
-}
-
-.hint-full-text {
-    white-space: pre-wrap;
-    background: var(--bg-light-gray);
-    padding: 12px;
-    border-radius: 6px;
-    margin-top: 8px;
-    max-height: 400px;
-    overflow-y: auto;
-}
-
-.hint-detail-dialog {
-    max-width: 600px;
-}
-
-.hint-detail-dialog .modal-actions {
-    justify-content: flex-end;
-}
-
-/* ========================================
-   SHARED DATA-DISPLAY TABLE
-   Compact table for read-only data (activity log, help references, etc.)
-   Overrides status-page sortable-column defaults for non-interactive tables.
-   ======================================== */
-
-.data-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.data-table th,
-.data-table td {
-    padding: 4px 8px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-light);
-}
-
-.data-table th {
-    cursor: default;
-    user-select: auto;
-}
-
-/* ========================================
-   SHARED UTILITY CLASSES
-   Reusable layout and state helpers.
-   ======================================== */
-
-.field-label {
-    font-weight: bold;
-    font-size: 0.85em;
-    margin-bottom: 2px;
-    margin-top: 10px;
-}
-
-.info-box-content > .field-label:first-child {
-    margin-top: 0;
-}
-
-.filter-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    align-items: flex-end;
-    margin: 8px 0;
-}
-
-.filter-row > div {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.loading {
-    opacity: 0.5;
-}
-

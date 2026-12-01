@@ -14,7 +14,7 @@ if (!$allowed) {
   <title>Activity Log - Access Denied</title>
   <link rel="stylesheet" href="./pb-ui.css">
 </head>
-<body class="status-page">
+<body class="app-page">
 <div class="status-header">
   <h1>ACCESS DENIED</h1>
 </div>
@@ -33,19 +33,8 @@ if (!$allowed) {
   <title>Activity Log</title>
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <style>
-    /* Page-specific overrides (shared classes in pb-ui.css) */
-    .activity-table .col-time { white-space: nowrap; }
-    .activity-table td.col-time { font-family: var(--font-mono); }
-    .system-solver { color: var(--text-secondary); font-style: italic; }
-    .deleted-puzzle { color: var(--text-secondary); font-style: italic; }
-    .help-table th { white-space: nowrap; }
-    .help-table td { vertical-align: top; }
-    .help-table code { font-family: var(--font-mono); font-size: 0.9em; }
-    .help-table .type-legacy { color: var(--text-secondary); font-style: italic; }
-  </style>
 </head>
-<body class="status-page">
+<body class="app-page">
 <div id="app">
 <div class="status-header">
   <h1>Activity Log</h1>
@@ -89,7 +78,7 @@ if (!$allowed) {
     </table>
 
     <div class="field-label">Tips</div>
-    <ul style="margin: 4px 0; padding-left: 20px;">
+    <ul class="compact">
       <li>Solver <em>"system"</em> (ID 100) represents automated actions not tied to a specific person.</li>
       <li>Filters are preserved in the URL — bookmark or share a filtered view directly.</li>
       <li>Column visibility settings are saved in your browser's local storage.</li>
@@ -195,7 +184,7 @@ if (!$allowed) {
   </table>
   <p v-if="results.length > 0">
     <small>{{ results.length }} result(s) returned.</small>
-    <small v-if="hasMore" style="color: var(--text-secondary);"> More results exist — increase the row limit or narrow your filters.</small>
+    <small v-if="hasMore" class="text-muted"> More results exist — increase the row limit or narrow your filters.</small>
   </p>
 </div>
 

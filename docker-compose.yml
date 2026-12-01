@@ -9,11 +9,17 @@ services:
       MYSQL_PASSWORD: puzzleboss123
     ports:
       - "3306:3306"
+    command:
+      - --ssl-ca=/var/lib/mysql-certs/ca.pem
+      - --ssl-cert=/var/lib/mysql-certs/server-cert.pem
+      - --ssl-key=/var/lib/mysql-certs/server-key.pem
+    depends_on:
+      ssl-setup:
+        condition: service_completed_successfully
     volumes:
       - mysql_data:/var/lib/mysql
       - mysql_certs:/var/lib/mysql-certs
       - ./scripts/puzzleboss.sql:/docker-entrypoint-initdb.d/01-schema.sql
-      - ./scripts/setup-mysql-ssl.sh:/docker-entrypoint-initdb.d/02-setup-ssl.sh
       - ./docker/my.cnf:/etc/mysql/conf.d/puzzleboss.cnf
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
@@ -23,34 +29,15 @@ services:
     networks:
       - puzzleboss
 
-  # Helper service to copy SSL certificates from MySQL to shared volume
-  # Runs once at startup, then exits
+  # Generates a CA and a server certificate for the host name "mysql" into the
+  # shared volume. Runs once before mysql starts, then exits.
   ssl-setup:
     image: mysql:8.4.7
     container_name: puzzleboss-ssl-setup
-    command: >
-      bash -c "
-      echo 'Waiting for MySQL SSL certificates...';
-      sleep 5;
-      if [ -f /mysql-data/ca.pem ]; then
-        cp /mysql-data/ca.pem /certs/ca.pem;
-        cp /mysql-data/client-cert.pem /certs/client-cert.pem;
-        cp /mysql-data/client-key.pem /certs/client-key.pem;
-        chmod 644 /certs/*.pem;
-        echo 'SSL certificates copied successfully!';
-        ls -la /certs/;
-      else
-        echo 'WARNING: SSL certificates not found';
-      fi
-      "
+    entrypoint: ["bash", "/setup-mysql-ssl.sh", "/certs"]
     volumes:
-      - mysql_data:/mysql-data:ro
+      - ./scripts/setup-mysql-ssl.sh:/setup-mysql-ssl.sh:ro
       - mysql_certs:/certs
-    depends_on:
-      mysql:
-        condition: service_healthy
-    networks:
-      - puzzleboss
     restart: "no"
 
   redis:

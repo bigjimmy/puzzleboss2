@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 </head>
-<body class="status-page">
+<body class="app-page">
 
 <?php
 require_once('puzzlebosslib.php');
@@ -89,7 +89,7 @@ if ($backups_error !== null) {
             $kb = number_format(($f->compressed_bytes ?? 0) / 1024, 0);
             $links[] = '<a href="./backupdownload.php?ts=' . urlencode($backup->timestamp)
                      . '&amp;file=' . urlencode($f->name) . '">' . $name . '</a>'
-                     . ' <span style="color: var(--text-secondary)">(' . $kb . ' KB compressed)</span>';
+                     . ' <span class="text-muted">(' . $kb . ' KB compressed)</span>';
         }
         echo implode('<br>', $links);
         echo '</td></tr>';

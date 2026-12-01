@@ -5,374 +5,9 @@
   <meta charset="UTF-8">
   <title>Configuration Management</title>
   <link rel="stylesheet" href="./pb-ui.css">
-  <style>
-    .filter-input { width: 300px; }
-    .config-count {
-      color: var(--text-secondary);
-      font-size: 14px;
-    }
-
-    /* Category sections (extends .info-box + .info-box-header from pb-ui.css) */
-    .config-category { padding: 0; }
-    .category-header {
-      padding: 12px 15px;
-      border-bottom: 1px solid var(--border-light);
-    }
-    .collapse-icon { font-size: 12px; }
-    .category-body {
-      padding: 0;
-    }
-    .category-body.hidden {
-      display: none;
-    }
-
-    /* Config rows */
-    .config-row {
-      display: flex;
-      align-items: flex-start;
-      padding: 10px 15px;
-      border-bottom: 1px solid var(--border-light);
-      gap: 15px;
-    }
-    .config-row:last-child {
-      border-bottom: none;
-    }
-    .config-row:hover {
-      background: var(--bg-light-gray);
-    }
-    .config-row.just-saved {
-      background: var(--success-bg-light);
-    }
-    .config-key {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-weight: 600;
-      min-width: 280px;
-      max-width: 280px;
-      padding-top: 6px;
-      word-break: break-all;
-      color: var(--text-primary);
-    }
-    .config-key .key-description {
-      font-family: inherit;
-      font-weight: normal;
-      font-size: 11px;
-      color: var(--text-tertiary);
-      margin-top: 2px;
-      display: block;
-    }
-    .config-value {
-      flex: 1;
-      min-width: 0;
-    }
-    .config-value input[type="text"] {
-      width: 100%;
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      box-sizing: border-box;
-    }
-    .config-value textarea {
-      width: 100%;
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      box-sizing: border-box;
-      resize: vertical;
-      min-height: 60px;
-    }
-    .config-value input:focus,
-    .config-value textarea:focus,
-    .config-value select:focus {
-      outline: none;
-      border-color: var(--primary-blue);
-      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.15);
-    }
-    .config-value .current-display {
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 4px;
-      word-break: break-all;
-      max-height: 60px;
-      overflow-y: auto;
-    }
-    .config-value .current-display.empty {
-      color: var(--text-tertiary);
-      font-style: italic;
-    }
-    .config-actions {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 70px;
-    }
-    .save-btn { min-width: 60px; }
-    .save-btn.saved { background: green; }
-
-    /* Boolean toggle styling */
-    .bool-toggle {
-      display: inline-flex;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      overflow: hidden;
-      margin-top: 2px;
-    }
-    .bool-toggle span {
-      padding: 4px 14px;
-      font-size: 13px;
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.15s;
-      border-right: 1px solid var(--border-medium);
-    }
-    .bool-toggle span:last-child {
-      border-right: none;
-    }
-    .bool-toggle span.active-true {
-      background: var(--success-bg-light);
-      color: green;
-      font-weight: 600;
-    }
-    .bool-toggle span.active-false {
-      background: var(--danger-bg-light);
-      color: var(--danger-color);
-      font-weight: 600;
-    }
-    .bool-toggle span:not(.active-true):not(.active-false) {
-      background: var(--bg-white);
-      color: var(--text-tertiary);
-    }
-    .bool-toggle span:hover:not(.active-true):not(.active-false) {
-      background: var(--bg-light-gray);
-    }
-
-    /* Number input */
-    .config-value input[type="number"] {
-      width: 120px;
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-
-    /* Add new config */
-    .add-config {
-      display: flex;
-      gap: 10px;
-      align-items: flex-start;
-      padding: 10px 15px;
-    }
-    .add-config input[type="text"] {
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-    .add-config textarea {
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      resize: vertical;
-      min-height: 36px;
-    }
-
-    /* Status messages */
-    #status-area { margin-bottom: 10px; }
-
-    /* Warning modal overrides (base in pb-ui.css) */
-    .modal h3 { color: var(--warning-color); }
-    .modal .warning {
-      background: var(--warning-bg);
-      border: 1px solid var(--warning-border);
-    }
-
-
-    /* Status select dropdown */
-    .config-value select.status-select {
-      padding: 5px 8px;
-      border: 1px solid var(--border-medium);
-      border-radius: 4px;
-      font-size: 14px;
-      min-width: 200px;
-    }
-
-    /* Structured metadata editors */
-    .meta-editor {
-      width: 100%;
-    }
-    .meta-editor .editor-note {
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-      padding: 8px 10px;
-      background: var(--bg-light-blue);
-      border-radius: 4px;
-      border: 1px solid var(--border-blue);
-      line-height: 1.5;
-    }
-    .meta-editor .editor-note strong {
-      color: var(--primary-blue-dark);
-    }
-    .meta-editor table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12px;
-    }
-    .meta-editor th {
-      text-align: left;
-      padding: 4px 6px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      border-bottom: 2px solid var(--border-medium);
-      white-space: nowrap;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .meta-editor td {
-      padding: 3px 4px;
-      border-bottom: 1px solid var(--border-light);
-      vertical-align: middle;
-    }
-    .meta-editor tr:last-child td {
-      border-bottom: none;
-    }
-    .meta-editor input[type="text"],
-    .meta-editor input[type="number"] {
-      width: 100%;
-      padding: 3px 6px;
-      border: 1px solid var(--border-light);
-      border-radius: 3px;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      box-sizing: border-box;
-    }
-    .meta-editor select {
-      padding: 3px 6px;
-      border: 1px solid var(--border-light);
-      border-radius: 3px;
-      font-size: 12px;
-    }
-    .meta-editor input:focus,
-    .meta-editor select:focus {
-      outline: none;
-      border-color: var(--primary-blue);
-    }
-    .meta-editor .col-name {
-      font-weight: 600;
-      white-space: nowrap;
-    }
-    .meta-editor .col-name input[readonly] {
-      background: transparent;
-      border-color: transparent;
-      color: var(--text-primary);
-      cursor: default;
-    }
-    .meta-editor .col-emoji {
-      width: 50px;
-      text-align: center;
-    }
-    .meta-editor .col-emoji input {
-      text-align: center;
-      width: 50px;
-    }
-    .meta-editor .col-text {
-      width: 50px;
-    }
-    .meta-editor .col-text input {
-      width: 50px;
-      text-align: center;
-    }
-    .meta-editor .col-order {
-      width: 55px;
-    }
-    .meta-editor .col-order input {
-      width: 55px;
-      text-align: center;
-    }
-    .meta-editor .col-type {
-      width: 90px;
-    }
-    .meta-editor .col-desc {
-      min-width: 200px;
-    }
-    .meta-editor .col-actions {
-      width: 30px;
-      text-align: center;
-    }
-    body.status-page .meta-editor .remove-row-btn {
-      background: none;
-      border: none;
-      color: var(--text-tertiary);
-      cursor: pointer;
-      font-size: 16px;
-      padding: 2px 6px;
-      min-width: 0;
-      font-weight: normal;
-      line-height: 1;
-    }
-    body.status-page .meta-editor .remove-row-btn:hover {
-      color: var(--danger-color);
-      background: none;
-    }
-    body.status-page .meta-editor .add-row-btn {
-      background: var(--bg-white);
-      color: var(--primary-blue);
-      border: 1px dashed var(--border-medium);
-      border-radius: 4px;
-      padding: 4px 12px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: normal;
-      min-width: 0;
-      margin-top: 6px;
-    }
-    body.status-page .meta-editor .add-row-btn:hover {
-      background: var(--bg-light-blue);
-      border-color: var(--primary-blue);
-    }
-
-    /* Full-width layout for metadata editors */
-    .config-row.wide-editor {
-      flex-direction: column;
-      gap: 8px;
-    }
-    .config-row.wide-editor .config-key {
-      max-width: none;
-      min-width: 0;
-    }
-    .config-row.wide-editor .config-value {
-      width: 100%;
-    }
-    .config-row.wide-editor .config-actions {
-      align-self: flex-end;
-      flex-direction: row;
-    }
-    .secret-flag {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      cursor: pointer;
-      user-select: none;
-      opacity: 0.85;
-      white-space: nowrap;
-    }
-    .secret-flag input[type="checkbox"] { cursor: pointer; }
-    .secret-flag input[type="checkbox"]:disabled { cursor: not-allowed; }
-    .secret-flag:has(input:disabled) { opacity: 0.5; }
-  </style>
   <script type="module" src="./pb-utils.js"></script>
 </head>
-<body class="status-page">
+<body class="app-page">
 
 <?php
 require_once('puzzlebosslib.php');
@@ -634,11 +269,11 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
 
 <!-- Warning modal -->
 <div class="modal-overlay active" id="warn-modal">
-  <div class="modal">
+  <div class="modal is-warning">
     <h3>⚠️ Configuration Editor</h3>
     <p>This page controls <strong>live system configuration</strong> for the entire hunt infrastructure.</p>
     <div class="warning">
-      <ul style="margin: 5px 0; padding-left: 20px;">
+      <ul>
         <li>Changes take effect within <strong>30 seconds</strong> across all API workers and BigJimmyBot</li>
         <li>Changes are <strong>immediate and not reversible</strong></li>
         <li>Incorrect values can <strong>break the hunt</strong> for all solvers</li>
@@ -646,8 +281,8 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
       If you are unsure about a setting, <strong>ask puzztech first</strong>.
     </div>
     <div class="modal-buttons">
-      <button class="btn-cancel btn-secondary" onclick="window.history.back()">Go Back</button>
-      <button class="btn-ok" onclick="dismissWarning()">I understand, continue</button>
+      <button class="btn-secondary" onclick="window.history.back()">Go Back</button>
+      <button onclick="dismissWarning()">I understand, continue</button>
     </div>
   </div>
 </div>
@@ -658,7 +293,7 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
 
 <!-- Secret redaction explainer -->
 <div class="info-box">
-  <p style="margin: 0;">
+  <p class="flush">
     <strong>🔒 Secrets are redacted in the API.</strong> Values marked secret come back as
     <code>********</code> from <code>GET /config</code> and <code>/huntinfo</code> — only this page
     (via a server-side internal token) sees the real values. The 🔒 checkbox on each row controls a
@@ -670,7 +305,7 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
 
 <div class="toolbar">
   <input type="text" class="filter-input" id="filter" placeholder="Filter by key name..." oninput="filterConfig()">
-  <button class="refresh-btn" onclick="location.reload()">Refresh</button>
+  <button onclick="location.reload()">Refresh</button>
   <span class="config-count"><?= count($configArr) - count(array_intersect_key($configArr, array_flip($hiddenKeys))) ?> config values</span>
 </div>
 
@@ -867,8 +502,8 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
   </div>
   <div class="category-body hidden" id="body-addnew">
     <div class="add-config">
-      <input type="text" id="new-key" placeholder="CONFIG_KEY" style="width: 260px;">
-      <textarea id="new-value" placeholder="value" style="flex: 1; min-width: 200px;"></textarea>
+      <input type="text" id="new-key" placeholder="CONFIG_KEY">
+      <textarea id="new-value" placeholder="value"></textarea>
       <label class="secret-flag" title="Secret: redact this value in API responses (keys matching API_KEY/SECRET/PASSWORD/TOKEN/WEBHOOK are always redacted)">
         <input type="checkbox" id="new-secret">🔒 secret
       </label>

@@ -260,6 +260,9 @@ MYSQL:
     HOST: your-instance.xyz.us-east-1.rds.amazonaws.com
     SSL:
         CA: /etc/ssl/certs/rds-ca-bundle.pem
+        VERIFY: true
 ```
+
+An `SSL:` block on its own encrypts the connection but does not check the server certificate. `VERIFY: true` checks it against `CA`, and then `HOST` must be a name on the certificate: the RDS endpoint name itself, not a CNAME to it. Leave `VERIFY` out if you connect through your own DNS alias.
 
 The application requires `caching_sha2_password` over TLS — disable SSL only if you control the network end-to-end.

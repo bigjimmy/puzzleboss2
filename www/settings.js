@@ -74,7 +74,7 @@ export default {
                 <label :class="{ on: !s.showTags }" @click.prevent="$emit('settings-updated', 'showTags', !s.showTags)">Hide Tags</label>
                 <label :class="{ on: s.showHidden }" @click.prevent="$emit('settings-updated', 'showHidden', !s.showHidden)">Show Hidden Puzzles</label>
                 <label :class="{ on: s.useColumns }" @click.prevent="$emit('settings-updated', 'useColumns', !s.useColumns)">Column Mode</label>
-                <label>Scroll speed <input type="number" :value="s.scrollSpeed" @input="$emit('settings-updated', 'scrollSpeed', parseFloat($event.target.value))" min="1" style="width: 50px;"></label>
+                <label>Scroll speed <input type="number" :value="s.scrollSpeed" @input="$emit('settings-updated', 'scrollSpeed', parseFloat($event.target.value))" min="1"></label>
                 <slot></slot>
             </div>
         </div>

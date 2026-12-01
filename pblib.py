@@ -25,24 +25,35 @@ _last_config_refresh = None
 CONFIG_REFRESH_INTERVAL = 30  # seconds
 
 
-def get_mysql_ssl_config(config):
-    """Extract SSL configuration from config dict for MySQL connections.
+def mysql_tls_options(config):
+    """MySQLdb.connect() keyword arguments for the MYSQL.SSL block in puzzleboss.yaml.
 
-    Returns a dict suitable for MySQLdb ssl parameter, or None if SSL not configured.
-    Supports optional client certificates for mutual TLS.
+    No SSL block: {} (plain connection).
+    SSL block:    TLS is required. The connection is encrypted but the server
+                  certificate is NOT checked, so HOST can be an alias such as a
+                  CNAME to an RDS endpoint, which no certificate names.
+    SSL.VERIFY:   when true, the certificate is also verified against SSL.CA
+                  and HOST must be a name on the certificate.
+
+    Without VERIFY the CA is deliberately not passed: the client library
+    verifies the chain and host name whenever it is given one, whatever
+    ssl_mode says. Optional CERT/KEY (client certificate) pass through.
     """
-    if "SSL" not in config.get("MYSQL", {}) or "CA" not in config["MYSQL"]["SSL"]:
-        return None
+    ssl = config.get("MYSQL", {}).get("SSL")
+    if not ssl:
+        return {}
 
-    ssl_config = {"ca": config["MYSQL"]["SSL"]["CA"]}
+    verify = str(ssl.get("VERIFY", "")).strip().lower() in ("true", "1", "yes")
+    files = {k.lower(): ssl[k] for k in ("CERT", "KEY") if k in ssl}
+    if verify:
+        if "CA" not in ssl:
+            raise ValueError("MYSQL.SSL.VERIFY is set but MYSQL.SSL.CA is missing")
+        files["ca"] = ssl["CA"]
 
-    # Optional: Client certificate for mutual TLS (rarely needed)
-    if "CERT" in config["MYSQL"]["SSL"]:
-        ssl_config["cert"] = config["MYSQL"]["SSL"]["CERT"]
-    if "KEY" in config["MYSQL"]["SSL"]:
-        ssl_config["key"] = config["MYSQL"]["SSL"]["KEY"]
-
-    return ssl_config
+    options = {"ssl_mode": "VERIFY_IDENTITY" if verify else "REQUIRED"}
+    if files:
+        options["ssl"] = files
+    return options
 
 
 def create_db_connection():
@@ -60,9 +71,7 @@ def create_db_connection():
         "cursorclass": MySQLdb.cursors.DictCursor,
         "charset": "utf8mb4",
     }
-    ssl_config = get_mysql_ssl_config(config)
-    if ssl_config:
-        connect_params["ssl"] = ssl_config
+    connect_params.update(mysql_tls_options(config))
     return MySQLdb.connect(**connect_params)
 
 
@@ -78,9 +87,9 @@ def configure_flask_mysql(app):
     app.config["MYSQL_DB"] = config["MYSQL"]["DATABASE"]
     app.config["MYSQL_CURSORCLASS"] = "DictCursor"
     app.config["MYSQL_CHARSET"] = "utf8mb4"
-    ssl_config = get_mysql_ssl_config(config)
-    if ssl_config:
-        app.config["MYSQL_CUSTOM_OPTIONS"] = {"ssl": ssl_config}
+    tls = mysql_tls_options(config)
+    if tls:
+        app.config["MYSQL_CUSTOM_OPTIONS"] = tls
 
 
 def maybe_refresh_config():
@@ -167,9 +176,7 @@ def refresh_config():
             "passwd": config["MYSQL"]["PASSWORD"],
             "db": config["MYSQL"]["DATABASE"],
         }
-        ssl_config = get_mysql_ssl_config(config)
-        if ssl_config:
-            connect_params["ssl"] = ssl_config
+        connect_params.update(mysql_tls_options(config))
 
         db_connection = MySQLdb.connect(**connect_params)
         cursor = db_connection.cursor()
