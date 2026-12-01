@@ -1,7 +1,9 @@
 name: Style snapshot
 
 # Screenshots and computed-style dumps of every page, for stylesheet and theme
-# work. Compare two runs' artifacts with scripts/style_snapshot_diff.py.
+# work. Run it by hand on the two commits to compare (gh workflow run
+# style-snapshot.yml --ref BRANCH), then diff the artifacts with
+# scripts/style_snapshot_diff.py.
 on:
   workflow_dispatch:
     inputs:
@@ -10,8 +12,6 @@ on:
         type: choice
         options: [light, dark]
         default: light
-  push:
-    branches: ["claude/css-**"]
 
 permissions:
   contents: read

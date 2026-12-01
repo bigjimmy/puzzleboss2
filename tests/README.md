@@ -147,3 +147,21 @@ Areas not yet covered by unit tests:
 | File | Covers |
 |---|---|
 | `test_audit_hardening.py` | The audit's remaining high findings: secret values never logged on `POST /config`, 404 for a missing puzzle, a socket timeout on the Google HTTP client, row locking on JSON read-modify-writes, and bigjimmybot's handling of a Google outage (transient errors don't trigger tab repair or cooldown). |
+
+## Style snapshots (December 2026)
+
+`scripts/style_snapshot.py` is a comparison tool, not a pass/fail test. It seeds a fixed hunt (every status, metas, a solved round, tags, hints), then for every page and dialog saves a screenshot and the computed style of every element, plus hover/focus states of the main controls.
+
+```bash
+# In the Docker stack (resets the hunt database):
+docker exec puzzleboss-app python3 /app/scripts/style_snapshot.py --allow-destructive --out /tmp/style-snapshot
+docker cp puzzleboss-app:/tmp/style-snapshot ./snap-after
+
+# Or on GitHub: run the "Style snapshot" workflow on each ref and download the artifacts
+gh workflow run style-snapshot.yml --ref my-branch
+
+# Then list what changed, grouped as "N x property: old -> new"
+python3 scripts/style_snapshot_diff.py snap-before snap-after
+```
+
+Use it for any change to `www/pb-ui.css`: a refactor should come back `identical` on every page, and a deliberate change should show up as exactly the properties you meant to change. `--scheme dark` renders with the browser's dark preference, for theme work.
