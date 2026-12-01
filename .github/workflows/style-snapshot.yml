@@ -20,6 +20,7 @@ jobs:
   snapshot:
     name: Style snapshot
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     if: github.repository == 'bigjimmy/puzzleboss2'
 
     steps:
@@ -42,11 +43,16 @@ jobs:
 
       - name: Wait for app to be healthy
         run: |
+          # --max-time matters: an app that accepts the connection and never
+          # answers would otherwise hold the job until the 6-hour limit.
           for i in $(seq 1 30); do
-            curl -sf http://localhost:5000/apidocs > /dev/null 2>&1 && break
+            curl -sf --max-time 5 http://localhost:5000/apidocs > /dev/null 2>&1 && exit 0
             sleep 5
           done
-          curl -sf http://localhost:5000/apidocs > /dev/null || (docker compose logs && exit 1)
+          docker compose ps
+          docker compose logs --tail 200
+          docker exec puzzleboss-app sh -c 'ps aux; tail -n 80 /var/log/*.log /var/log/supervisor/*.log 2>/dev/null' || true
+          exit 1
 
       - name: Take snapshot
         run: |
