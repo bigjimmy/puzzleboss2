@@ -3488,7 +3488,7 @@ def llm_query():
     Natural language query endpoint powered by Google Gemini.
     Accepts a text query and returns a natural language response about hunt status.
     Stateless: a caller that wants a conversation sends the earlier turns in "history".
-    Intended for localhost use only (e.g., Discord bot on same server).
+    Not exposed directly: callers are puzzcord and the PuzzBot page via the PHP proxy.
     """
     if not GEMINI_AVAILABLE:
         return {"status": "error", "error": "Google Generative AI SDK not installed"}, 503

@@ -42,7 +42,7 @@ Puzzleboss 2000 is a puzzle hunt management system: REST API backend (Python/Fla
 
 **Styling rules** (`www/pb-ui.css`):
 
-- All CSS lives in `pb-ui.css` — no `<style>` blocks in pages, and no `style=""` attributes except `display: none` toggled by script.
+- All CSS for the pages under `www/` lives in `pb-ui.css` — no `<style>` blocks in pages, and no `style=""` attributes except `display: none` toggled by script. Exceptions: the public signup app `account/index.php` is standalone and carries its own styles (it will not follow a theme), and the legacy `www/editsolver.php` and `www/doc.php` load no stylesheet.
 - Colours and shadows are custom properties in the `:root` block at the top, named for their role (`--surface`, `--text-muted`, `--danger-surface`). Rules below that block never write a colour literal, so a theme is one block of token overrides.
 - Page shells: `#main` (the board), `body.app-page` (every other page; add `.narrow` for a reading-width column), `body.form-page` (bare confirmation pages). On app pages every `button`/`input[type=submit]` is a primary button; variants are `.btn-secondary`, `.btn-danger`, `.btn-danger-light`, `.btn-success`. Because the app-page defaults are element selectors under `body.app-page`, a new button or text-input rule needs at least that specificity to win.
 - Button classes and ids are `btn-` prefixed (`btn-save`, `btn-danger`, `#btn-send`), never suffixed (`save-btn`).
@@ -139,6 +139,14 @@ with sync_playwright() as p:
 
 Test layout details in [`tests/README.md`](tests/README.md).
 
+The API and UI suites (and `scripts/style_snapshot.py`) begin by running `scripts/reset-hunt.py --skip-s3-backup` against the stack's database; a failed reset aborts the run.
+
+### CI
+
+`.github/workflows/ci.yml` runs the unit, API and UI suites on pull requests to master and on pushes to master only. A pushed branch gets no CI until a PR is open for it. `build.yml` builds and scans the production image on every push to master (a fixable High/Critical finding fails it; the usual fix is bumping `APT_REFRESH` in `Dockerfile.prod`); deploy is a separate manual workflow. The Style snapshot workflow is manual (`gh workflow run style-snapshot.yml --ref BRANCH`).
+
+Base and service images are pulled from AWS's public mirror of the Docker official images (`public.ecr.aws/docker/library/…`) and BuildKit from `mirror.gcr.io`, never Docker Hub: no login is needed and a Docker Hub outage cannot fail a build. Use the same prefix for any new `image:` or `FROM`.
+
 ### Load testing
 
 ```bash
@@ -181,6 +189,7 @@ Guarded by `tests/test_pblib_id_types.py` and `tests/test_pblib_solver_assignmen
 - Use parameterized queries: `cursor.execute("SELECT * FROM puzzle WHERE id=%s", (puzzle_id,))`
 - **SQL identifiers are never interpolated from request data.** Endpoints that take a column/field name from the URL or JSON (`/puzzles/<id>/<part>`, solver/round part updates, `/rbac/<priv>`, `pblib.update_puzzle_field`) validate it against a schema-tracking frozenset allowlist (`PUZZLE_VIEW_COLUMNS`, `ROUND_UPDATABLE_COLUMNS`, `SOLVER_UPDATABLE_COLUMNS`, `PRIV_COLUMNS` in pbrest.py; `PUZZLE_UPDATABLE_COLUMNS` in pblib.py) and 400 on miss. When the schema changes, update the allowlists.
 - UTF-8: `MYSQL_CHARSET = "utf8mb4"`
+- TLS options for every connection come from `pblib.mysql_tls_options` (see `MYSQL.SSL` under Configuration reference); don't build `ssl=` arguments by hand.
 
 ### Logging
 
@@ -274,6 +283,7 @@ If you believe a rewrite is necessary:
 ### `puzzleboss.yaml` (static, on disk)
 
 - `MYSQL.*` — DB connection parameters
+- `MYSQL.SSL` — its presence means TLS is **required but the server certificate is not verified**, and `CA` is not passed to the client library (which would verify chain and host name whenever it has one). `SSL.VERIFY: true` verifies against `SSL.CA`, and `HOST` must then be a name on the certificate. Production runs unverified on purpose: it reaches RDS through a CNAME, which no RDS certificate names. The Docker stack verifies, against the certificate `ssl-setup` issues for `mysql`. `scripts/reset-hunt.py` mirrors the same rules for the `mysql`/`mysqldump` command line in `mysql_cli_tls_args`; keep the two in step. Guarded by `tests/test_mysql_tls_options.py` and `tests/test_reset_hunt_helpers.py`.
 - `API.APIURI` — REST API endpoint
 - `API.INTERNAL_TOKEN` — shared token for unredacted `/config` reads and the token-gated admin endpoints (see Security notes). Env var `INTERNAL_TOKEN` overrides it.
 - `ALLOW_USERNAME_OVERRIDE` — deploy-time only; enables `?assumedid=` impersonation for dev. Honored ONLY from this file — the config-table row is ignored.
@@ -293,4 +303,5 @@ The full reference lives in [`www/config.php`](www/config.php) (search for `$key
 - **Hunt archives:** `GET /backups*` expose the two CSV files (`puzzle_view.csv`, `activity.csv`) that `reset-hunt.py` writes to `s3://puzzleboss-hunt-backups/db/<timestamp>/`. The full SQL dumps sit in the same prefix and contain `SERVICE_ACCOUNT_JSON` (the Workspace service account key with Domain-Wide Delegation) plus every other config secret, so they must never be reachable from the web tier. Three independent gates enforce that: the ECS task role is scoped to `db/*/*.csv.gz`, `DOWNLOADABLE_BACKUP_FILES` in pbrest allowlists the two filenames, and `www/backupdownload.php` allowlists them again after its puzztech check. Keep all three in step; guarded by `tests/test_backup_archives.py`.
 - Apache should restrict access to the parent directory (only `www/` should be web-accessible).
 - The DB user should only have access to the `puzzleboss` database.
+- **Database TLS is encrypted but unauthenticated in production** (`MYSQL.SSL` without `VERIFY`, see Configuration reference). This is a deliberate trade for keeping the DNS alias in front of RDS, acceptable because the connection never leaves the VPC. It is not an oversight; switching `HOST` to the RDS endpoint name and setting `VERIFY: true` is the way to tighten it.
 - `REMOTE_USER` authentication is required for production. `ALLOW_USERNAME_OVERRIDE` is read from `puzzleboss.yaml` only (a DB config row is ignored with a warning) — omit it or set `"false"` in production; docker dev sets `"true"` for `?assumedid=`.

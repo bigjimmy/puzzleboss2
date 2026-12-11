@@ -1,7 +1,7 @@
 # Dependabot: routine and security updates for the pinned Python dependencies
-# and the SHA-pinned GitHub Actions. The deploy gate (puzzleboss2-infra
-# scripts/image-scan.sh) is what blocks a vulnerable image; this opens the PRs
-# that fix one.
+# and the SHA-pinned GitHub Actions. The build and deploy gates
+# (puzzleboss2-infra scripts/image-scan.sh) are what block a vulnerable image;
+# this opens the PRs that fix one.
 version: 2
 updates:
   # requirements.txt is a full pinned lock compiled from requirements.in.

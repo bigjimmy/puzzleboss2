@@ -9,8 +9,11 @@
 #   2. Change MYSQL HOST to your MySQL server IP (e.g., 127.0.0.1 or your DB host)
 #   3. Update PASSWORD to a secure password
 #   4. Update APIURI to your production API endpoint
-#   5. Set SKIP_GOOGLE_API and SKIP_PUZZCORD to "false" if using those features
+#   5. Fix the SSL block below: the default is the Docker stack's CA with
+#      VERIFY on. Remove the block (no TLS), or set CA / VERIFY for your server.
 #   6. Generate a real INTERNAL_TOKEN:  openssl rand -hex 32
+#   7. Google and Discord integration are switched in the config table
+#      (SKIP_GOOGLE_API, SKIP_PUZZCORD), not in this file.
 
 MYSQL:
     USERNAME: puzzleboss
@@ -52,4 +55,4 @@ ALLOW_USERNAME_OVERRIDE: "true"
 # 3. Download the JSON key file
 # 4. Paste the full JSON contents into SERVICE_ACCOUNT_JSON in the config table
 # 5. Set SERVICE_ACCOUNT_SUBJECT in the config table to your domain admin email
-# See CLAUDE.md for detailed setup instructions
+# See docs/SETUP.md for detailed setup instructions

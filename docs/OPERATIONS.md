@@ -100,6 +100,8 @@ What the script does:
 - Drops and recreates the database, restoring only the `solver`, `privs`, `config` and `tag` tables — you don't need to re-onboard people year to year.
 - Everything else is gone: puzzles, rounds, activity, hints, botstats, and pending signups (anyone mid-signup must register again).
 
+It connects with the same TLS rules as the app (`MYSQL.SSL` / `SSL.VERIFY` in `puzzleboss.yaml`) and works with either the MySQL or the MariaDB command-line client. Resetting an already-empty hunt works: the two CSV archives are written empty. The full dump includes stored routines, so the database user must own them (true when it loaded `puzzleboss.sql` itself) or hold `SHOW_ROUTINE`.
+
 Then in the **Configuration Management** UI (`/config.php`):
 
 - Update `HUNT_FOLDER_NAME` to the new Drive folder (e.g. `Hunt 2027`).
