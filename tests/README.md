@@ -175,4 +175,4 @@ gh workflow run style-snapshot.yml --ref my-branch          # add -f scheme=dark
 python3 scripts/style_snapshot_diff.py snap-before snap-after
 ```
 
-Use it for any change to `www/pb-ui.css`: a refactor should come back `identical` on every page, and a deliberate change should show up as exactly the properties you meant to change. `--scheme dark` renders with the browser's dark preference, for theme work.
+Use it for any change to `www/pb-ui.css`: a refactor should come back `identical` on every page, and a deliberate change should show up as exactly the properties you meant to change. `--scheme dark` renders the dark theme (it pins the stored theme mode to `on`; `light` pins it to `off`), so each theme can be compared against itself across a change.

@@ -3217,6 +3217,87 @@ def test_puzzbot_conversation():
         print("✓ PuzzBot conversation test completed successfully")
 
 
+def test_dark_mode():
+    """Dark mode: the three-way setting, persistence across pages, and auto by sun position."""
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        # Auto mode places the browser by its time zone: US Eastern means Boston.
+        context = browser.new_context(timezone_id="America/New_York")
+        page = context.new_page()
+
+        def theme():
+            return page.evaluate("document.documentElement.getAttribute('data-theme')")
+
+        def page_background():
+            return page.evaluate("getComputedStyle(document.body).backgroundColor")
+
+        def open_board():
+            page.goto(f"{BASE_URL}/index.php?assumedid=testuser", wait_until="networkidle")
+            page.wait_for_selector("#control-bar", timeout=15000)
+            if page.locator(".segmented").count() == 0:
+                page.locator(".toggle-row.pills label", has_text="Advanced").first.click()
+            page.wait_for_selector(".segmented button", timeout=5000)
+
+        print("  The control sits with the display settings and defaults to Auto...")
+        open_board()
+        page.evaluate("localStorage.removeItem('theme')")
+        open_board()
+        labels = page.locator(".segmented button").all_inner_texts()
+        assert labels == ["Auto", "On", "Off"], labels
+        assert page.locator(".segmented button.on").inner_text() == "Auto"
+        assert page.locator(".toggle-row.pills .segmented").count() == 1, "not in the settings row"
+
+        print("  On: dark immediately, and the stylesheet follows...")
+        light_bg = None
+        page.locator(".segmented button", has_text="Off").click()
+        assert theme() == "light"
+        light_bg = page_background()
+        page.locator(".segmented button", has_text="On").click()
+        assert theme() == "dark"
+        assert page.evaluate("localStorage.getItem('theme')") == "on"
+        dark_bg = page_background()
+        assert dark_bg != light_bg, f"background did not change: {dark_bg}"
+        assert dark_bg == "rgb(17, 21, 27)", dark_bg
+
+        print("  The choice survives a reload and applies on other pages...")
+        open_board()
+        assert theme() == "dark"
+        assert page.locator(".segmented button.on").inner_text() == "On"
+        for other in ("status.php", "puzzbot.php", "pbtools.php"):
+            page.goto(f"{BASE_URL}/{other}?assumedid=testuser", wait_until="domcontentloaded")
+            assert theme() == "dark", f"{other} is not dark"
+            assert page_background() == dark_bg, f"{other} background {page_background()}"
+
+        print("  Off: light everywhere...")
+        open_board()
+        page.locator(".segmented button", has_text="Off").click()
+        assert theme() == "light" and page_background() == light_bg
+        page.goto(f"{BASE_URL}/status.php?assumedid=testuser", wait_until="domcontentloaded")
+        assert theme() == "light"
+
+        print("  Auto: follows the sun in Boston for a US Eastern browser...")
+        assert page.evaluate("PBTheme.location('America/New_York')") == [42.36, -71.06]
+        assert page.evaluate("PBTheme.location('America/Los_Angeles')") == [37.77, -122.42]
+        open_board()
+        page.locator(".segmented button", has_text="Auto").click()
+        # Boston, winter solstice: sunrise 12:11 UTC, sunset 21:15 UTC.
+        for when, expected in (
+            ("2026-12-21T17:00:00Z", "light"),   # noon
+            ("2026-12-21T21:05:00Z", "light"),   # ten minutes before sunset
+            ("2026-12-21T21:25:00Z", "dark"),    # ten minutes after
+            ("2026-12-22T05:00:00Z", "dark"),    # midnight
+            ("2026-12-22T12:00:00Z", "dark"),    # ten minutes before sunrise
+            ("2026-12-22T12:25:00Z", "light"),   # after sunrise
+        ):
+            page.clock.set_fixed_time(when)
+            page.goto(f"{BASE_URL}/status.php?assumedid=testuser", wait_until="domcontentloaded")
+            assert theme() == expected, f"auto at {when}: {theme()}, expected {expected}"
+
+        context.close()
+        browser.close()
+        print("✓ Dark mode test completed successfully")
+
+
 def main():
     """Run all tests."""
     parser = make_arg_parser("Comprehensive Puzzleboss UI Test Suite", [])
@@ -3260,6 +3341,7 @@ def main():
         ('35', 'csrf', test_csrf_rejection, 'CSRF Rejection'),
         ('36', 'backupdl', test_backup_download_gates, 'Backup Download Gates'),
         ('37', 'puzzbotchat', test_puzzbot_conversation, 'PuzzBot Conversation History'),
+        ('38', 'darkmode', test_dark_mode, 'Dark Mode'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)

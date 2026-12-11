@@ -7,6 +7,7 @@ $solver = getauthenticatedsolver();
 <html>
 <head>
     <title>Hunt Status Overview</title>
+    <script src="./theme.js"></script>
     <link rel="stylesheet" href="./pb-ui.css">
 </head>
 <body class="app-page">

@@ -6,6 +6,7 @@ require('puzzlebosslib.php');
 <head>
   <meta charset="UTF-8">
   <title>Add Puzzle</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script type="module" src="./pb-utils.js"></script>

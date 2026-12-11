@@ -110,6 +110,92 @@
     --font-mono: 'Courier New', Courier, monospace;
 }
 
+/* Dark theme: the same tokens, redefined. theme.js sets data-theme on <html>
+   (see there for the auto / on / off modes). Nothing outside this block
+   knows which theme is active; a rule that needs a different colour in the
+   dark needs a token, not a selector. */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --surface-page: #11151b;
+    --surface: #1b2129;
+    --surface-muted: #252c36;
+    --surface-strong: #313a47;
+    --surface-inverse: #e4e8ee;
+
+    /* Text */
+    --text: #dce1e8;
+    --text-muted: #a2acb9;
+    --text-faint: #7a8492;
+    --text-strong: #fff;
+    --text-inverse: #11151b;
+    --on-fill: #0b1017;
+
+    /* Borders */
+    --border: #3e4756;
+    --border-subtle: #2f3743;
+    --border-strong: #8b96a4;
+
+    /* Accent */
+    --accent: #5aa9ff;
+    --accent-hover: #80bdff;
+    --accent-strong: #a9d2ff;
+    --accent-surface: #173252;
+    --accent-surface-hover: #1c3b60;
+    --accent-border: #2c5382;
+    --focus-ring: 0 0 0 2px rgba(90, 169, 255, 0.4);
+
+    /* Success */
+    --success: #5fd38d;
+    --success-surface: #1f5236;
+    --success-surface-subtle: #183b29;
+    --success-border: #2f7d51;
+
+    /* Danger */
+    --danger: #ff7d7d;
+    --danger-strong: #ffa6a6;
+    --danger-surface: #5c2429;
+    --danger-surface-subtle: #3a1c20;
+    --danger-border: #7d363d;
+
+    /* Warning */
+    --warning: #f0a560;
+    --warning-surface: #382916;
+    --warning-surface-strong: #48331a;
+    --warning-border: #7a5528;
+
+    /* Notice */
+    --notice-surface: #3b381b;
+
+    /* Shade stays black (it is shadows and scrims) but has to be heavier to
+       read against dark surfaces. */
+    --shade-faint: rgba(0, 0, 0, 0.35);
+    --shade-soft: rgba(0, 0, 0, 0.45);
+    --shade: rgba(0, 0, 0, 0.55);
+    --shade-strong: rgba(0, 0, 0, 0.7);
+
+    /* Board: tints flip from darkening the surface to lightening it. */
+    --round-header: rgba(255, 255, 255, 0.08);
+    --round-header-hover: rgba(255, 255, 255, 0.18);
+    --round-header-solved: rgba(95, 211, 141, 0.14);
+    --round-header-solved-hover: rgba(95, 211, 141, 0.28);
+    --round-header-highlight: #ff7a4d;
+    --puzzle-meta: rgba(0, 170, 180, 0.4);
+    --puzzle-solved: #2b313a;
+    --puzzle-closed: #4d5561;
+    --puzzle-current-outline: greenyellow;
+    --spoiler: #000;
+    --indicator-live: #66ff99;
+    --indicator-stale: rgba(255, 255, 255, 0.35);
+    --flash: rgba(0, 255, 100, 0.3);
+
+    /* Chat */
+    --chat-user-surface: #2b2447;
+    --chat-user-border: #46397a;
+    --chat-code: rgba(255, 255, 255, 0.1);
+}
+
 /* ========================================
    2. BASE
    ======================================== */
@@ -592,6 +678,54 @@ body.app-page input[type="submit"]:disabled {
 .toggle-row.pills input[type="number"] {
     margin-left: 6px;
     width: 50px;
+}
+
+/* A pick-one-of-several control: a label and a row of joined buttons, state
+   class .on. Same look as the pills. */
+.segmented {
+    display: inline-flex;
+    align-items: center;
+    font-size: 13.6px;
+}
+
+.segmented-label {
+    margin-right: 8px;
+}
+
+.segmented button {
+    height: 28px;
+    padding: 0 10px;
+    margin-left: -1px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--surface-muted);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.segmented button:first-of-type {
+    margin-left: 0;
+    border-radius: 4px 0 0 4px;
+}
+
+.segmented button:last-of-type {
+    border-radius: 0 4px 4px 0;
+}
+
+.segmented button:hover {
+    background: var(--accent-surface-hover);
+    border-color: var(--accent);
+    position: relative;
+}
+
+.segmented button.on {
+    background: var(--accent-surface);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+    position: relative;
 }
 
 .filter {

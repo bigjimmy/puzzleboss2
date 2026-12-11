@@ -20,7 +20,7 @@ produce the same DOM, then for every page writes:
 
 Compare two runs with scripts/style_snapshot_diff.py.
 
---scheme dark renders with prefers-color-scheme: dark.
+--scheme dark renders the dark theme (theme mode 'on'); light pins it 'off'.
 """
 
 import argparse
@@ -217,6 +217,12 @@ def run(out, scheme):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         ctx = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme=scheme)
+        # The app's theme is the user's stored choice (see www/theme.js), not
+        # the browser's colour-scheme preference, so pin it explicitly.
+        ctx.add_init_script(
+            "try { localStorage.setItem('theme', '%s'); } catch (e) {}"
+            % ("on" if scheme == "dark" else "off")
+        )
         page = ctx.new_page()
         page.on("dialog", lambda d: d.dismiss())
 
