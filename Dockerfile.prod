@@ -22,7 +22,9 @@
 # ---------------------------------------------------------------------------
 # Stage 1: Build — install Python deps with build tools
 # ---------------------------------------------------------------------------
-FROM python:3.11-slim AS builder
+# Base image from AWS's public mirror of the Docker official images (same
+# digests as Docker Hub, no login step).
+FROM public.ecr.aws/docker/library/python:3.11-slim AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         default-libmysqlclient-dev \
@@ -43,7 +45,7 @@ RUN pip install --no-cache-dir --prefix=/install \
 # ---------------------------------------------------------------------------
 # Stage 2: Runtime — lean image with only what's needed
 # ---------------------------------------------------------------------------
-FROM python:3.11-slim
+FROM public.ecr.aws/docker/library/python:3.11-slim
 
 # The build reuses a registry layer cache, so the apt layer below never picks
 # up security updates on its own. Bump this date to force a fresh apt-get

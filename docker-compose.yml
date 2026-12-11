@@ -1,6 +1,9 @@
+# Images come from AWS's public mirror of the Docker official images
+# (public.ecr.aws/docker/library/*): same images and digests as Docker Hub,
+# but no login step, so CI does not fail when Docker Hub's auth service does.
 services:
   mysql:
-    image: mysql:8.4.7
+    image: public.ecr.aws/docker/library/mysql:8.4.7
     container_name: puzzleboss-mysql
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
@@ -32,7 +35,7 @@ services:
   # Generates a CA and a server certificate for the host name "mysql" into the
   # shared volume. Runs once before mysql starts, then exits.
   ssl-setup:
-    image: mysql:8.4.7
+    image: public.ecr.aws/docker/library/mysql:8.4.7
     container_name: puzzleboss-ssl-setup
     entrypoint: ["bash", "/setup-mysql-ssl.sh", "/certs"]
     volumes:
@@ -41,7 +44,7 @@ services:
     restart: "no"
 
   redis:
-    image: redis:7-alpine
+    image: public.ecr.aws/docker/library/redis:7-alpine
     container_name: puzzleboss-redis
     ports:
       - "6379:6379"

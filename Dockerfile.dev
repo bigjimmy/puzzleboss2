@@ -1,4 +1,6 @@
-FROM python:3.11-slim
+# Base image from AWS's public mirror of the Docker official images (same
+# digests as Docker Hub, no login step).
+FROM public.ecr.aws/docker/library/python:3.11-slim
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
