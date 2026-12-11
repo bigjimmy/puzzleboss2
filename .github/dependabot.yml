@@ -1,17 +1,22 @@
-# Dependabot: security fixes for the Python dependencies, routine updates for
-# the SHA-pinned GitHub Actions. The deploy gate (puzzleboss2-infra
+# Dependabot: routine and security updates for the pinned Python dependencies
+# and the SHA-pinned GitHub Actions. The deploy gate (puzzleboss2-infra
 # scripts/image-scan.sh) is what blocks a vulnerable image; this opens the PRs
 # that fix one.
 version: 2
 updates:
-  # requirements.txt is unpinned, so routine version bumps would be no-ops.
-  # A limit of 0 turns version-update PRs off while security-update PRs (repo
-  # setting: Dependabot security updates) still open for an advisory.
+  # requirements.txt is a full pinned lock compiled from requirements.in.
+  # Routine bumps arrive as one grouped PR a week (CI runs the API and UI
+  # suites against it); security updates still open on their own as soon as
+  # an advisory lands.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        applies-to: version-updates
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /
