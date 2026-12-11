@@ -2293,7 +2293,7 @@ def test_account_create_delete():
         print(f"    ✓ Found '{test_username}' in accounts table")
 
         # Click Delete button on that row
-        row.locator(".delete-btn").click()
+        row.locator(".btn-delete").click()
 
         # Wait for delete modal
         page.wait_for_selector("#delete-modal.active", timeout=3000)
@@ -3174,9 +3174,9 @@ def test_puzzbot_conversation():
 
         def ask(text):
             page.fill("#query-input", text)
-            page.click("#send-btn")
+            page.click("#btn-send")
             page.wait_for_function(
-                "!document.getElementById('send-btn').disabled && !document.querySelector('.message.loading')")
+                "!document.getElementById('btn-send').disabled && !document.querySelector('.message.loading')")
 
         print("  First question carries no history...")
         ask("first question")
@@ -3208,7 +3208,7 @@ def test_puzzbot_conversation():
             "first question", "answer 1", "second question", "answer 2"], sent[2]
 
         print("  New conversation clears the chat and the history...")
-        page.click("#new-chat-btn")
+        page.click("#btn-new-chat")
         assert page.locator(".message").count() == 0
         ask("fresh start")
         assert sent[3]["history"] == [], sent[3]

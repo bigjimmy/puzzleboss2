@@ -45,6 +45,7 @@ Puzzleboss 2000 is a puzzle hunt management system: REST API backend (Python/Fla
 - All CSS lives in `pb-ui.css` — no `<style>` blocks in pages, and no `style=""` attributes except `display: none` toggled by script.
 - Colours and shadows are custom properties in the `:root` block at the top, named for their role (`--surface`, `--text-muted`, `--danger-surface`). Rules below that block never write a colour literal, so a theme is one block of token overrides.
 - Page shells: `#main` (the board), `body.app-page` (every other page; add `.narrow` for a reading-width column), `body.form-page` (bare confirmation pages). On app pages every `button`/`input[type=submit]` is a primary button; variants are `.btn-secondary`, `.btn-danger`, `.btn-danger-light`, `.btn-success`. Because the app-page defaults are element selectors under `body.app-page`, a new button or text-input rule needs at least that specificity to win.
+- Button classes and ids are `btn-` prefixed (`btn-save`, `btn-danger`, `#btn-send`), never suffixed (`save-btn`).
 - Table column classes (`col-name`, `col-actions`, …) are always scoped to their table (`.puzzle-table .col-name`), never global.
 - To check a stylesheet change, run the **Style snapshot** workflow on the base and on the change and diff the artifacts with `scripts/style_snapshot_diff.py` (see [tests/README.md](tests/README.md)).
 

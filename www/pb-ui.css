@@ -863,7 +863,7 @@ dialog .modal-actions {
     gap: 8px;
 }
 
-dialog .delete-btn {
+dialog .btn-delete {
     background-color: var(--danger);
     color: var(--on-fill);
     border: none;
@@ -873,7 +873,7 @@ dialog .delete-btn {
     font-weight: bold;
 }
 
-dialog .delete-btn:hover {
+dialog .btn-delete:hover {
     background-color: var(--danger-strong);
 }
 
@@ -1739,7 +1739,7 @@ body.app-page .puzzle-table select {
     min-width: 70px;
 }
 
-.save-btn.saved {
+.btn-save.saved {
     background: var(--success);
 }
 
@@ -1928,7 +1928,7 @@ body.app-page .puzzle-table select {
     width: 30px;
 }
 
-body.app-page .meta-editor .remove-row-btn {
+body.app-page .meta-editor .btn-remove-row {
     background: none;
     border: none;
     color: var(--text-faint);
@@ -1940,12 +1940,12 @@ body.app-page .meta-editor .remove-row-btn {
     line-height: 1;
 }
 
-body.app-page .meta-editor .remove-row-btn:hover {
+body.app-page .meta-editor .btn-remove-row:hover {
     color: var(--danger);
     background: none;
 }
 
-body.app-page .meta-editor .add-row-btn {
+body.app-page .meta-editor .btn-add-row {
     background: var(--surface);
     color: var(--accent);
     border: 1px dashed var(--border);
@@ -1958,7 +1958,7 @@ body.app-page .meta-editor .add-row-btn {
     margin-top: 6px;
 }
 
-body.app-page .meta-editor .add-row-btn:hover {
+body.app-page .meta-editor .btn-add-row:hover {
     background: var(--accent-surface);
     border-color: var(--accent);
 }
@@ -2115,7 +2115,7 @@ body.app-page .meta-editor .add-row-btn:hover {
     color: var(--text-faint);
 }
 
-.update-btn {
+.btn-update {
     margin-right: 4px;
 }
 
@@ -2298,19 +2298,19 @@ body.app-page #query-input:focus {
     color: var(--text-faint);
 }
 
-body.app-page #send-btn,
-body.app-page #new-chat-btn {
+body.app-page #btn-send,
+body.app-page #btn-new-chat {
     padding: 0.875rem 1.75rem;
     border-radius: 2rem;
     font-size: 1rem;
     transition: background 0.2s, transform 0.1s;
 }
 
-#send-btn:active {
+#btn-send:active {
     transform: scale(0.98);
 }
 
-body.app-page #send-btn:disabled {
+body.app-page #btn-send:disabled {
     background: var(--border);
 }
 

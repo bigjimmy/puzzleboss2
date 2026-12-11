@@ -285,8 +285,8 @@ def run(out, scheme):
         probe(page, out, "config", [
             ("hover", ".config-row"), ("hover", ".category-header"), ("hover", ".bool-toggle span"),
             ("focus", ".config-value input[type=text]"), ("focus", ".config-value textarea"),
-            ("focus", ".filter-input"), ("hover", ".save-btn"), ("hover", ".add-row-btn"),
-            ("hover", ".remove-row-btn"), ("focus", ".meta-editor input"),
+            ("focus", ".filter-input"), ("hover", ".btn-save"), ("hover", ".btn-add-row"),
+            ("hover", ".btn-remove-row"), ("focus", ".meta-editor input"),
         ])
         go("accounts.php", "#accounts-table tbody tr")
         capture(page, out, "accounts")
@@ -326,7 +326,7 @@ def run(out, scheme):
 
         go("puzzbot.php")
         probe(page, out, "puzzbot", [
-            ("hover", ".example-chip"), ("focus", "#query-input"), ("hover", "#send-btn"),
+            ("hover", ".example-chip"), ("focus", "#query-input"), ("hover", "#btn-send"),
         ])
         go("pbtools.php")
         probe(page, out, "pbtools", [("hover", "input[type=submit]"), ("focus", "input[type=text]")])
