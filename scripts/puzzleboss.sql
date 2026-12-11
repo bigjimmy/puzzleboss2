@@ -220,6 +220,7 @@ INSERT INTO `config` (`key`, `val`) VALUES
   ('TEAMNAME', 'Default Team Name'),
   ('WIKI_CHROMADB_PATH', '/var/lib/puzzleboss/chromadb'),
   ('WIKI_EXCLUDE_PREFIXES', ''),
+  ('WIKI_NAMESPACES', '0,2'),
   ('WIKI_PRIORITY_PAGES', 'Main Page'),
   ('WIKI_URL', 'https://localhost/wiki/');
 -- Flag the seeded secrets. The name-pattern heuristic would catch most of
