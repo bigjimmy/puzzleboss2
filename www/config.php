@@ -137,6 +137,8 @@ $keyCategoryMap = [
   'WIKI_CHROMADB_PATH' => 'llm',
   'WIKI_EXCLUDE_PREFIXES' => 'llm',
   'WIKI_NAMESPACES' => 'llm',
+  'REPO_INDEX_ENABLED' => 'llm',
+  'REPO_INDEX_PUZZCORD_REF' => 'llm',
   'WIKI_PRIORITY_PAGES' => 'llm',
 
   'ACCT_USERNAME' => 'signup',
@@ -216,6 +218,8 @@ $keyDescriptions = [
   'WIKI_CHROMADB_PATH' => 'File path to ChromaDB vector store',
   'WIKI_EXCLUDE_PREFIXES' => 'Wiki page prefixes to skip during indexing',
   'WIKI_NAMESPACES' => 'MediaWiki namespace numbers PuzzBot indexes, comma-separated. 0 = main pages, 2 = User: pages, 4 = Project. Unset means 0,2. Takes effect at the next index run (the next API start or deploy, or a manual wiki_indexer.py).',
+  'REPO_INDEX_ENABLED' => 'Whether PuzzBot indexes this software\'s own code and docs (and, for puzztech users, the operations runbooks) so it can answer how-does-it-work questions. true/false, default true. Takes effect at the next API start or deploy.',
+  'REPO_INDEX_PUZZCORD_REF' => 'Branch, tag or commit of dannybd/puzzcord to fetch and add to PuzzBot\'s code index. Blank (default) leaves puzzcord out. Takes effect at the next API start or deploy.',
   'WIKI_PRIORITY_PAGES' => 'Comma-separated priority pages for RAG',
   'ACCT_USERNAME' => 'Username for the registration page access gate',
   'ACCT_PASSWORD' => 'Password for the registration page access gate',

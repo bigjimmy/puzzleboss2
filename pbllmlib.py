@@ -16,6 +16,7 @@ import importlib.util
 # search_wiki refuses to query a mismatched index. Helpers live in pblib so
 # the indexer can use them without importing this module.
 from pblib import debug_log, DEFAULT_EMBEDDING_MODEL, embedding_model_id  # noqa: F401
+import pbrepolib
 
 
 # Lazy-loaded modules (imported on first use to speed up worker startup)
@@ -220,6 +221,46 @@ def get_gemini_tools():
                         required=["query"],
                     ),
                 ),
+                types.FunctionDeclaration(
+                    name="search_repos",
+                    description="Search the source code and documentation of the Puzzleboss software itself: the puzzleboss2 repository (Flask REST API and its swagger specs under swag/, PHP/Vue web UI under www/, BigJimmy bot, scripts, docs/) and, when present, the 'puzzcord' repository (the Discord bot: its commands and how it talks to the API and database). Administrators also get 'runbooks' (operations: deploys, scaling, the utility server, alerts, backups, troubleshooting). Use this whenever someone asks how to USE the tools (what a page, button, bot command or setting does), how to call or integrate with the API (endpoints, request and response fields, auth, examples), what a config key does, where something is implemented, or how the system is operated. NOT for hunt status or puzzle content. Returns snippets with repo, path and line numbers; call read_repo_file to read more of a file before answering. For API questions read the endpoint's swag/<name>.yaml and its handler in pbrest.py and give a concrete example request. Say which files you relied on.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "query": types.Schema(
+                                type=types.Type.STRING,
+                                description="What to look for, in natural language or as identifiers (function names, config keys, endpoint paths)",
+                            ),
+                            "repo": types.Schema(
+                                type=types.Type.STRING,
+                                description="Optional: restrict the search to one repository name, as seen in earlier results",
+                            ),
+                        },
+                        required=["query"],
+                    ),
+                ),
+                types.FunctionDeclaration(
+                    name="read_repo_file",
+                    description="Read a file from one of the repositories search_repos covers, with line numbers. Use after search_repos to read the surrounding code or the rest of a document. Returns at most 400 lines per call; pass start_line to continue.",
+                    parameters=types.Schema(
+                        type=types.Type.OBJECT,
+                        properties={
+                            "repo": types.Schema(
+                                type=types.Type.STRING,
+                                description="Repository name from a search result, e.g. 'puzzleboss2'",
+                            ),
+                            "path": types.Schema(
+                                type=types.Type.STRING,
+                                description="Repository-relative file path from a search result, e.g. 'pblib.py' or 'docs/OPERATIONS.md'",
+                            ),
+                            "start_line": types.Schema(
+                                type=types.Type.INTEGER,
+                                description="First line to return (default 1)",
+                            ),
+                        },
+                        required=["repo", "path"],
+                    ),
+                ),
             ]
         )
     ]
@@ -421,6 +462,134 @@ def search_wiki(query, chromadb_path, api_key, n_results=5, embedding_model=None
     except Exception as e:
         debug_log(2, f"Wiki search error: {e}")
         return {"status": "error", "error": str(e), "results": []}
+
+
+# ----------------------------------------------------------------------------
+# Repository search: the software's own code and docs (see pbrepolib)
+# ----------------------------------------------------------------------------
+
+APP_ROOT = os.path.dirname(os.path.abspath(__file__))
+_repo_collection = None
+
+
+def repo_sources(chromadb_path):
+    """Every repository PuzzBot can search, whether or not it exists on disk.
+
+    'runbooks' is restricted: it is only searched or read for a query the PHP
+    tier has vouched for as coming from a puzztech user.
+    """
+    cache = os.path.join(chromadb_path or "/var/lib/puzzleboss/chromadb", "_repos")
+    return [
+        pbrepolib.Source(
+            "puzzleboss2", APP_ROOT,
+            "The Puzzleboss application: API, web UI, BigJimmy bot, scripts and docs",
+        ),
+        pbrepolib.Source(
+            "runbooks", os.path.join(APP_ROOT, "infra-docs"),
+            "Operations runbooks from the private infrastructure repository",
+            restricted=True,
+        ),
+        pbrepolib.Source(
+            "puzzcord", os.path.join(cache, "puzzcord"),
+            "The puzzcord Discord bot (fetched only when REPO_INDEX_PUZZCORD_REF is set)",
+        ),
+    ]
+
+
+def _embed_fn(api_key, embedding_model):
+    """A list-of-strings -> list-of-vectors function bound to the Gemini client."""
+    client = genai.Client(api_key=api_key)
+    model_id = embedding_model_id(embedding_model)
+
+    def embed(texts):
+        texts = list(texts)
+        try:
+            result = client.models.embed_content(model=model_id, contents=texts)
+            vectors = [e.values for e in result.embeddings]
+            if len(vectors) == len(texts):
+                return vectors
+        except Exception as e:
+            if len(texts) == 1:
+                raise
+            debug_log(3, f"Batch embedding failed ({e}); embedding one at a time")
+        # Some embedding models take one input per request.
+        return [
+            client.models.embed_content(model=model_id, contents=t).embeddings[0].values
+            for t in texts
+        ]
+
+    return embed
+
+
+def _get_repo_collection(chromadb_path):
+    """The repository collection, or None if it has not been built yet."""
+    global _chroma_client, _repo_collection
+    if _repo_collection is not None:
+        return _repo_collection
+    if not chromadb_path or not os.path.exists(os.path.join(chromadb_path, "chroma.sqlite3")):
+        return None
+    try:
+        if _chroma_client is None:
+            _chroma_client = chromadb.PersistentClient(
+                path=chromadb_path, settings=Settings(anonymized_telemetry=False)
+            )
+        _repo_collection = _chroma_client.get_collection(pbrepolib.REPO_COLLECTION)
+    except Exception:
+        return None
+    return _repo_collection
+
+
+def search_repos(query, chromadb_path, api_key, repo=None, embedding_model=None,
+                 allow_restricted=False):
+    """Search the software's code and docs (and, when allowed, the runbooks)."""
+    global _repo_collection
+    if not CHROMADB_AVAILABLE or not _ensure_chromadb_imported():
+        return {"status": "error", "error": "Repository search not available - chromadb not installed"}
+    if not GEMINI_AVAILABLE or not _ensure_genai_imported():
+        return {"status": "error", "error": "Repository search not available - google-genai not installed"}
+
+    sources = pbrepolib.visible_sources(repo_sources(chromadb_path), allow_restricted)
+    not_ready = {
+        "status": "error",
+        "error": (
+            "Repository search is not available - the index has not been built yet. "
+            "read_repo_file still works if you know the path "
+            f"(repositories: {', '.join(s.name for s in sources)})."
+        ),
+        "results": [],
+    }
+    # A collection handle goes stale when another worker rebuilds the index,
+    # so on a failure drop it and try once more with a fresh one.
+    for attempt in (1, 2):
+        collection = _get_repo_collection(chromadb_path)
+        if collection is None:
+            return not_ready
+        try:
+            indexed_with = (collection.metadata or {}).get("embedding_model")
+            if indexed_with and indexed_with != embedding_model_id(embedding_model):
+                return {
+                    "status": "error",
+                    "error": (
+                        f"Repository index was built with {indexed_with} but "
+                        f"GEMINI_EMBEDDING_MODEL is now {embedding_model_id(embedding_model)}; "
+                        "it is rebuilt at the next API start."
+                    ),
+                    "results": [],
+                }
+            return pbrepolib.search(
+                collection, _embed_fn(api_key, embedding_model), query, sources, repo=repo
+            )
+        except Exception as e:
+            _repo_collection = None
+            if attempt == 2:
+                debug_log(2, f"Repository search error: {e}")
+                return {"status": "error", "error": str(e), "results": []}
+
+
+def read_repo_file(repo, path, chromadb_path, start_line=1, allow_restricted=False):
+    """Read a file from a repository this caller may see."""
+    sources = pbrepolib.visible_sources(repo_sources(chromadb_path), allow_restricted)
+    return pbrepolib.read_file(sources, repo, path, start_line=start_line)
 
 
 def get_hunt_summary(get_all_data_fn):
@@ -655,6 +824,7 @@ def execute_tool(
     wiki_chromadb_path=None,
     api_key=None,
     embedding_model=None,
+    allow_restricted=False,
 ):
     """Execute an LLM tool and return the result."""
     if tool_name == "get_hunt_summary":
@@ -690,6 +860,20 @@ def execute_tool(
         return search_wiki(
             tool_args.get("query", ""), wiki_chromadb_path, api_key,
             embedding_model=embedding_model,
+        )
+    elif tool_name == "search_repos":
+        return search_repos(
+            tool_args.get("query", ""), wiki_chromadb_path, api_key,
+            repo=tool_args.get("repo") or None,
+            embedding_model=embedding_model,
+            allow_restricted=allow_restricted,
+        )
+    elif tool_name == "read_repo_file":
+        return read_repo_file(
+            tool_args.get("repo", ""), tool_args.get("path", ""),
+            wiki_chromadb_path,
+            start_line=tool_args.get("start_line") or 1,
+            allow_restricted=allow_restricted,
         )
     else:
         return {"status": "error", "error": f"Unknown tool: {tool_name}"}
@@ -791,6 +975,7 @@ def process_query(
     embedding_model=None,
     history=None,
     thinking_level=None,
+    allow_restricted=False,
 ):
     """
     Process a natural language query using Google Gemini.
@@ -814,6 +999,9 @@ def process_query(
             normalize_history(); None or empty for a one-off question
         thinking_level: Raw GEMINI_THINKING_LEVEL config value (see
             resolve_thinking_level); None means the default, "low"
+        allow_restricted: True only when the caller is vouched for as a
+            puzztech user; lets the repository tools see restricted sources
+            (the operations runbooks)
 
     Returns:
         dict with 'status', 'response', and 'user_id'
@@ -906,6 +1094,7 @@ def process_query(
                     wiki_chromadb_path,
                     api_key,
                     embedding_model=embedding_model,
+                    allow_restricted=allow_restricted,
                 )
 
                 function_responses.append(
@@ -937,8 +1126,53 @@ def process_query(
         return {"status": "error", "error": str(e)}
 
 
+def index_repos(config):
+    """Rebuild the repository index (see pbrepolib). Returns the chunk count.
+
+    Config keys: REPO_INDEX_ENABLED (default true) and REPO_INDEX_PUZZCORD_REF
+    (a branch, tag or commit of dannybd/puzzcord to fetch and include; blank,
+    the default, leaves puzzcord out).
+    """
+    if str(config.get("REPO_INDEX_ENABLED", "true")).strip().lower() in ("false", "0", "no"):
+        debug_log(3, "REPO_INDEX_ENABLED is false - skipping repository index")
+        return 0
+    api_key = config.get("GEMINI_API_KEY", "")
+    if not api_key:
+        debug_log(3, "GEMINI_API_KEY not configured - skipping repository index")
+        return 0
+    if not (CHROMADB_AVAILABLE and _ensure_chromadb_imported()
+            and GEMINI_AVAILABLE and _ensure_genai_imported()):
+        return 0
+
+    chromadb_path = config.get("WIKI_CHROMADB_PATH", "/var/lib/puzzleboss/chromadb")
+    sources = repo_sources(chromadb_path)
+
+    puzzcord_ref = str(config.get("REPO_INDEX_PUZZCORD_REF") or "").strip()
+    puzzcord = next(s for s in sources if s.name == "puzzcord")
+    if puzzcord_ref:
+        try:
+            pbrepolib.fetch_github_tarball("dannybd/puzzcord", puzzcord_ref, puzzcord.root)
+        except Exception as e:
+            debug_log(2, f"Could not fetch puzzcord@{puzzcord_ref} for the repository index: {e}")
+    else:
+        pbrepolib._rmtree(puzzcord.root)
+
+    os.makedirs(chromadb_path, exist_ok=True)
+    client = chromadb.PersistentClient(
+        path=chromadb_path, settings=Settings(anonymized_telemetry=False)
+    )
+    embedding_model = config.get("GEMINI_EMBEDDING_MODEL")
+    return pbrepolib.build_index(
+        client, sources, _embed_fn(api_key, embedding_model),
+        embedding_model_id(embedding_model),
+    )
+
+
 def _run_wiki_index_background():
-    """Run wiki indexing in background thread at startup. Uses file lock to prevent multiple workers from indexing."""
+    """Build the wiki and repository indexes in a background thread at startup.
+
+    Uses a file lock so only one gunicorn worker does the work.
+    """
     if not WIKI_INDEXER_AVAILABLE:
         return
 
@@ -948,10 +1182,6 @@ def _run_wiki_index_background():
         chromadb_path = wiki_config.get(
             "WIKI_CHROMADB_PATH", "/var/lib/puzzleboss/chromadb"
         )
-
-        if not wiki_url:
-            debug_log(3, "WIKI_URL not configured - skipping wiki index")
-            return
 
         # Use a lock file to ensure only one worker indexes at a time
         lock_file_path = os.path.join(chromadb_path, ".wiki_index.lock")
@@ -964,23 +1194,35 @@ def _run_wiki_index_background():
             # Try to acquire exclusive lock (non-blocking)
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except (IOError, OSError):
-            debug_log(4, "Another worker is already indexing wiki - skipping")
+            debug_log(4, "Another worker is already indexing - skipping")
             return
 
         try:
-            debug_log(3, "Starting background wiki full reindex (acquired lock)...")
-            success = index_wiki(wiki_config, full_reindex=True)
-            if success:
-                debug_log(3, "Background wiki index completed successfully")
+            if wiki_url:
+                debug_log(3, "Starting background wiki full reindex (acquired lock)...")
+                success = index_wiki(wiki_config, full_reindex=True)
+                if success:
+                    debug_log(3, "Background wiki index completed successfully")
+                else:
+                    debug_log(2, "Background wiki index failed")
             else:
-                debug_log(2, "Background wiki index failed")
+                debug_log(3, "WIKI_URL not configured - skipping wiki index")
+
+            # The repository index does not depend on the wiki; a failure in
+            # either must not stop the other.
+            try:
+                count = index_repos(wiki_config)
+                if count:
+                    debug_log(3, f"Background repository index completed ({count} chunks)")
+            except Exception as e:
+                debug_log(2, f"Background repository index error: {e}")
         finally:
             # Release lock
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
             lock_file.close()
 
     except Exception as e:
-        debug_log(2, f"Background wiki index error: {e}")
+        debug_log(2, f"Background index error: {e}")
 
 
 # Start wiki indexing in background thread (non-blocking)

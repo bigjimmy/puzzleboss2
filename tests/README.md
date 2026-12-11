@@ -154,6 +154,7 @@ Areas not yet covered by unit tests:
 |---|---|
 | `test_mysql_tls_options.py` | `pblib.mysql_tls_options`: no `SSL` block is a plain connection; an `SSL` block is TLS required with the CA withheld; `VERIFY` adds identity verification and the CA; `VERIFY` without `CA` raises; client cert/key pass through. |
 | `test_llm_history.py` | `/v1/query` conversation history (shape validation, the 20-message and 4000-character caps, starting on a user turn, seeding the chat) and `GEMINI_THINKING_LEVEL` resolution. |
+| `test_repo_search.py` | PuzzBot's code search: the one rule for what may be indexed and read (never `puzzleboss.yaml`, never outside the repository), honest line numbers, restricted sources hidden unless vouched for, and the `/v1/query` flag-plus-token gate. |
 | `test_wiki_namespaces.py` | `WIKI_NAMESPACES` parsing and one page-list request per namespace, with pagination and exclusions. |
 
 The API and UI suites and `style_snapshot.py` start by running `scripts/reset-hunt.py --skip-s3-backup --skip-tsdb-snapshot` against the stack's database. A failed reset aborts the run and prints the script's last 25 lines: the suites are the only place the reset script is exercised before it is used on a real hunt.

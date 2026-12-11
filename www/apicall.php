@@ -103,7 +103,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       respond(postapi(('/rounds/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "query":
-      respond(postapi('/v1/query', $post));
+      // PuzzBot. A puzztech user's query may also search the operations
+      // runbooks: say so and attach the internal token, which is what makes
+      // the API believe the flag. Everyone else has any client-sent flag
+      // removed, so it cannot be claimed from the browser.
+      if (is_object($post)) {
+        unset($post->restricted);
+      }
+      if (is_object($post) && checkpriv("puzztech", getauthenticateduser())) {
+        $post->restricted = true;
+        respond(postapi_internal('/v1/query', $post));
+      } else {
+        respond(postapi('/v1/query', $post));
+      }
       break;
     case "rbac":
       respond(postapi_internal('/rbac/' . $apiparam1 . '/' . $apiparam2, $post));

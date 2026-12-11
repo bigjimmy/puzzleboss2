@@ -29,3 +29,6 @@ htmlcov/
 .coverage
 *.pyc
 memory/
+
+# Operations runbooks copied in from the private infra repo at image build time
+infra-docs/
