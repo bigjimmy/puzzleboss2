@@ -139,7 +139,7 @@ with sync_playwright() as p:
 
 Test layout details in [`tests/README.md`](tests/README.md).
 
-The API and UI suites (and `scripts/style_snapshot.py`) begin by running `scripts/reset-hunt.py --skip-s3-backup` against the stack's database; a failed reset aborts the run.
+The API and UI suites (and `scripts/style_snapshot.py`) begin by running `scripts/reset-hunt.py --skip-s3-backup --skip-tsdb-snapshot` against the stack's database; a failed reset aborts the run.
 
 ### CI
 

@@ -292,11 +292,13 @@ def reset_hunt():
         return
     print("Resetting hunt database...")
     result = subprocess.run(
-        # Never upload test dumps to the real backup bucket. The script skips
-        # S3 on its own when it finds no EC2 metadata service, but some CI
-        # runners answer that probe, and then the upload fails for lack of
-        # the aws CLI and aborts the reset.
-        ["python3", script, "--yes-i-am-sure-i-want-to-destroy-all-data", "--skip-s3-backup"],
+        # Never touch production AWS from a test run: no upload to the backup
+        # bucket, no snapshot of the Prometheus volume. The script skips both
+        # on its own when it finds no EC2 metadata service, but some CI
+        # runners answer that probe, and then each step fails for lack of the
+        # aws CLI and aborts the reset.
+        ["python3", script, "--yes-i-am-sure-i-want-to-destroy-all-data",
+         "--skip-s3-backup", "--skip-tsdb-snapshot"],
         capture_output=True,
         text=True,
     )
