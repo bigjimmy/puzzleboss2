@@ -11,6 +11,13 @@ until mysql -h mysql -u puzzleboss -ppuzzleboss123 --skip-ssl puzzleboss -e "SEL
 done
 echo "MySQL is ready!"
 
+# reset-hunt.py dumps the database with --routines. The schema's functions are
+# created by root when the MySQL container initialises, and MySQL only lets a
+# non-definer read a routine's body with SHOW_ROUTINE. (In production the
+# application user owns the routines, so no grant is needed there.)
+mysql -h mysql -u root -prootpassword --skip-ssl -e "GRANT SHOW_ROUTINE ON *.* TO 'puzzleboss'@'%'" \
+    || echo "WARNING: could not grant SHOW_ROUTINE; reset-hunt.py's full dump will fail"
+
 # Report whether the TLS material from the ssl-setup service is in place
 if grep -q "CA: /var/lib/mysql-certs/ca.pem" /app/puzzleboss.yaml 2>/dev/null; then
     if [ -f /var/lib/mysql-certs/ca.pem ]; then

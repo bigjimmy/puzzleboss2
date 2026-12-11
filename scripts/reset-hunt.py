@@ -85,6 +85,34 @@ def is_mysql_client():
         return True
 
 
+def mysql_cli_tls_args(config, mysql_client=None):
+    """TLS flags for the mysql / mysqldump command line, from MYSQL.SSL in puzzleboss.yaml.
+
+    Same meaning as pblib.mysql_tls_options: no SSL block is a plain
+    connection, an SSL block requires TLS without checking the certificate,
+    and SSL.VERIFY also checks it against SSL.CA. The two client families
+    spell this differently, and MariaDB's verifies the certificate by default,
+    so without these flags it refuses a server whose CA it was never given.
+    """
+    if mysql_client is None:
+        mysql_client = is_mysql_client()
+    ssl = config.get("MYSQL", {}).get("SSL")
+    if not ssl:
+        # MySQL's default (use TLS if offered, unverified) already works.
+        return [] if mysql_client else ["--skip-ssl"]
+
+    verify = str(ssl.get("VERIFY", "")).strip().lower() in ("true", "1", "yes")
+    if verify and "CA" not in ssl:
+        raise ValueError("MYSQL.SSL.VERIFY is set but MYSQL.SSL.CA is missing")
+    if mysql_client:
+        if verify:
+            return ["--ssl-mode=VERIFY_IDENTITY", f"--ssl-ca={ssl['CA']}"]
+        return ["--ssl-mode=REQUIRED"]
+    if verify:
+        return ["--ssl", f"--ssl-ca={ssl['CA']}", "--ssl-verify-server-cert"]
+    return ["--ssl", "--skip-ssl-verify-server-cert"]
+
+
 def _redact(cmd):
     """Mask the -pPASSWORD argument mysql/mysqldump require on the command line."""
     return [re.sub(r"^-p.+", "-p<redacted>", a) for a in cmd]
@@ -113,6 +141,7 @@ def dump_table(config, table_name, output_file):
         "-u",
         config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         "--no-tablespaces",
     ]
 
@@ -171,6 +200,7 @@ def dump_query_csv(config, query, output_file, label):
         "-h", config["MYSQL"]["HOST"],
         "-u", config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         "--batch",  # tab-separated with escaping; do NOT add --raw
         config["MYSQL"]["DATABASE"],
         "-e", query,
@@ -187,14 +217,18 @@ def dump_query_csv(config, query, output_file, label):
     if lines and lines[-1] == "":
         lines.pop()
     if not lines:
-        print(f"Error: {label} query returned no header row")
-        return False
+        # The client prints no header for an empty result, so a hunt with no
+        # puzzles or no activity lands here. The query itself succeeded
+        # (check=True above); write an empty file rather than refusing to
+        # reset a hunt that is already empty.
+        debug_log(f"{label}: 0 rows (empty file written)")
 
     with open(output_file, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         for line in lines:
             writer.writerow([_unescape_mysql(f) for f in line.split("\t")])
-    debug_log(f"{label}: {len(lines) - 1} rows")
+    if lines:
+        debug_log(f"{label}: {len(lines) - 1} rows")
     return True
 
 
@@ -209,6 +243,7 @@ def dump_full_database(config, output_file):
         "-u",
         config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         "--no-tablespaces",
     ]
 
@@ -243,6 +278,7 @@ def drop_all_views(config):
         "-u",
         config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         config["MYSQL"]["DATABASE"],
         "-N",  # No column names
         "-B",  # Batch mode
@@ -271,6 +307,7 @@ def drop_all_views(config):
                 "-u",
                 config["MYSQL"]["USERNAME"],
                 f"-p{config['MYSQL']['PASSWORD']}",
+                *mysql_cli_tls_args(config),
                         config["MYSQL"]["DATABASE"],
                 "-e",
                 f"DROP VIEW IF EXISTS `{view}`;"
@@ -296,6 +333,7 @@ def load_sql_file(config, sql_file):
         "-u",
         config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         config["MYSQL"]["DATABASE"],
     ]
 
@@ -595,6 +633,7 @@ def main():
         "-u",
         config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
+        *mysql_cli_tls_args(config),
         "-e",
         f"DROP DATABASE IF EXISTS {config['MYSQL']['DATABASE']}; CREATE DATABASE {config['MYSQL']['DATABASE']};"
     ]

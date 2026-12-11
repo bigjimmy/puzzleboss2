@@ -297,9 +297,14 @@ def reset_hunt():
         text=True,
     )
     if result.returncode != 0:
-        print(f"WARNING: Reset failed: {result.stderr}")
-    else:
-        print("Hunt reset completed successfully")
+        # reset-hunt.py reports its errors on stdout, so show both streams.
+        # A failed reset is a failed run: this is the script that resets the
+        # real hunt, and the suites are the only place it is exercised.
+        tail = "\n".join(
+            f"    {line}" for line in (result.stdout + result.stderr).strip().splitlines()[-25:]
+        )
+        raise RuntimeError(f"reset-hunt.py failed (exit {result.returncode}):\n{tail}")
+    print("Hunt reset completed successfully")
     time.sleep(3)  # Wait for database to settle
 
 
