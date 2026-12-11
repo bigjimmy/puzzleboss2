@@ -71,3 +71,33 @@ def test_s3_backup_bucket_matches_terraform(rh):
         pytest.skip("infra repo not checked out beside the app repo")
     assert f'bucket = "${{var.project_name}}-hunt-backups"' in open(infra).read()
     assert rh.S3_BACKUP_BUCKET == "puzzleboss-hunt-backups"
+
+
+# --- TLS flags for the mysql / mysqldump command line -----------------------
+# MariaDB's client verifies the server certificate by default; MySQL's does
+# not. The flags must make both behave the way MYSQL.SSL in puzzleboss.yaml says.
+
+def _cfg(ssl=None):
+    mysql = {"HOST": "db"}
+    if ssl is not None:
+        mysql["SSL"] = ssl
+    return {"MYSQL": mysql}
+
+
+@pytest.mark.parametrize("ssl,mysql_client,expected", [
+    (None, True, []),
+    (None, False, ["--skip-ssl"]),
+    ({"CA": "/ca.pem"}, True, ["--ssl-mode=REQUIRED"]),
+    ({"CA": "/ca.pem"}, False, ["--ssl", "--skip-ssl-verify-server-cert"]),
+    ({"CA": "/ca.pem", "VERIFY": True}, True,
+     ["--ssl-mode=VERIFY_IDENTITY", "--ssl-ca=/ca.pem"]),
+    ({"CA": "/ca.pem", "VERIFY": "true"}, False,
+     ["--ssl", "--ssl-ca=/ca.pem", "--ssl-verify-server-cert"]),
+])
+def test_mysql_cli_tls_args(rh, ssl, mysql_client, expected):
+    assert rh.mysql_cli_tls_args(_cfg(ssl), mysql_client=mysql_client) == expected
+
+
+def test_mysql_cli_tls_args_verify_needs_a_ca(rh):
+    with pytest.raises(ValueError):
+        rh.mysql_cli_tls_args(_cfg({"VERIFY": True}), mysql_client=True)
