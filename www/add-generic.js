@@ -821,12 +821,12 @@ export default {
             </p>
             <hr>
             <p v-if="!confirmDelete">
-                <button class="delete-btn" @click.stop="confirmDelete = true">Delete Puzzle</button>
+                <button class="btn-delete" @click.stop="confirmDelete = true">Delete Puzzle</button>
             </p>
             <div v-if="confirmDelete" class="confirm-banner confirm-delete">
                 Are you sure? This will permanently delete "{{puzzle.name}}" and its Google Sheet.
                 <div class="confirm-buttons">
-                    <button class="delete-btn" @click.stop="deletePuzzle()">Yes, Delete Forever</button>
+                    <button class="btn-delete" @click.stop="deletePuzzle()">Yes, Delete Forever</button>
                     <button @click.stop="confirmDelete = false">Cancel</button>
                 </div>
             </div>

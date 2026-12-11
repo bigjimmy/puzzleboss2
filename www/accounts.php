@@ -225,8 +225,8 @@ if ($hasGoogle) {
       <td class="col-puzzleboss col-priv <?= $isPuzzleboss === 'YES' ? 'priv-yes' : 'priv-no' ?>"
           onclick="togglePriv(this, 'puzzleboss')"><?= $isPuzzleboss ?></td>
       <td class="col-actions">
-        <button class="update-btn btn-secondary" onclick="savePrivs(this)">Update</button>
-        <button class="delete-btn btn-danger" onclick="confirmDelete('<?= htmlspecialchars($solverName, ENT_QUOTES) ?>')">Delete</button>
+        <button class="btn-update btn-secondary" onclick="savePrivs(this)">Update</button>
+        <button class="btn-delete btn-danger" onclick="confirmDelete('<?= htmlspecialchars($solverName, ENT_QUOTES) ?>')">Delete</button>
       </td>
     </tr>
     <?php endforeach; ?>

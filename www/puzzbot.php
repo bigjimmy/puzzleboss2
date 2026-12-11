@@ -90,8 +90,8 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
             <div class="input-area">
                 <div class="input-wrapper">
                     <input type="text" id="query-input" placeholder="Ask about puzzles, rounds, solvers..." autocomplete="off">
-                    <button id="send-btn" onclick="sendQuery()">Send</button>
-                    <button id="new-chat-btn" class="btn-secondary" onclick="newConversation()">New conversation</button>
+                    <button id="btn-send" onclick="sendQuery()">Send</button>
+                    <button id="btn-new-chat" class="btn-secondary" onclick="newConversation()">New conversation</button>
                 </div>
             </div>
 
@@ -115,7 +115,7 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
 
         const chatContainer = document.getElementById('chat-container');
         const queryInput = document.getElementById('query-input');
-        const sendBtn = document.getElementById('send-btn');
+        const sendBtn = document.getElementById('btn-send');
 
         queryInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter' && !sendBtn.disabled) {

@@ -350,8 +350,8 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
         </select>
       </div>
       <div class="config-actions">
-        <button class="save-btn" onclick="saveConfig(this, '<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Save</button>
-        <button class="revert-btn btn-secondary" onclick="revertConfig('<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Revert</button>
+        <button class="btn-save" onclick="saveConfig(this, '<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Save</button>
+        <button class="btn-revert btn-secondary" onclick="revertConfig('<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Revert</button>
       </div>
     </div>
 
@@ -387,7 +387,7 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
                 <td class="col-emoji"><input type="text" value="<?= htmlspecialchars($s['emoji'] ?? '') ?>" data-field="emoji"></td>
                 <td class="col-text"><input type="text" value="<?= htmlspecialchars($s['text'] ?? '') ?>" data-field="text"></td>
                 <td class="col-order"><input type="number" value="<?= (int)($s['order'] ?? 50) ?>" data-field="order"></td>
-                <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+                <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
               </tr>
               <?php endforeach; ?>
             </tbody>
@@ -396,8 +396,8 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
         <input type="hidden" class="config-input" data-key="STATUS_METADATA" data-orig="<?= htmlspecialchars($value) ?>" value="<?= htmlspecialchars($value) ?>">
       </div>
       <div class="config-actions">
-        <button class="save-btn" onclick="serializeStatusEditor(); saveConfig(this, 'STATUS_METADATA')">Save</button>
-        <button class="revert-btn btn-secondary" onclick="revertStatusEditor()">Revert</button>
+        <button class="btn-save" onclick="serializeStatusEditor(); saveConfig(this, 'STATUS_METADATA')">Save</button>
+        <button class="btn-revert btn-secondary" onclick="revertStatusEditor()">Revert</button>
       </div>
     </div>
 
@@ -436,18 +436,18 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
                   </select>
                 </td>
                 <td class="col-desc"><input type="text" value="<?= htmlspecialchars($m['description'] ?? '') ?>" data-field="description"></td>
-                <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+                <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
               </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
-          <button class="add-row-btn" onclick="addMetricRow()">+ Add Metric</button>
+          <button class="btn-add-row" onclick="addMetricRow()">+ Add Metric</button>
         </div>
         <input type="hidden" class="config-input" data-key="METRICS_METADATA" data-orig="<?= htmlspecialchars($value) ?>" value="<?= htmlspecialchars($value) ?>">
       </div>
       <div class="config-actions">
-        <button class="save-btn" onclick="serializeMetricsEditor(); saveConfig(this, 'METRICS_METADATA')">Save</button>
-        <button class="revert-btn btn-secondary" onclick="revertMetricsEditor()">Revert</button>
+        <button class="btn-save" onclick="serializeMetricsEditor(); saveConfig(this, 'METRICS_METADATA')">Save</button>
+        <button class="btn-revert btn-secondary" onclick="revertMetricsEditor()">Revert</button>
       </div>
     </div>
 
@@ -478,8 +478,8 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
         <?php endif; ?>
       </div>
       <div class="config-actions">
-        <button class="save-btn" onclick="saveConfig(this, '<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Save</button>
-        <button class="revert-btn btn-secondary" onclick="revertConfig('<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Revert</button>
+        <button class="btn-save" onclick="saveConfig(this, '<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Save</button>
+        <button class="btn-revert btn-secondary" onclick="revertConfig('<?= htmlspecialchars($key, ENT_QUOTES) ?>')">Revert</button>
         <label class="secret-flag" title="<?= $isNameEnforced
             ? 'Always redacted: the key name matches a secret pattern (API_KEY/SECRET/PASSWORD/TOKEN/WEBHOOK)'
             : 'Secret: redact this value in API responses' ?>">
@@ -509,7 +509,7 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
       <label class="secret-flag" title="Secret: redact this value in API responses (keys matching API_KEY/SECRET/PASSWORD/TOKEN/WEBHOOK are always redacted)">
         <input type="checkbox" id="new-secret">🔒 secret
       </label>
-      <button class="save-btn" onclick="addNewConfig()">Add</button>
+      <button class="btn-save" onclick="addNewConfig()">Add</button>
     </div>
   </div>
 </div>
@@ -730,7 +730,7 @@ function addStatusRow() {
     <td class="col-emoji"><input type="text" value="" data-field="emoji"></td>
     <td class="col-text"><input type="text" value="" data-field="text"></td>
     <td class="col-order"><input type="number" value="50" data-field="order"></td>
-    <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+    <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
   `;
   tbody.appendChild(tr);
 }
@@ -764,7 +764,7 @@ function revertStatusEditor() {
       <td class="col-emoji"><input type="text" value="${escapeAttr(s.emoji)}" data-field="emoji"></td>
       <td class="col-text"><input type="text" value="${escapeAttr(s.text)}" data-field="text"></td>
       <td class="col-order"><input type="number" value="${s.order}" data-field="order"></td>
-      <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+      <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
     `;
     tbody.appendChild(tr);
   });
@@ -784,7 +784,7 @@ function addMetricRow() {
       </select>
     </td>
     <td class="col-desc"><input type="text" value="" data-field="description" placeholder="Description of the metric"></td>
-    <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+    <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
   `;
   tbody.appendChild(tr);
 }
@@ -820,7 +820,7 @@ function revertMetricsEditor() {
         </select>
       </td>
       <td class="col-desc"><input type="text" value="${escapeAttr(m.description || '')}" data-field="description"></td>
-      <td class="col-actions"><button class="remove-row-btn" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
+      <td class="col-actions"><button class="btn-remove-row" title="Remove" onclick="this.closest('tr').remove()">×</button></td>
     `;
     tbody.appendChild(tr);
   });
