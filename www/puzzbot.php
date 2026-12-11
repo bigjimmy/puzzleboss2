@@ -89,13 +89,14 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                 <div class="input-wrapper">
                     <input type="text" id="query-input" placeholder="Ask about puzzles, rounds, solvers..." autocomplete="off">
                     <button id="send-btn" onclick="sendQuery()">Send</button>
+                    <button id="new-chat-btn" class="btn-secondary" onclick="newConversation()">New conversation</button>
                 </div>
             </div>
 
             <div class="disclaimers">
                 <ul>
                     <li>Warning: this feature is very experimental. It is not guaranteed to be correct, even when constrained to its own limited data sets.</li>
-                    <li>This query interface is not a conversation. Puzzbot does not remember context or any past queries or answers.</li>
+                    <li>PuzzBot remembers this conversation (the last 20 messages) in this browser tab only. Use "New conversation" when you change subject.</li>
                 </ul>
             </div>
         </div>
@@ -119,6 +120,40 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                 sendQuery();
             }
         });
+
+        // The conversation lives here, in the browser: the API keeps no state,
+        // so every query carries the earlier turns. sessionStorage keeps it
+        // across a reload of this tab.
+        const HISTORY_KEY = 'puzzbot-conversation';
+        const MAX_HISTORY_MESSAGES = 20;  // matches pbllmlib.MAX_HISTORY_MESSAGES
+        let conversation = [];
+
+        function saveConversation() {
+            conversation = conversation.slice(-MAX_HISTORY_MESSAGES);
+            try {
+                sessionStorage.setItem(HISTORY_KEY, JSON.stringify(conversation));
+            } catch (e) { /* storage unavailable: the conversation lasts until reload */ }
+        }
+
+        function restoreConversation() {
+            try {
+                const saved = JSON.parse(sessionStorage.getItem(HISTORY_KEY) || '[]');
+                if (!Array.isArray(saved)) return;
+                conversation = saved.filter(m => m && typeof m.text === 'string'
+                    && (m.role === 'user' || m.role === 'assistant'));
+            } catch (e) {
+                conversation = [];
+            }
+            conversation.forEach(m => addMessage(m.text, m.role === 'user' ? 'user' : 'bot'));
+        }
+
+        function newConversation() {
+            conversation = [];
+            saveConversation();
+            chatContainer.replaceChildren();
+            chatContainer.classList.remove('has-messages');
+            queryInput.focus();
+        }
 
         function askExample(el) {
             queryInput.value = el.textContent;
@@ -168,7 +203,8 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                     },
                     body: JSON.stringify({
                         user_id: username,
-                        text: query
+                        text: query,
+                        history: conversation
                     })
                 });
                 
@@ -180,6 +216,10 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                 if (data.status === 'ok' && data.response) {
                     window.onFetchSuccess?.();
                     addMessage(data.response, 'bot');
+                    // Only answered questions become part of the conversation
+                    conversation.push({ role: 'user', text: query },
+                                      { role: 'assistant', text: data.response });
+                    saveConversation();
                 } else {
                     addMessage('Error: ' + (data.error || 'Unknown error'), 'error');
                 }
@@ -192,6 +232,8 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
             sendBtn.disabled = false;
             queryInput.focus();
         }
+
+        restoreConversation();
 
         // Initialize Vue for collapsible info boxes
         const { createApp } = Vue;

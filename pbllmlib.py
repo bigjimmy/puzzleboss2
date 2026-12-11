@@ -700,6 +700,49 @@ def execute_tool(
 # ============================================================================
 
 
+# Conversation history is held by the caller (the PuzzBot page keeps it in the
+# browser) and sent with each query, so the API stays stateless. Only the text
+# of earlier turns is carried: tool results are not, so a follow-up question
+# re-reads live hunt data instead of trusting a stale answer.
+MAX_HISTORY_MESSAGES = 20
+MAX_HISTORY_MESSAGE_CHARS = 4000
+
+_HISTORY_ROLES = {"user": "user", "assistant": "model", "model": "model"}
+
+
+def normalize_history(history):
+    """Validate caller-supplied conversation history.
+
+    Takes a list of {"role": "user" | "assistant", "text": str} in order and
+    returns [(gemini_role, text), ...]: blank messages dropped, each text
+    capped, only the most recent MAX_HISTORY_MESSAGES kept, and starting on a
+    user turn. Raises ValueError if the shape is wrong.
+    """
+    if history is None:
+        return []
+    if not isinstance(history, list):
+        raise ValueError("'history' must be a list")
+
+    turns = []
+    for item in history:
+        if not isinstance(item, dict):
+            raise ValueError("each history entry must be an object")
+        role = _HISTORY_ROLES.get(item.get("role"))
+        text = item.get("text")
+        if role is None or not isinstance(text, str):
+            raise ValueError(
+                "each history entry needs a role of 'user' or 'assistant' and a text string"
+            )
+        text = text.strip()
+        if text:
+            turns.append((role, text[:MAX_HISTORY_MESSAGE_CHARS]))
+
+    turns = turns[-MAX_HISTORY_MESSAGES:]
+    while turns and turns[0][0] != "user":
+        turns.pop(0)
+    return turns
+
+
 def process_query(
     query_text,
     api_key,
@@ -716,6 +759,7 @@ def process_query(
     get_puzzles_by_tag_id_fn=None,
     wiki_chromadb_path=None,
     embedding_model=None,
+    history=None,
 ):
     """
     Process a natural language query using Google Gemini.
@@ -735,6 +779,8 @@ def process_query(
         get_tag_id_by_name_fn: Function to get tag ID by name (from pbrest.py)
         get_puzzles_by_tag_id_fn: Function to get puzzles by tag ID (from pbrest.py)
         wiki_chromadb_path: Path to ChromaDB storage for wiki RAG
+        history: Earlier turns of this conversation, as returned by
+            normalize_history(); None or empty for a one-off question
 
     Returns:
         dict with 'status', 'response', and 'user_id'
@@ -767,8 +813,12 @@ def process_query(
             system_instruction=system_instruction, tools=get_gemini_tools()
         )
 
-        # Start chat
-        chat = client.chats.create(model=model, config=config)
+        # Start the chat, seeded with the earlier turns if the caller sent any
+        prior_turns = [
+            types.Content(role=role, parts=[types.Part(text=text)])
+            for role, text in (history or [])
+        ]
+        chat = client.chats.create(model=model, config=config, history=prior_turns)
 
         response = chat.send_message(contextualized_query)
 

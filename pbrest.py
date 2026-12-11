@@ -75,7 +75,11 @@ except ImportError:
     )
 
 # LLM query support (via pbllmlib)
-from pbllmlib import GEMINI_AVAILABLE, process_query as llm_process_query
+from pbllmlib import (
+    GEMINI_AVAILABLE,
+    normalize_history as llm_normalize_history,
+    process_query as llm_process_query,
+)
 
 # Cache support (via pbcachelib)
 from pbcachelib import (
@@ -3483,6 +3487,7 @@ def llm_query():
     """
     Natural language query endpoint powered by Google Gemini.
     Accepts a text query and returns a natural language response about hunt status.
+    Stateless: a caller that wants a conversation sends the earlier turns in "history".
     Intended for localhost use only (e.g., Discord bot on same server).
     """
     if not GEMINI_AVAILABLE:
@@ -3500,6 +3505,12 @@ def llm_query():
 
     user_id = data.get("user_id", "unknown")
     query_text = data.get("text", "")
+
+    # Optional earlier turns of the conversation (held by the caller)
+    try:
+        history = llm_normalize_history(data.get("history"))
+    except ValueError as e:
+        return {"status": "error", "error": str(e)}, 400
 
     # Get system instruction from config (required for LLM to be enabled)
     system_instruction = configstruct.get("GEMINI_SYSTEM_INSTRUCTION", "")
@@ -3532,6 +3543,7 @@ def llm_query():
         get_puzzles_by_tag_id_fn=get_puzzles_by_tag_id,
         wiki_chromadb_path=configstruct.get("WIKI_CHROMADB_PATH", ""),
         embedding_model=configstruct.get("GEMINI_EMBEDDING_MODEL"),
+        history=history,
     )
 
     if result.get("status") == "error":

@@ -239,7 +239,7 @@ Cache behavior is observable via botstats counters (in `METRICS_METADATA`, expos
 | `/huntinfo` | Combined config + statuses + tags (frontend bootstrap; config secrets always redacted) |
 | `/migrate` (GET) | List available migrations |
 | `/migrate/<name>` (POST) | Run a migration |
-| `/v1/query` | LLM natural-language query |
+| `/v1/query` | LLM natural-language query. Stateless: a caller that wants a conversation sends earlier turns in `history` (the PuzzBot page keeps them in the browser). |
 | `/metrics` | Prometheus metrics |
 | `/all` | Full hunt state. Caches transparently — the hot path during a hunt. `/allcached` is a deprecated alias kept for backwards compatibility. |
 
