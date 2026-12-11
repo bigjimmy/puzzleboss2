@@ -292,7 +292,11 @@ def reset_hunt():
         return
     print("Resetting hunt database...")
     result = subprocess.run(
-        ["python3", script, "--yes-i-am-sure-i-want-to-destroy-all-data"],
+        # Never upload test dumps to the real backup bucket. The script skips
+        # S3 on its own when it finds no EC2 metadata service, but some CI
+        # runners answer that probe, and then the upload fails for lack of
+        # the aws CLI and aborts the reset.
+        ["python3", script, "--yes-i-am-sure-i-want-to-destroy-all-data", "--skip-s3-backup"],
         capture_output=True,
         text=True,
     )
