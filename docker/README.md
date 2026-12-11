@@ -146,6 +146,10 @@ Set `GEMINI_API_KEY` in the **Configuration Management** page. Endpoint becomes 
 
 The API keeps no conversation state. The PuzzBot page holds the last 20 messages in the browser tab and sends them as `history` with each query; other callers that send no history get one-off answers.
 
+### Code and docs search
+
+PuzzBot can answer questions about the software itself. At API start it indexes this repository's code and docs (needs `GEMINI_API_KEY` for embeddings; the wiki does not need to be configured) and gets two extra tools: search the index, and read a file it found. Turn it off with `REPO_INDEX_ENABLED=false`; set `REPO_INDEX_PUZZCORD_REF` to a branch or commit to include the puzzcord bot's code. In production the image also carries the operations runbooks, which only puzztech users' questions can reach.
+
 ### Wiki RAG
 
 Set `WIKI_URL` and `WIKI_CHROMADB_PATH` in the **Configuration Management** page (indexing also needs `GEMINI_API_KEY` for embeddings), then run `python scripts/wiki_indexer.py` (inside or outside the container). `GEMINI_EMBEDDING_MODEL` defaults to `gemini-embedding-001`; after changing it, rebuild with `wiki_indexer.py --full` — `search_wiki` refuses an index built with a different model. `WIKI_NAMESPACES` (default `0,2`: main and `User:` pages) chooses which MediaWiki namespaces are indexed; a change applies at the next index run, which is the next API start or a manual `wiki_indexer.py`.

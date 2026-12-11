@@ -3506,6 +3506,14 @@ def llm_query():
     user_id = data.get("user_id", "unknown")
     query_text = data.get("text", "")
 
+    # Restricted sources (the operations runbooks) are only opened to a query
+    # the PHP tier vouches for: it sets "restricted" and attaches the internal
+    # token only after its own puzztech check. The flag alone, from any other
+    # caller, does nothing.
+    allow_restricted = data.get("restricted") is True and internal_token_valid(
+        request.headers.get("X-PB-Internal-Token")
+    )
+
     # Optional earlier turns of the conversation (held by the caller)
     try:
         history = llm_normalize_history(data.get("history"))
@@ -3545,6 +3553,7 @@ def llm_query():
         embedding_model=configstruct.get("GEMINI_EMBEDDING_MODEL"),
         history=history,
         thinking_level=configstruct.get("GEMINI_THINKING_LEVEL"),
+        allow_restricted=allow_restricted,
     )
 
     if result.get("status") == "error":

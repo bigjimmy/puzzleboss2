@@ -5,6 +5,10 @@ description: |
   Submit a natural language query about the hunt and receive a natural language response.
   Powered by Google Gemini with access to hunt data tools.
   
+  It can also answer questions about the software itself: it searches an index
+  of this repository's code and docs and can read the files it finds
+  (tools search_repos / read_repo_file).
+
   Example queries:
   - "How many puzzles are open in round ROUND3?"
   - "What puzzles are tagged as conundrums?"
@@ -53,6 +57,14 @@ parameters:
               text: "Which round has the most open puzzles?"
             - role: assistant
               text: "ROUND3 has the most, with 5 open puzzles."
+        restricted:
+          type: boolean
+          description: |
+            Ask for restricted sources (the operations runbooks) to be
+            searchable for this query. Honoured only when the request also
+            carries a valid X-PB-Internal-Token; the PHP proxy sends the pair
+            for puzztech users and strips the flag from everyone else. Ignored
+            otherwise.
         context:
           type: object
           description: Optional context about the query

@@ -10,6 +10,9 @@ $gemini_model = $config->GEMINI_MODEL ?? 'unknown';
 $gemini_thinking = trim($config->GEMINI_THINKING_LEVEL ?? 'low');
 if ($gemini_thinking === '') { $gemini_thinking = 'default'; }
 $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
+// Only affects what the About box lists; the runbooks themselves are gated
+// server-side in apicall.php and the API.
+$is_puzztech = checkpriv("puzztech", getauthenticateduser());
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -46,7 +49,9 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                     <li>Puzzle details: answers, tags, sheet counts, comments, locations</li>
                     <li>Solver information: current assignments and puzzle history</li>
                     <li>Hunt statistics: open/solved counts, progress by round</li>
-                </ul>
+                    <li>How Puzzleboss itself works: its source code, docs and API reference</li>
+<?php if ($is_puzztech) { ?>                    <li>Operations runbooks: deploys, scaling, alerts, backups, troubleshooting (puzztech only)</li>
+<?php } ?>                </ul>
 
                 <h4>⚙️ Model</h4>
                 <p><span class="model-badge"><?php echo htmlentities($gemini_model); ?></span> <span class="text-muted">thinking: <?php echo htmlentities($gemini_thinking); ?></span></p>
@@ -73,6 +78,7 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                     <span class="example-chip" onclick="askExample(this)">Which round has the most open puzzles?</span>
                     <span class="example-chip" onclick="askExample(this)">What puzzles are critical?</span>
                     <span class="example-chip" onclick="askExample(this)">How do I solve a cryptic crossword?</span>
+                    <span class="example-chip" onclick="askExample(this)">How does BigJimmy decide a puzzle is abandoned?</span>
                 </div>
             </div>
         </div>
