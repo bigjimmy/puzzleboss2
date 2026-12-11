@@ -297,7 +297,10 @@ def reset_hunt():
         text=True,
     )
     if result.returncode != 0:
-        print(f"WARNING: Reset failed: {result.stderr}")
+        # reset-hunt.py reports its errors on stdout, so show both streams.
+        print(f"WARNING: Reset failed (exit {result.returncode}):")
+        for line in (result.stdout + result.stderr).strip().splitlines()[-25:]:
+            print(f"    {line}")
     else:
         print("Hunt reset completed successfully")
     time.sleep(3)  # Wait for database to settle
