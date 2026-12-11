@@ -78,6 +78,7 @@ except ImportError:
 from pbllmlib import (
     GEMINI_AVAILABLE,
     normalize_history as llm_normalize_history,
+    with_api_reference as llm_with_api_reference,
     process_query as llm_process_query,
 )
 
@@ -3538,7 +3539,9 @@ def llm_query():
     result = llm_process_query(
         query_text=query_text,
         api_key=api_key,
-        system_instruction=system_instruction,
+        system_instruction=llm_with_api_reference(
+            system_instruction, configstruct.get("DOMAINNAME")
+        ),
         model=model,
         get_all_data_fn=_get_all_with_cache,
         cursor=cursor,

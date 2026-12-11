@@ -924,6 +924,27 @@ def resolve_thinking_level(value):
     return level
 
 
+def with_api_reference(system_instruction, domain):
+    """Tell the model where the interactive API reference lives.
+
+    The Swagger page is served at /apidocs/ on the site's own domain
+    (DOMAINNAME in the config table), so the link is built here rather than
+    kept in each deployment's system prompt. Nothing is added when the domain
+    is unknown or the prompt already mentions /apidocs.
+    """
+    domain = str(domain or "").strip().strip("/")
+    if not system_instruction or not domain or "/apidocs" in system_instruction:
+        return system_instruction
+    if not domain.startswith(("http://", "https://")):
+        domain = "https://" + domain
+    return (
+        system_instruction.rstrip()
+        + "\n\nWhen a question is about the API, end your answer with a link to the "
+        "interactive API reference (Swagger), where every endpoint can be browsed "
+        f"and tried: {domain}/apidocs/"
+    )
+
+
 def normalize_history(history):
     """Validate caller-supplied conversation history.
 
