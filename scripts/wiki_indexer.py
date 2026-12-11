@@ -86,49 +86,79 @@ def load_config():
     return db_config
 
 
-def get_all_wiki_pages(wiki_url, exclude_prefixes=None):
-    """Fetch all page titles from MediaWiki with last modified times."""
-    debug_log(3, f"Fetching page list from {wiki_url}")
+# MediaWiki namespaces to index (WIKI_NAMESPACES). 0 is the main namespace and
+# 2 is User: pages, where team members describe themselves and what they like
+# to solve. The allpages API lists one namespace per request and defaults to 0,
+# so anything not named here is invisible to the bot.
+DEFAULT_WIKI_NAMESPACES = (0, 2)
+
+
+def parse_wiki_namespaces(value):
+    """WIKI_NAMESPACES config value -> tuple of namespace ids.
+
+    Comma-separated integers, e.g. "0,2,4". Unset or blank means the default;
+    entries that are not non-negative integers are ignored with a warning.
+    """
+    if value is None or not str(value).strip():
+        return DEFAULT_WIKI_NAMESPACES
+    namespaces = []
+    for part in str(value).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if part.isdigit():
+            if int(part) not in namespaces:
+                namespaces.append(int(part))
+        else:
+            debug_log(2, f"WIKI_NAMESPACES: ignoring '{part}' (not a namespace number)")
+    return tuple(namespaces) or DEFAULT_WIKI_NAMESPACES
+
+
+def get_all_wiki_pages(wiki_url, exclude_prefixes=None, namespaces=DEFAULT_WIKI_NAMESPACES):
+    """Fetch all page titles from MediaWiki, across the given namespaces."""
+    debug_log(3, f"Fetching page list from {wiki_url} (namespaces {list(namespaces)})")
 
     if exclude_prefixes is None:
         exclude_prefixes = []
 
     api_url = wiki_url.rstrip("/") + "/api.php"
     pages = []
-    apcontinue = None
 
-    while True:
-        params = {
-            "action": "query",
-            "list": "allpages",
-            "aplimit": "500",
-            "format": "json",
-        }
-        if apcontinue:
-            params["apcontinue"] = apcontinue
+    for namespace in namespaces:
+        apcontinue = None
+        while True:
+            params = {
+                "action": "query",
+                "list": "allpages",
+                "apnamespace": str(namespace),
+                "aplimit": "500",
+                "format": "json",
+            }
+            if apcontinue:
+                params["apcontinue"] = apcontinue
 
-        response = requests.get(api_url, params=params, verify=False)
-        data = response.json()
+            response = requests.get(api_url, params=params, verify=False)
+            data = response.json()
 
-        for page in data.get("query", {}).get("allpages", []):
-            title = page["title"]
+            for page in data.get("query", {}).get("allpages", []):
+                title = page["title"]
 
-            # Skip excluded pages
-            skip = False
-            for prefix in exclude_prefixes:
-                if title.startswith(prefix) or title.lower().startswith(prefix.lower()):
-                    debug_log(4, f"Skipping excluded page: {title}")
-                    skip = True
-                    break
-            if skip:
-                continue
+                # Skip excluded pages
+                skip = False
+                for prefix in exclude_prefixes:
+                    if title.startswith(prefix) or title.lower().startswith(prefix.lower()):
+                        debug_log(4, f"Skipping excluded page: {title}")
+                        skip = True
+                        break
+                if skip:
+                    continue
 
-            pages.append({"pageid": page["pageid"], "title": title})
+                pages.append({"pageid": page["pageid"], "title": title})
 
-        if "continue" in data:
-            apcontinue = data["continue"].get("apcontinue")
-        else:
-            break
+            if "continue" in data:
+                apcontinue = data["continue"].get("apcontinue")
+            else:
+                break
 
     debug_log(3, f"Found {len(pages)} wiki pages (after exclusions)")
     return pages
@@ -359,7 +389,9 @@ def index_wiki(config, full_reindex=False):
 
     # Fetch all wiki pages
     try:
-        pages = get_all_wiki_pages(wiki_url, exclude_prefixes)
+        pages = get_all_wiki_pages(
+            wiki_url, exclude_prefixes, parse_wiki_namespaces(config.get("WIKI_NAMESPACES"))
+        )
     except Exception as e:
         debug_log(1, f"Error fetching wiki pages: {e}")
         return False

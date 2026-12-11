@@ -133,6 +133,7 @@ $keyCategoryMap = [
   'WIKI_URL' => 'llm',
   'WIKI_CHROMADB_PATH' => 'llm',
   'WIKI_EXCLUDE_PREFIXES' => 'llm',
+  'WIKI_NAMESPACES' => 'llm',
   'WIKI_PRIORITY_PAGES' => 'llm',
 
   'ACCT_USERNAME' => 'signup',
@@ -211,6 +212,7 @@ $keyDescriptions = [
   'WIKI_URL' => 'Base URL of the wiki AS REACHABLE FROM THE API CONTAINER, ending in /wiki/ (the indexer appends api.php). Must be an unauthenticated API listener: in the ECS deployment that is http://mediawiki.puzzleboss.local:8080/wiki/ (the no-OIDC robot listener). The public OIDC-protected URL and localhost will not work.',
   'WIKI_CHROMADB_PATH' => 'File path to ChromaDB vector store',
   'WIKI_EXCLUDE_PREFIXES' => 'Wiki page prefixes to skip during indexing',
+  'WIKI_NAMESPACES' => 'MediaWiki namespace numbers PuzzBot indexes, comma-separated. 0 = main pages, 2 = User: pages, 4 = Project. Unset means 0,2. Takes effect at the next index run.',
   'WIKI_PRIORITY_PAGES' => 'Comma-separated priority pages for RAG',
   'ACCT_USERNAME' => 'Username for the registration page access gate',
   'ACCT_PASSWORD' => 'Password for the registration page access gate',
