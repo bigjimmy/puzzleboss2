@@ -217,14 +217,18 @@ def dump_query_csv(config, query, output_file, label):
     if lines and lines[-1] == "":
         lines.pop()
     if not lines:
-        print(f"Error: {label} query returned no header row")
-        return False
+        # The client prints no header for an empty result, so a hunt with no
+        # puzzles or no activity lands here. The query itself succeeded
+        # (check=True above); write an empty file rather than refusing to
+        # reset a hunt that is already empty.
+        debug_log(f"{label}: 0 rows (empty file written)")
 
     with open(output_file, "w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         for line in lines:
             writer.writerow([_unescape_mysql(f) for f in line.split("\t")])
-    debug_log(f"{label}: {len(lines) - 1} rows")
+    if lines:
+        debug_log(f"{label}: {len(lines) - 1} rows")
     return True
 
 
