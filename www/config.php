@@ -78,6 +78,8 @@ $keyCategoryMap = [
   'HUNT_FOLDER_NAME' => 'general',
   'DOMAINNAME' => 'general',
   'LOGLEVEL' => 'general',
+  'ADMIN_TOKEN_ENFORCE' => 'general',
+  'debugging_usernames' => 'general',
   'ALLOW_USERNAME_OVERRIDE' => 'general',
 
   'BIGJIMMY_ABANDONED_STATUS' => 'bigjimmy',
@@ -99,6 +101,7 @@ $keyCategoryMap = [
   'PUZZCORD_HOST' => 'discord',
   'PUZZCORD_PORT' => 'discord',
   'DISCORD_EMAIL_WEBHOOK' => 'discord',
+  'SLACK_EMAIL_WEBHOOK' => 'discord',
 
   // Consumed by puzzcord only, via SQL.get_hunt_config(), which overlays this
   // table on top of the bot's config.json hunt_config block. Stored here (not
@@ -206,13 +209,13 @@ $keyDescriptions = [
   'REDIS_PORT' => 'Redis server port',
   'GEMINI_API_KEY' => 'Google Gemini API key for LLM queries',
   'GEMINI_MODEL' => 'Gemini model for /v1/query and PuzzBot chat (e.g. gemini-3.5-flash-lite). Needs function-calling support.',
-  'GEMINI_THINKING_LEVEL' => 'How much the model reasons before answering: minimal, low, medium, high or xhigh (not every model accepts every level; low works on all). Higher is slower. Unset means low; "default" leaves it to the model.',
+  'GEMINI_THINKING_LEVEL' => 'How much the model reasons before answering: minimal, low, medium, high or xhigh (not every model accepts every level; low works on all). Higher is slower. A missing row means low; an empty value or "default" leaves it to the model.',
   'GEMINI_EMBEDDING_MODEL' => 'Gemini embedding model for wiki RAG search (default gemini-embedding-001). CHANGING THIS REQUIRES A FULL RE-INDEX (scripts/wiki_indexer.py --full) — vectors from different models are not comparable, and search refuses a mismatched index.',
   'GEMINI_SYSTEM_INSTRUCTION' => 'System prompt for the Gemini LLM assistant',
   'WIKI_URL' => 'Base URL of the wiki AS REACHABLE FROM THE API CONTAINER, ending in /wiki/ (the indexer appends api.php). Must be an unauthenticated API listener: in the ECS deployment that is http://mediawiki.puzzleboss.local:8080/wiki/ (the no-OIDC robot listener). The public OIDC-protected URL and localhost will not work.',
   'WIKI_CHROMADB_PATH' => 'File path to ChromaDB vector store',
   'WIKI_EXCLUDE_PREFIXES' => 'Wiki page prefixes to skip during indexing',
-  'WIKI_NAMESPACES' => 'MediaWiki namespace numbers PuzzBot indexes, comma-separated. 0 = main pages, 2 = User: pages, 4 = Project. Unset means 0,2. Takes effect at the next index run.',
+  'WIKI_NAMESPACES' => 'MediaWiki namespace numbers PuzzBot indexes, comma-separated. 0 = main pages, 2 = User: pages, 4 = Project. Unset means 0,2. Takes effect at the next index run (the next API start or deploy, or a manual wiki_indexer.py).',
   'WIKI_PRIORITY_PAGES' => 'Comma-separated priority pages for RAG',
   'ACCT_USERNAME' => 'Username for the registration page access gate',
   'ACCT_PASSWORD' => 'Password for the registration page access gate',

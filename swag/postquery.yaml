@@ -11,7 +11,7 @@ description: |
   - "What puzzles has user dannybd worked on?"
   - "What's the general status of the hunt?"
   
-  Intended for localhost use only (e.g., Discord bot on same server).
+  Not exposed directly: callers are puzzcord on the same network and the PuzzBot page through the PHP proxy.
   Requires GEMINI_API_KEY to be configured in the database.
 parameters:
   - name: body
@@ -37,7 +37,8 @@ parameters:
             conversation state: a caller that wants follow-up questions
             understood sends the previous questions and answers here. Only the
             most recent 20 messages are used and each is capped at 4000
-            characters. Omit for a one-off question.
+            characters. Blank entries and any leading assistant turns are
+            dropped. Omit for a one-off question.
           items:
             type: object
             required: [role, text]

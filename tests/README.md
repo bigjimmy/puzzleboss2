@@ -123,7 +123,7 @@ This allows testing business logic without requiring:
 
 Areas not yet covered by unit tests:
 - pbgooglelib.py Google API integration (beyond the rate limiter)
-- pbllmlib.py query functions (only the embedding-model config and wiki search scoring are covered)
+- pbllmlib.py `process_query` end to end against a real model (covered so far: embedding-model config, wiki search scoring, conversation-history validation, thinking level)
 
 ## Added September 2026
 
@@ -134,7 +134,7 @@ Areas not yet covered by unit tests:
 | `test_admin_gate.py` | Every `@admin_token_gated` route returns 403 with enforcement on and no token, and only warns with enforcement off. |
 | `test_pbrest_allowlists.py` | The SQL-identifier allowlists in pbrest reject unknown parts with 400 before any SQL runs, and track the schema. |
 | `test_backup_archives.py` | `/backups*` only ever serve the two CSV archives, never the SQL dumps beside them. |
-| `test_reset_hunt_helpers.py` | `reset-hunt.py`'s pure helpers: the mysql batch-output unescaper and password redaction. |
+| `test_reset_hunt_helpers.py` | `reset-hunt.py`'s pure helpers: the mysql batch-output unescaper, password redaction, and the mysql/mysqldump TLS flags for MySQL and MariaDB clients. |
 | `test_migrations.py` | Migration discovery and the idempotence of the newuser migrations. |
 | `test_embedding_model.py`, `test_wiki_scoring.py` | Gemini embedding-model config and wiki search scoring. |
 | `test_bigjimmybot_queue.py` | The bigjimmybot worker loop: it blocks instead of busy-waiting on an empty queue, and a puzzle that raises still calls `task_done`, so `join()` returns. |
@@ -148,6 +148,16 @@ Areas not yet covered by unit tests:
 |---|---|
 | `test_audit_hardening.py` | The audit's remaining high findings: secret values never logged on `POST /config`, 404 for a missing puzzle, a socket timeout on the Google HTTP client, row locking on JSON read-modify-writes, and bigjimmybot's handling of a Google outage (transient errors don't trigger tab repair or cooldown). |
 
+## Added December 2026
+
+| File | Covers |
+|---|---|
+| `test_mysql_tls_options.py` | `pblib.mysql_tls_options`: no `SSL` block is a plain connection; an `SSL` block is TLS required with the CA withheld; `VERIFY` adds identity verification and the CA; `VERIFY` without `CA` raises; client cert/key pass through. |
+| `test_llm_history.py` | `/v1/query` conversation history (shape validation, the 20-message and 4000-character caps, starting on a user turn, seeding the chat) and `GEMINI_THINKING_LEVEL` resolution. |
+| `test_wiki_namespaces.py` | `WIKI_NAMESPACES` parsing and one page-list request per namespace, with pagination and exclusions. |
+
+The API and UI suites and `style_snapshot.py` start by running `scripts/reset-hunt.py --skip-s3-backup --skip-tsdb-snapshot` against the stack's database. A failed reset aborts the run and prints the script's last 25 lines: the suites are the only place the reset script is exercised before it is used on a real hunt.
+
 ## Style snapshots (December 2026)
 
 `scripts/style_snapshot.py` is a comparison tool, not a pass/fail test. It seeds a fixed hunt (every status, metas, a solved round, tags, hints), then for every page and dialog saves a screenshot and the computed style of every element, plus hover/focus states of the main controls.
@@ -158,7 +168,7 @@ docker exec puzzleboss-app python3 /app/scripts/style_snapshot.py --allow-destru
 docker cp puzzleboss-app:/tmp/style-snapshot ./snap-after
 
 # Or on GitHub: run the "Style snapshot" workflow on each ref and download the artifacts
-gh workflow run style-snapshot.yml --ref my-branch
+gh workflow run style-snapshot.yml --ref my-branch          # add -f scheme=dark for the dark variant
 
 # Then list what changed, grouped as "N x property: old -> new"
 python3 scripts/style_snapshot_diff.py snap-before snap-after

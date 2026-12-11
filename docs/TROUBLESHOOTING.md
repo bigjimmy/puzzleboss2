@@ -87,8 +87,8 @@ Common causes:
 
 - `MYSQL.HOST` in `puzzleboss.yaml` doesn't resolve or isn't reachable from the app host.
 - **\[Prod, RDS-style managed DB\]** Network policy doesn't allow the app's IPs to reach port 3306.
-- TLS errors: the `MYSQL.SSL.CA` path needs to point at a valid bundle. For AWS RDS specifically, refresh from <https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem>; for other managed services see their docs; for self-managed, regenerate or check expiry.
-- **\[Dev\]** `TLS/SSL error: No such file or directory` means the SSL certs volume is out of sync. Fix with `docker-compose down -v && docker-compose up --build`.
+- TLS errors: an `SSL:` block alone encrypts without checking the certificate, and the CA file is not read. With `MYSQL.SSL.VERIFY: true`, `MYSQL.SSL.CA` must point at a valid bundle (for AWS RDS, refresh from <https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem>; for other managed services see their docs; for self-managed, regenerate or check expiry) **and** `MYSQL.HOST` must be a name on the server certificate. `TLS/SSL error: Hostname verification failed` means it isn't: a CNAME to an RDS endpoint fails this check, so use the endpoint name or drop `VERIFY`. `scripts/reset-hunt.py` follows the same rules for `mysql`/`mysqldump`.
+- **\[Dev\]** `TLS/SSL error: No such file or directory` means the SSL certs volume is out of sync or the `ssl-setup` container failed (`docker-compose logs ssl-setup`). Fix with `docker-compose down -v && docker-compose up --build`.
 
 ### Solvers can't log in (SSO / OIDC)
 
