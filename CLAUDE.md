@@ -193,6 +193,10 @@ Use `debug_log(severity, message)` from `pblib.py`. Severity: 0=emergency, 1=err
 - Config refresh is per-process but synchronized via the database. Refresh failures raise and are swallowed by `maybe_refresh_config()` — the worker keeps serving with stale config; only the initial startup load is fatal (`sys.exit(255)`). A transient DB blip must never kill workers.
 - Discord announces (`chat_announce_*`) are best-effort: wrapped in try/except at call sites, and DB mutations (answer, activity, round completion) always happen BEFORE Discord I/O in the solve paths.
 
+### Python dependencies
+
+`requirements.in` lists the direct dependencies; `requirements.txt` is the generated lock that pins every package (direct and transitive) and is what both images install. Never hand-edit `requirements.txt`: change `requirements.in` and regenerate with the command in the lock's header. Dependabot opens the routine bump PRs.
+
 ### File naming
 
 | Type | Convention |
