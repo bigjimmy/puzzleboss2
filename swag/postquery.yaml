@@ -30,6 +30,28 @@ parameters:
           type: string
           description: The natural language query
           example: "How many puzzles are open in round ROUND3?"
+        history:
+          type: array
+          description: |
+            Earlier turns of this conversation, oldest first. The API keeps no
+            conversation state: a caller that wants follow-up questions
+            understood sends the previous questions and answers here. Only the
+            most recent 20 messages are used and each is capped at 4000
+            characters. Omit for a one-off question.
+          items:
+            type: object
+            required: [role, text]
+            properties:
+              role:
+                type: string
+                enum: [user, assistant]
+              text:
+                type: string
+          example:
+            - role: user
+              text: "Which round has the most open puzzles?"
+            - role: assistant
+              text: "ROUND3 has the most, with 5 open puzzles."
         context:
           type: object
           description: Optional context about the query
@@ -54,7 +76,7 @@ responses:
           type: string
           description: Echo of the user_id from request
   400:
-    description: Bad request - missing text field
+    description: Bad request - missing text field, or malformed history
     schema:
       type: object
       properties:

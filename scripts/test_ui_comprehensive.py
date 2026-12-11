@@ -3152,6 +3152,71 @@ def test_discord_source_activity():
 # Main Entry Point
 # ──────────────────────────────────────────────────────────
 
+def test_puzzbot_conversation():
+    """PuzzBot sends earlier turns with each query, restores them on reload, and can start over.
+
+    The query endpoint is stubbed in the browser, so no Gemini key is needed.
+    """
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        sent = []
+
+        def answer(route):
+            body = json.loads(route.request.post_data)
+            sent.append(body)
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"status": "ok", "response": f"answer {len(sent)}"}))
+
+        page.route("**/apicall.php?apicall=query", answer)
+        page.goto(f"{BASE_URL}/puzzbot.php?assumedid=testuser", wait_until="networkidle")
+        page.evaluate("sessionStorage.clear()")
+
+        def ask(text):
+            page.fill("#query-input", text)
+            page.click("#send-btn")
+            page.wait_for_function(
+                "!document.getElementById('send-btn').disabled && !document.querySelector('.message.loading')")
+
+        print("  First question carries no history...")
+        ask("first question")
+        assert sent[0]["text"] == "first question" and sent[0]["history"] == [], sent[0]
+
+        print("  Follow-up carries the first exchange...")
+        ask("second question")
+        assert sent[1]["history"] == [
+            {"role": "user", "text": "first question"},
+            {"role": "assistant", "text": "answer 1"},
+        ], sent[1]
+
+        print("  A failed query is not remembered...")
+        page.unroute("**/apicall.php?apicall=query")
+        page.route("**/apicall.php?apicall=query", lambda r: r.fulfill(
+            status=200, content_type="application/json",
+            body=json.dumps({"status": "error", "error": "boom"})))
+        ask("this one fails")
+        assert page.locator(".message.error").count() == 1
+        page.unroute("**/apicall.php?apicall=query")
+        page.route("**/apicall.php?apicall=query", answer)
+
+        print("  Reload restores the conversation...")
+        page.reload(wait_until="networkidle")
+        assert page.locator(".message.user").count() == 2, "two answered questions should be restored"
+        assert page.locator(".message.bot").count() == 2
+        ask("third question")
+        assert [m["text"] for m in sent[2]["history"]] == [
+            "first question", "answer 1", "second question", "answer 2"], sent[2]
+
+        print("  New conversation clears the chat and the history...")
+        page.click("#new-chat-btn")
+        assert page.locator(".message").count() == 0
+        ask("fresh start")
+        assert sent[3]["history"] == [], sent[3]
+
+        browser.close()
+        print("✓ PuzzBot conversation test completed successfully")
+
+
 def main():
     """Run all tests."""
     parser = make_arg_parser("Comprehensive Puzzleboss UI Test Suite", [])
@@ -3194,6 +3259,7 @@ def main():
         ('34', 'deletedlabel', test_activity_deleted_label, 'Activity DELETED Label'),
         ('35', 'csrf', test_csrf_rejection, 'CSRF Rejection'),
         ('36', 'backupdl', test_backup_download_gates, 'Backup Download Gates'),
+        ('37', 'puzzbotchat', test_puzzbot_conversation, 'PuzzBot Conversation History'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)

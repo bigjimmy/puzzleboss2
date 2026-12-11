@@ -2298,7 +2298,8 @@ body.app-page #query-input:focus {
     color: var(--text-faint);
 }
 
-body.app-page #send-btn {
+body.app-page #send-btn,
+body.app-page #new-chat-btn {
     padding: 0.875rem 1.75rem;
     border-radius: 2rem;
     font-size: 1rem;
