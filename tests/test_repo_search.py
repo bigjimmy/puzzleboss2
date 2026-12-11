@@ -84,6 +84,26 @@ def test_reader_refuses_symlink_out_of_the_repo(tree, tmp_path):
     assert "link.py" not in repo.list_files(tree)
 
 
+def test_a_checkout_nested_inside_the_repo_is_not_part_of_it(tree):
+    """CI checks the private infra repo out inside the app's workspace, and it
+    once reached the production image. Whatever it is called, a directory with
+    its own .git must be invisible to both the indexer and the reader."""
+    for name in ("puzzleboss2-infra", "some-other-checkout"):
+        _write(tree, f"{name}/.git/HEAD", "ref: refs/heads/main")
+        _write(tree, f"{name}/OPERATIONS.md", "private runbook")
+        _write(tree, f"{name}/terraform/templates/utility-init.sh", "password hashes")
+    # And by name alone, even with no .git (a tarball or a pruned copy).
+    _write(tree, "docs/puzzleboss2-infra/secrets.tf", "x")
+
+    listed = repo.list_files(tree)
+    assert not [f for f in listed if "infra" in f or "other-checkout" in f]
+    for path in ("puzzleboss2-infra/OPERATIONS.md",
+                 "puzzleboss2-infra/terraform/templates/utility-init.sh",
+                 "some-other-checkout/OPERATIONS.md",
+                 "docs/puzzleboss2-infra/secrets.tf"):
+        assert repo.resolve(tree, path) is None, path
+
+
 def test_indexer_and_reader_agree(tree):
     """Anything listed is readable, and nothing else under the root is."""
     listed = set(repo.list_files(tree))

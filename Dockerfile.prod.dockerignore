@@ -1,0 +1,66 @@
+# Exclusions for production image builds.
+#
+# The name matters: BuildKit only reads an ignore file called
+# <Dockerfile name>.dockerignore next to the Dockerfile (or plain .dockerignore
+# in the context root). This file used to be called .dockerignore.prod, which
+# nothing reads, so none of these exclusions applied until 2026-12-11.
+
+# The Build and Deploy workflows check the PRIVATE infrastructure repo out
+# into the workspace, i.e. inside this build context. It must never be copied
+# into the image: it holds Terraform, the utility server's init script (with
+# account password hashes) and the runbooks. The two runbooks PuzzBot may show
+# to puzztech users are copied separately into infra-docs/ by deploy.sh.
+puzzleboss2-infra
+
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Credentials (NEVER copy into Docker image)
+puzzleboss.yaml
+!puzzleboss-SAMPLE.yaml
+credentials.json
+service-account.json
+token.json
+admintoken.json
+oidc-secrets.conf
+*.pem
+*.key
+
+# Docker (don't include Docker files in the image)
+docker-compose.yml
+Dockerfile.dev
+Dockerfile.prod
+Dockerfile.prod.dockerignore
+.dockerignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test data and scripts
+*.sql.backup
+scripts/test_*.py
+scripts/loadtest*.py
+scripts/loadtest_config*.yaml
+
+# Docs stay in the image: PuzzBot indexes them to answer how-it-works questions.

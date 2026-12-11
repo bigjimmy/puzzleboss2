@@ -93,6 +93,8 @@ COPY . .
 
 # Remove dev-only files from the image
 RUN rm -rf \
+        puzzleboss2-infra/ \
+        .git/ \
         docker/ \
         tests/ \
         scripts/test_*.py \
