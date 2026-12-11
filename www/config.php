@@ -127,6 +127,7 @@ $keyCategoryMap = [
 
   'GEMINI_API_KEY' => 'llm',
   'GEMINI_MODEL' => 'llm',
+  'GEMINI_THINKING_LEVEL' => 'llm',
   'GEMINI_EMBEDDING_MODEL' => 'llm',
   'GEMINI_SYSTEM_INSTRUCTION' => 'llm',
   'WIKI_URL' => 'llm',
@@ -204,6 +205,7 @@ $keyDescriptions = [
   'REDIS_PORT' => 'Redis server port',
   'GEMINI_API_KEY' => 'Google Gemini API key for LLM queries',
   'GEMINI_MODEL' => 'Gemini model for /v1/query and PuzzBot chat (e.g. gemini-3.5-flash-lite). Needs function-calling support.',
+  'GEMINI_THINKING_LEVEL' => 'How much the model reasons before answering: minimal, low, medium, high or xhigh (not every model accepts every level; low works on all). Higher is slower. Unset means low; "default" leaves it to the model.',
   'GEMINI_EMBEDDING_MODEL' => 'Gemini embedding model for wiki RAG search (default gemini-embedding-001). CHANGING THIS REQUIRES A FULL RE-INDEX (scripts/wiki_indexer.py --full) — vectors from different models are not comparable, and search refuses a mismatched index.',
   'GEMINI_SYSTEM_INSTRUCTION' => 'System prompt for the Gemini LLM assistant',
   'WIKI_URL' => 'Base URL of the wiki AS REACHABLE FROM THE API CONTAINER, ending in /wiki/ (the indexer appends api.php). Must be an unauthenticated API listener: in the ECS deployment that is http://mediawiki.puzzleboss.local:8080/wiki/ (the no-OIDC robot listener). The public OIDC-protected URL and localhost will not work.',

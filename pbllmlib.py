@@ -710,6 +710,36 @@ MAX_HISTORY_MESSAGE_CHARS = 4000
 _HISTORY_ROLES = {"user": "user", "assistant": "model", "model": "model"}
 
 
+# How much the model reasons before answering (GEMINI_THINKING_LEVEL). "low" is
+# what Google recommends for chat with simple tool calls and is accepted by
+# every current model; the models' own defaults range from minimal
+# (Flash-Lite) to high (Gemini 4), which is slow for a chat box.
+DEFAULT_THINKING_LEVEL = "low"
+THINKING_LEVELS = ("minimal", "low", "medium", "high", "xhigh")
+
+
+def resolve_thinking_level(value):
+    """Config value -> level to send, or None to leave the model's default.
+
+    Unset (None) means DEFAULT_THINKING_LEVEL. "default" or a blank value
+    sends nothing. Anything unrecognised falls back to the default with a
+    warning rather than failing every query on a typo.
+    """
+    if value is None:
+        return DEFAULT_THINKING_LEVEL
+    level = str(value).strip().lower()
+    if level in ("", "default"):
+        return None
+    if level not in THINKING_LEVELS:
+        debug_log(
+            2,
+            f"GEMINI_THINKING_LEVEL '{value}' is not one of {', '.join(THINKING_LEVELS)} "
+            f"or 'default'; using {DEFAULT_THINKING_LEVEL}",
+        )
+        return DEFAULT_THINKING_LEVEL
+    return level
+
+
 def normalize_history(history):
     """Validate caller-supplied conversation history.
 
@@ -760,6 +790,7 @@ def process_query(
     wiki_chromadb_path=None,
     embedding_model=None,
     history=None,
+    thinking_level=None,
 ):
     """
     Process a natural language query using Google Gemini.
@@ -781,6 +812,8 @@ def process_query(
         wiki_chromadb_path: Path to ChromaDB storage for wiki RAG
         history: Earlier turns of this conversation, as returned by
             normalize_history(); None or empty for a one-off question
+        thinking_level: Raw GEMINI_THINKING_LEVEL config value (see
+            resolve_thinking_level); None means the default, "low"
 
     Returns:
         dict with 'status', 'response', and 'user_id'
@@ -809,9 +842,14 @@ def process_query(
         client = genai.Client(api_key=api_key)
 
         # Create config with tools
-        config = types.GenerateContentConfig(
-            system_instruction=system_instruction, tools=get_gemini_tools()
-        )
+        config_args = {
+            "system_instruction": system_instruction,
+            "tools": get_gemini_tools(),
+        }
+        level = resolve_thinking_level(thinking_level)
+        if level:
+            config_args["thinking_config"] = types.ThinkingConfig(thinking_level=level)
+        config = types.GenerateContentConfig(**config_args)
 
         # Start the chat, seeded with the earlier turns if the caller sent any
         prior_turns = [

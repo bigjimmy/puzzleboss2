@@ -3544,6 +3544,7 @@ def llm_query():
         wiki_chromadb_path=configstruct.get("WIKI_CHROMADB_PATH", ""),
         embedding_model=configstruct.get("GEMINI_EMBEDDING_MODEL"),
         history=history,
+        thinking_level=configstruct.get("GEMINI_THINKING_LEVEL"),
     )
 
     if result.get("status") == "error":

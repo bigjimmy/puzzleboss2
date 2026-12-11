@@ -7,6 +7,8 @@ $username = isset($_SERVER['REMOTE_USER']) ? $_SERVER['REMOTE_USER'] : 'anonymou
 // Get LLM model and system instruction from config
 $config = getpbconfig();
 $gemini_model = $config->GEMINI_MODEL ?? 'unknown';
+$gemini_thinking = trim($config->GEMINI_THINKING_LEVEL ?? 'low');
+if ($gemini_thinking === '') { $gemini_thinking = 'default'; }
 $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
 ?>
 <!DOCTYPE html>
@@ -47,7 +49,7 @@ $gemini_instruction = $config->GEMINI_SYSTEM_INSTRUCTION ?? '';
                 </ul>
 
                 <h4>⚙️ Model</h4>
-                <p><span class="model-badge"><?php echo htmlentities($gemini_model); ?></span></p>
+                <p><span class="model-badge"><?php echo htmlentities($gemini_model); ?></span> <span class="text-muted">thinking: <?php echo htmlentities($gemini_thinking); ?></span></p>
 
                 <div class="system-instruction">
                     <details>

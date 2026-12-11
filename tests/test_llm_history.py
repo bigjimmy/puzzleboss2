@@ -97,6 +97,7 @@ def _fake_sdk(monkeypatch, reply="It is Catacombs."):
     fake_genai = SimpleNamespace(Client=MagicMock(return_value=client))
     fake_types = SimpleNamespace(
         GenerateContentConfig=lambda **kw: SimpleNamespace(**kw),
+        ThinkingConfig=lambda thinking_level: SimpleNamespace(thinking_level=thinking_level),
         Content=lambda role, parts: SimpleNamespace(role=role, parts=parts),
         Part=lambda text: SimpleNamespace(text=text),
     )
@@ -107,7 +108,7 @@ def _fake_sdk(monkeypatch, reply="It is Catacombs."):
     return client, chat
 
 
-def _ask(history=None):
+def _ask(history=None, **kw):
     return pbllmlib.process_query(
         query_text="Who is on it?",
         api_key="k",
@@ -117,6 +118,7 @@ def _ask(history=None):
         cursor=None,
         user_id="testuser",
         history=history,
+        **kw,
     )
 
 
@@ -143,3 +145,37 @@ def test_without_history_the_chat_starts_empty(monkeypatch):
     client, _ = _fake_sdk(monkeypatch)
     assert _ask()["status"] == "ok"
     assert client.chats.create.call_args.kwargs["history"] == []
+
+
+# --- thinking level (GEMINI_THINKING_LEVEL) --------------------------------
+
+@pytest.mark.parametrize("value,expected", [
+    (None, "low"),          # key absent from the config table
+    ("low", "low"),
+    (" High ", "high"),
+    ("xhigh", "xhigh"),
+    ("minimal", "minimal"),
+    ("", None),             # blank: leave it to the model
+    ("default", None),
+    ("loww", "low"),        # typo: warn and use the default, do not break queries
+])
+def test_thinking_level_resolution(value, expected):
+    assert pbllmlib.resolve_thinking_level(value) == expected
+
+
+def test_thinking_level_defaults_to_low_in_the_request(monkeypatch):
+    client, _ = _fake_sdk(monkeypatch)
+    _ask()
+    assert client.chats.create.call_args.kwargs["config"].thinking_config.thinking_level == "low"
+
+
+def test_configured_thinking_level_is_sent(monkeypatch):
+    client, _ = _fake_sdk(monkeypatch)
+    _ask(thinking_level="medium")
+    assert client.chats.create.call_args.kwargs["config"].thinking_config.thinking_level == "medium"
+
+
+def test_default_keyword_sends_no_thinking_config(monkeypatch):
+    client, _ = _fake_sdk(monkeypatch)
+    _ask(thinking_level="default")
+    assert not hasattr(client.chats.create.call_args.kwargs["config"], "thinking_config")
