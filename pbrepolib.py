@@ -52,6 +52,10 @@ EXCLUDED_NAMES = (
 EXCLUDED_DIRS = {
     ".git", "__pycache__", "node_modules", "backups", "logs", "venv", ".venv",
     ".pytest_cache", ".terraform",
+    # CI checks the private infrastructure repository out to this name inside
+    # the app's workspace. Dockerfile.prod.dockerignore keeps it out of the
+    # image; this keeps it out of PuzzBot even if that ever fails again.
+    "puzzleboss2-infra",
     # The operations runbooks are copied here inside the app directory at image
     # build time. They are their own restricted source (rooted AT this
     # directory), so they must not also be reachable through the app source.
@@ -109,7 +113,13 @@ def list_files(root):
     """Repository-relative paths of every servable file under root, sorted."""
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDED_DIRS)
+        # Skip excluded names and any nested repository: a directory with its
+        # own .git is some other checkout that happens to sit inside this one,
+        # and is never part of this source.
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if d not in EXCLUDED_DIRS and not _is_nested_repo(os.path.join(dirpath, d))
+        )
         for filename in filenames:
             full = os.path.join(dirpath, filename)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
@@ -138,7 +148,18 @@ def resolve(root, relpath):
         return None
     if not os.path.isfile(full):
         return None
+    # Same nested-repository rule as list_files: no directory between the
+    # root and the file may be a checkout of something else.
+    parent = os.path.dirname(full)
+    while parent != root_real and parent.startswith(root_real + os.sep):
+        if _is_nested_repo(parent):
+            return None
+        parent = os.path.dirname(parent)
     return full
+
+
+def _is_nested_repo(directory):
+    return os.path.exists(os.path.join(directory, ".git"))
 
 
 def chunk_file(relpath, text, max_chars=CHUNK_CHARS):
