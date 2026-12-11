@@ -179,3 +179,26 @@ def test_default_keyword_sends_no_thinking_config(monkeypatch):
     client, _ = _fake_sdk(monkeypatch)
     _ask(thinking_level="default")
     assert not hasattr(client.chats.create.call_args.kwargs["config"], "thinking_config")
+
+
+# --- the API reference link -------------------------------------------------
+
+@pytest.mark.parametrize("prompt,domain,expected_suffix", [
+    ("You are PuzzBot.", "example.org", "https://example.org/apidocs/"),
+    ("You are PuzzBot.", "https://example.org/", "https://example.org/apidocs/"),
+    ("You are PuzzBot.", " example.org ", "https://example.org/apidocs/"),
+])
+def test_api_reference_link_is_built_from_the_domain(prompt, domain, expected_suffix):
+    out = pbllmlib.with_api_reference(prompt, domain)
+    assert out.startswith(prompt) and out.endswith(expected_suffix)
+    assert "about the API" in out
+
+
+@pytest.mark.parametrize("prompt,domain", [
+    ("You are PuzzBot.", ""),
+    ("You are PuzzBot.", None),
+    ("Docs are at https://example.org/apidocs/ already.", "example.org"),
+    ("", "example.org"),
+])
+def test_api_reference_link_is_not_added(prompt, domain):
+    assert pbllmlib.with_api_reference(prompt, domain) == prompt
