@@ -40,6 +40,7 @@ Puzzleboss 2000 is a puzzle hunt management system: REST API backend (Python/Fla
 | `www/*.js` | Vue.js components: round display, tag selection, solve sounds. |
 | `www/config.php` | **Authoritative reference** for all config-table keys and their descriptions. Don't duplicate this list elsewhere. |
 | `www/pb-ui.css` | The only stylesheet. See the styling rules below. |
+| `www/vue.esm-browser.prod.js`, `www/vue.global.prod.js` | Vue 3.5.47, vendored (as are `marked`, `purify` and `localforage`). Pages must not load scripts from a CDN: the board has to render when the hunt network or a third party is having a bad day, and a floating `vue@3` URL would also pick up new releases unreviewed. Every module imports Vue from the **same** relative path (`./vue.esm-browser.prod.js`); two different URLs would be two Vue instances that do not share reactivity. To upgrade: download the release tarball from the npm registry, check its `integrity` hash, replace both files, and run the UI suite. |
 
 **Styling rules** (`www/pb-ui.css`):
 
