@@ -38,7 +38,7 @@ from pbdiscordlib import (
 from secrets import token_hex
 from functools import wraps
 from flasgger.utils import swag_from
-from werkzeug.exceptions import HTTPException, BadRequest
+from werkzeug.exceptions import HTTPException, BadRequest, Conflict
 
 # Prometheus multiprocess setup - must be done BEFORE importing prometheus
 # This allows metrics to be aggregated across Gunicorn workers
@@ -196,6 +196,27 @@ def admin_token_gated(f):
             debug_log(2, f"admin endpoint allowed without token (ADMIN_TOKEN_ENFORCE off): {detail}")
         return f(*args, **kwargs)
     return wrapper
+
+
+def _unsolve_puzzle(id, mypuzzle, source):
+    """Take a solved puzzle back to 'Being worked': clear its answer, recheck
+    its round if it is a meta, and tell its channel. Reached only by clearing
+    the answer, which is how an un-solve is asked for (puzzcord's !unsolved
+    does exactly that; the web tier allows it for puzztech only)."""
+    name = mypuzzle["puzzle"]["name"]
+    debug_log(3, f"Puzzle id {id} name {name} UN-SOLVED: answer cleared, status Being worked")
+    update_puzzle_part_in_db(id, "answer", None, source)
+    update_puzzle_part_in_db(id, "status", "Being worked", source)
+    pblib.log_activity(id, "change", 100, source, mysql.connection)
+    if mypuzzle["puzzle"]["ismeta"]:
+        check_round_completion(mypuzzle["puzzle"]["round_id"], mysql.connection)
+    try:
+        chat_say_something(
+            mypuzzle["puzzle"]["chat_channel_id"],
+            f"**ATTENTION:** {name} has been un-solved; its answer was cleared and it is being worked again",
+        )
+    except Exception as e:
+        debug_log(2, f"Discord un-solve notice failed for {name}, continuing: {e}")
 
 
 def _cursor():
@@ -2132,7 +2153,22 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
 
     elif part == "status":
         debug_log(4, "part to update is status")
-        if value == "Solved":
+        if mypuzzle["puzzle"]["status"] == "Solved" and value != "Solved":
+            # A status picked in the seconds after someone else entered the
+            # answer used to overwrite Solved silently, leaving an answered
+            # puzzle that was not solved; whoever noticed re-entered the answer
+            # and the solve was announced twice. A solved puzzle now keeps its
+            # status. Un-solving is a deliberate act: clear the answer.
+            if value == "Being worked" and not mypuzzle["puzzle"]["answer"]:
+                # The second half of puzzcord's !unsolved (answer=None, then
+                # status): the answer is already gone, so this is consistent.
+                update_puzzle_part_in_db(id, part, value, source)
+            else:
+                raise Conflict(
+                    f"Puzzle {mypuzzle['puzzle']['name']} is solved, so its status cannot be changed. "
+                    "To un-solve it, clear its answer (puzztech: puzzle settings, Un-solve)."
+                )
+        elif value == "Solved":
             if mypuzzle["puzzle"]["status"] == "Solved":
                 raise Exception(
                     f"Puzzle {id} is already solved! Refusing to re-solve."
@@ -2196,7 +2232,20 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
             debug_log(3, "puzzle xyzloc removed. skipping discord announcement")
 
     elif part == "answer":
-        if value != "" and value is not None:
+        if (value == "" or value is None) and mypuzzle["puzzle"]["status"] == "Solved":
+            _unsolve_puzzle(id, mypuzzle, source)
+            value = None
+        elif value != "" and value is not None and mypuzzle["puzzle"]["status"] == "Solved":
+            # Already solved: this is the same answer entered again, or a
+            # correction. Neither is a new solve, so nothing is announced.
+            value = value.upper()
+            if value == (mypuzzle["puzzle"]["answer"] or ""):
+                debug_log(3, f"Puzzle id {id} already solved with this answer; nothing to do")
+            else:
+                update_puzzle_part_in_db(id, part, value, source)
+                pblib.log_activity(id, "change", 100, source, mysql.connection)
+                debug_log(3, f"Puzzle id {id} name {mypuzzle['puzzle']['name']}: answer corrected to {value}")
+        elif value != "" and value is not None:
             # Mark puzzle as solved automatically when answer is filled in
             update_puzzle_part_in_db(id, "status", "Solved", source)
             value = value.upper()

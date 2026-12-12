@@ -33,6 +33,10 @@ function startuseronpuzzle($id, $puzz) {
 
 function updatepuzzlepart($id, $part, $value) {
   try {
+    // Clearing an answer un-solves the puzzle: puzztech only.
+    if ($part === 'answer' && trim((string)$value) === '' && !checkpriv("puzztech", getauthenticateduser())) {
+      throw new Exception('Only puzztech can un-solve a puzzle');
+    }
     $responseobj = postapi(
       "/puzzles/" . $id . "/" . $part,
       array($part => $value),
