@@ -186,6 +186,7 @@ Guarded by `tests/test_pblib_id_types.py` and `tests/test_pblib_solver_assignmen
 - User identity is enforced in the PHP tier (`REMOTE_USER` from the web server, or `?assumedid=` in dev mode with `ALLOW_USERNAME_OVERRIDE=true` — honored **only from puzzleboss.yaml**, never from the config table, so a runtime config write can't enable impersonation).
 - **Admin endpoints are token-gated** via the `admin_token_gated` decorator: `POST /config`, `POST /rbac/*`, `GET /deleteuser`, `DELETE /deletepuzzle`, `POST /migrate/*`, `GET /newusers`, `DELETE /newusers/<id>`, `GET /google/users`, `GET /backups*` require `X-PB-Internal-Token`. The Flask tier itself never checks `REMOTE_USER`; it only logs `X-Remote-User`, so the API must stay reachable only from the PHP tier and trusted hosts. Enforcement is controlled by the `ADMIN_TOKEN_ENFORCE` config key (false = warn-only rollout mode: log and allow; true = 403). The PHP tier attaches the token via `postapi_internal`/`deleteapi_internal`/`readapi_internal` — always AFTER a puzztech check (the token authenticates the server tier, not the user).
 - `puzzle_uri` must start with `http://` or `https://` at write time (creation and part-update paths).
+- **Setting a status a puzzle already has is a no-op**: no write, no activity row, no Discord announcement. Every client (the board, `status.php`, `editpuzzle.php`, puzzcord's `!eyes`/`!mark`) used to re-announce "Needs eyes", "Critical" and "WTF" each time it was set. Guarded by `tests/test_status_noop.py`.
 
 ### Database access
 

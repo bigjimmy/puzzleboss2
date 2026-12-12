@@ -2132,7 +2132,13 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
 
     elif part == "status":
         debug_log(4, "part to update is status")
-        if value == "Solved":
+        if value == mypuzzle["puzzle"]["status"]:
+            # Setting the status a puzzle already has changes nothing, so it
+            # does nothing: no write, no activity row, and above all no repeat
+            # of the Discord attention announcement (two people typing !eyes
+            # in a channel used to announce twice).
+            debug_log(4, f"Puzzle {id} is already {value}; nothing to do")
+        elif value == "Solved":
             if mypuzzle["puzzle"]["status"] == "Solved":
                 raise Exception(
                     f"Puzzle {id} is already solved! Refusing to re-solve."
