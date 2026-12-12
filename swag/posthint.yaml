@@ -1,7 +1,10 @@
 tags:
   - Hints
 summary: Submit a new hint request
-description: Creates a new hint request and adds it to the end of the queue
+description: >-
+  Creates a new hint request and adds it to the end of the queue. A puzzle has at
+  most one open request (queued, ready or submitted to HQ); a second is refused
+  with 409 until the first is answered or deleted.
 consumes:
   - application/json
 parameters:
@@ -47,6 +50,19 @@ responses:
     description: Missing or invalid fields
   404:
     description: Puzzle not found
+  409:
+    description: The puzzle already has an open hint request
+    schema:
+      type: object
+      properties:
+        status:
+          type: string
+          example: error
+        error:
+          type: string
+        existing_hint:
+          type: integer
+          description: Id of the open request
   500:
     description: Unhandled server error
     schema:

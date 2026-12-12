@@ -1749,6 +1749,16 @@ body.app-page .puzzle-table select {
     margin-bottom: 12px;
 }
 
+.hint-submit-error {
+    color: var(--danger);
+    font-size: 0.9em;
+    margin: 8px 0;
+}
+
+.hint-one-per-puzzle {
+    color: var(--text-muted);
+}
+
 .hint-textarea {
     width: 100%;
     padding: 8px;

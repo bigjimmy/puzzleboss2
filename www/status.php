@@ -283,7 +283,7 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" data-tooltip="Request hint">💡</button></td>
+                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" :disabled="hasPendingHint(puzzle.id)" :data-tooltip="hasPendingHint(puzzle.id) ? 'A hint request for this puzzle is already in the queue' : 'Request hint'">💡</button></td>
                 </tr>
             </table>
         </div>
@@ -360,7 +360,7 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" data-tooltip="Request hint">💡</button></td>
+                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" :disabled="hasPendingHint(puzzle.id)" :data-tooltip="hasPendingHint(puzzle.id) ? 'A hint request for this puzzle is already in the queue' : 'Request hint'">💡</button></td>
                 </tr>
             </table>
         </div>
@@ -437,7 +437,7 @@ $solver = getauthenticatedsolver();
                             </button>
                         </div>
                     </td>
-                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" data-tooltip="Request hint">💡</button></td>
+                    <td><button class="btn-secondary btn-hint-request" @click="openHintSubmit(puzzle)" :disabled="hasPendingHint(puzzle.id)" :data-tooltip="hasPendingHint(puzzle.id) ? 'A hint request for this puzzle is already in the queue' : 'Request hint'">💡</button></td>
                 </tr>
             </table>
         </div>
@@ -779,6 +779,11 @@ $solver = getauthenticatedsolver();
                     hintDialog.value?.showModal()
                 }
 
+                // One open hint per puzzle (the API refuses a second).
+                function hasPendingHint(puzzleId) {
+                    return hints.value.some(h => h.puzzle_id === puzzleId)
+                }
+
                 function openHintSubmit(puzzle) {
                     hintDialogPuzzle.value = puzzle
                     hintSubmitDialog.value?.showModal()
@@ -1106,6 +1111,7 @@ $solver = getauthenticatedsolver();
                     updateStatus,
                     // Hint queue
                     hints,
+                    hasPendingHint,
                     answeredHints,
                     showHintHistory,
                     showHintQueue,

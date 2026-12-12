@@ -20,11 +20,13 @@ export default {
     emits: ['submitted', 'cancelled'],
     setup(props, { emit }) {
         const hintText = ref('')
+        const error = ref('')
 
         async function submit() {
             if (!hintText.value.trim()) return
+            error.value = ''
             try {
-                await fetch(`${Consts.api}/apicall.php?apicall=hints`, {
+                const resp = await fetch(`${Consts.api}/apicall.php?apicall=hints`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-PB-CSRF': getCsrfToken() },
                     body: JSON.stringify({
@@ -33,15 +35,21 @@ export default {
                         request_text: hintText.value.trim()
                     })
                 })
+                const data = await resp.json().catch(() => ({}))
+                if (!resp.ok || data.error) {
+                    // e.g. this puzzle already has a hint in the queue
+                    error.value = data.error || 'Failed to submit hint request'
+                    return
+                }
                 hintText.value = ''
                 emit('submitted')
             } catch (e) {
                 console.error('Failed to submit hint:', e)
-                alert('Failed to submit hint request')
+                error.value = 'Failed to submit hint request'
             }
         }
 
-        return { hintText, submit }
+        return { hintText, error, submit }
     },
     template: `
         <div>
@@ -52,6 +60,7 @@ export default {
             </p>
             <textarea v-model="hintText" class="hint-textarea" rows="4"
                       placeholder="We have tried... and are stuck on..."></textarea>
+            <p v-if="error" class="hint-submit-error">{{ error }}</p>
             <div class="modal-actions">
                 <button class="btn-secondary" @click="$emit('cancelled')">Cancel</button>
                 <button @click="submit()" :disabled="!hintText.trim()">Add to Queue</button>
