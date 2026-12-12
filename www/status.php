@@ -115,7 +115,7 @@ $solver = getauthenticatedsolver();
                                     title="Submit this hint to HQ">📨 Submit to HQ</button>
                             <button v-if="hint.status === 'ready' || hint.status === 'submitted'"
                                     class="btn-success" @click="answerHint(hint.id)"
-                                    title="Mark as answered">✅ Answered</button>
+                                    title="HQ has answered this hint: take it off the queue">✅ Mark as answered</button>
                             <button v-if="hint.status === 'ready' && hints.length > 1"
                                     class="btn-secondary" @click="demoteHint(hint.id)"
                                     title="Move down in queue">⬇ Demote</button>
