@@ -58,6 +58,7 @@ require_once('puzzlebosslib.php');
                         :key="round.id"
                         :uid="uid"
                         :isadmin="isAdmin"
+                        :ispuzztech="isPuzztech"
                         :currpuzz="currPuzz"
                         :solvers="solvers"
                         :initialpuzz="initialPuzz"
@@ -81,6 +82,7 @@ require_once('puzzlebosslib.php');
                         :key="round.id"
                         :uid="uid"
                         :isadmin="isAdmin"
+                        :ispuzztech="isPuzztech"
                         :currpuzz="currPuzz"
                         :initialpuzz="initialPuzz"
                         :hints="data.hints || []"
@@ -205,6 +207,8 @@ require_once('puzzlebosslib.php');
                 ?>
                 const uid = ref(<?php echo $auth_solver->id; ?>);
                 const isAdmin = ref(<?php echo $is_pt; ?> || <?php echo $is_pb; ?>);
+                // Un-solving a puzzle is for puzztech alone (the API enforces it).
+                const isPuzztech = ref(<?php echo $is_pt; ?>);
                 const solvers = ref(null);
                 // Edits the /all cache has not caught up with. xyzloc, comments
                 // and solver assignment deliberately do not invalidate the /all
@@ -615,7 +619,7 @@ require_once('puzzlebosslib.php');
                     showBody, highlight, toggleBody,
                     roundStats, puzzleStats,
                     fetchData, applyLocalEdit, time, updateState,
-                    uid, username, isAdmin, tags, solvers,
+                    uid, username, isAdmin, isPuzztech, tags, solvers,
                     currPuzz, initialPuzz, clearInitPuzz,
                     tags, tagFilter,
                     settings, statuses, updateSetting,

@@ -1484,12 +1484,18 @@ class TestRunner:
                 result.fail("Activities not sorted (most recent first)")
                 return
 
-        # Generate new activity and verify count increases
-        before_count = len(activities)
-        self.api_post(f"/puzzles/{pid}/status", {"status": "Critical"})
-        updated = self.api_get(f"/puzzles/{pid}/activity")
-        if len(updated.get("activity", [])) > before_count:
-            self.logger.log_operation(f"  Activity count increased: {before_count} -> {len(updated['activity'])}")
+        # Generate new activity and verify count increases. A solved puzzle's
+        # status can no longer be changed, and setting the status a puzzle
+        # already has is a no-op, so use an unsolved one and a status it lacks.
+        tid = self._first_unsolved_puzzle_id()
+        if tid is not None:
+            current = (self.get_puzzle_details(tid) or {}).get("status")
+            before = self.api_get(f"/puzzles/{tid}/activity").get("activity", [])
+            new_status = "Critical" if current != "Critical" else "Needs eyes"
+            self.api_post(f"/puzzles/{tid}/status", {"status": new_status})
+            updated = self.api_get(f"/puzzles/{tid}/activity")
+            if len(updated.get("activity", [])) > len(before):
+                self.logger.log_operation(f"  Activity count increased: {len(before)} -> {len(updated['activity'])}")
 
         # Non-existent puzzle should fail
         r = self.api_get_raw(f"/puzzles/999999/activity")

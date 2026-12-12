@@ -12,6 +12,7 @@ export default {
       currpuzz: String,
       uid: Number,
       isadmin: Boolean,
+      ispuzztech: Boolean,
       solvers: Object,
       initialpuzz: Object,
       hints: Array,
@@ -230,7 +231,7 @@ export default {
                     :class = "{'answer': true, 'spoil': settings.spoilAll || spoilRound, 'done': true}" @mouseover="scroll($event, 300)" @mouseout="stopscroll">
                     {{ puzzle.answer }}
                 </p>
-                <AddGeneric v-if="isadmin" type="puzzle-settings" :puzzle='puzzle' :initialpuzz='initialpuzz' @route-shown="$emit('route-shown')" @please-fetch="$emit('please-fetch')" @highlight-me="(s) => highlight(puzzle.id, s)"></AddGeneric>
+                <AddGeneric v-if="isadmin" type="puzzle-settings" :ispuzztech="ispuzztech" :puzzle='puzzle' :initialpuzz='initialpuzz' @route-shown="$emit('route-shown')" @please-fetch="$emit('please-fetch')" @highlight-me="(s) => highlight(puzzle.id, s)"></AddGeneric>
             </div>
             <div
                 v-if="hiddenCount > 0"

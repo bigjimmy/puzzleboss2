@@ -97,6 +97,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       respond(postapi(('/solvers/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "puzzle":
+      // Un-solving a puzzle (clearing its answer) is puzztech-only. The API
+      // itself must stay open to puzzcord's !unsolved, which Discord gates by
+      // role, so the check for web users is made here.
+      $clears_answer = is_object($post) && property_exists($post, 'answer')
+          && ($post->answer === null || $post->answer === '')
+          && ($apiparam2 === 'answer' || $apiparam2 === '');
+      if ($clears_answer && !checkpriv("puzztech", getauthenticateduser())) {
+        http_response_code(403);
+        die(json_encode(['error' => 'Only puzztech can un-solve a puzzle']));
+      }
       respond(postapi(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "round":
