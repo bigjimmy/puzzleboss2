@@ -47,7 +47,7 @@ EXCLUDED_NAMES = (
     ".env*", "*.tfvars", "*.tfstate*", "config.json", "LocalSettings*.php",
     "credentials.json", "token.json", "admintoken.json",
     # Noise rather than secrets: generated or vendored files.
-    "requirements.txt", "*.min.js", "*.min.css", "*.lock",
+    "requirements.txt", "*.min.js", "*.min.css", "*.lock", "vue.*.prod.js",
 )
 EXCLUDED_DIRS = {
     ".git", "__pycache__", "node_modules", "backups", "logs", "venv", ".venv",

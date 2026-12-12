@@ -7,7 +7,7 @@ require('puzzlebosslib.php');
   <meta charset="UTF-8">
   <title>Add Puzzle</title>
   <link rel="stylesheet" href="./pb-ui.css">
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="./vue.global.prod.js"></script>
   <script type="module" src="./pb-utils.js"></script>
   <script>
   // CSRF double-submit token (cookie set by puzzlebosslib.php)

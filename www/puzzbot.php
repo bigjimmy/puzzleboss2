@@ -23,7 +23,7 @@ $is_puzztech = checkpriv("puzztech", getauthenticateduser());
     <!-- Vendored locally (no CDN): markdown renderer + HTML sanitizer -->
     <script src="./marked.min.js"></script>
     <script src="./purify.min.js"></script>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="./vue.global.prod.js"></script>
     <script type="module" src="./pb-utils.js"></script>
 </head>
 <body class="app-page">

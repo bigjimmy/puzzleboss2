@@ -15,7 +15,7 @@ $bookmarkuri = trim(str_replace(['<<<PBROOTURI>>>', '<<>>'], [$pbroot, $pbroot],
   <meta charset="UTF-8">
   <title>Puzzleboss-only Tools</title>
   <link rel="stylesheet" href="./pb-ui.css">
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="./vue.global.prod.js"></script>
 </head>
 <body class="app-page">
 <div id="app">

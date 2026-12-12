@@ -1,4 +1,4 @@
-import { ref } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js'
+import { ref } from './vue.esm-browser.prod.js'
 import Consts from './consts.js'
 import { getCsrfToken } from './pb-utils.js'
 
