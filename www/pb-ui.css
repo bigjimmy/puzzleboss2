@@ -1527,7 +1527,10 @@ p.meta, p.meta.solved {
     background-color: var(--spoiler);
 }
 
+/* Revealed: drop the cover and switch the text from the cover's colour to a
+   readable one (in the light theme both are black; in the dark they differ). */
 .answer.done:hover, .answer.done.spoil {
+    color: var(--text-strong);
     background-color: transparent;
     opacity: 1;
 }
