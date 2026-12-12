@@ -365,7 +365,11 @@ function render_navbar($current_page = null) {
     'admin' => ['href' => './admin.php', 'label' => 'Admin'],
   ];
 
-  $html = '<div class="nav-links">' . "\n";
+  // A test deployment says so on every page (ENVIRONMENT_BANNER on the
+  // container, passed through Apache by the production entrypoint).
+  $banner = $_SERVER['PB_ENVIRONMENT_BANNER'] ?? '';
+  $html = $banner !== '' ? '<div class="environment-banner">' . htmlspecialchars($banner) . "</div>\n" : '';
+  $html .= '<div class="nav-links">' . "\n";
 
   foreach ($pages as $key => $page) {
     $class = '';

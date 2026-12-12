@@ -92,6 +92,7 @@ $keyCategoryMap = [
   'BIGJIMMY_THREADCOUNT' => 'bigjimmy',
 
   'SKIP_GOOGLE_API' => 'google',
+  'GOOGLE_ACCOUNT_CHANGES_DISABLED' => 'google',
   'SERVICE_ACCOUNT_JSON' => 'google',
   'SERVICE_ACCOUNT_FILE' => 'google',
   'SERVICE_ACCOUNT_SUBJECT' => 'google',
@@ -197,6 +198,7 @@ $keyDescriptions = [
   'SKIP_GOOGLE_API' => 'Disable all Google Sheets/Drive integration',
   'SERVICE_ACCOUNT_JSON' => 'Full contents of the Google service account JSON key file (preferred over SERVICE_ACCOUNT_FILE)',
   'SERVICE_ACCOUNT_FILE' => 'Path to Google service account JSON key file on disk (fallback if SERVICE_ACCOUNT_JSON is not set)',
+  'GOOGLE_ACCOUNT_CHANGES_DISABLED' => 'When true, this deployment never creates, deletes or changes Google Workspace accounts, while sheets and folders still work. Set in the test environment, whose solver table is a copy of real people. Leave unset in production.',
   'SERVICE_ACCOUNT_SUBJECT' => 'Domain admin email for service account impersonation (e.g. admin@yourdomain.org)',
   'SHEETS_TEMPLATE_ID' => 'Google Sheet ID used as template for new puzzles',
   'GOOGLE_APPS_SCRIPT_CODE' => 'Apps Script source deployed to each new puzzle sheet (e.g. the contents of scripts/puzzle_tools_addon_latest.gs). Empty = a built-in minimal onEdit activity tracker.',

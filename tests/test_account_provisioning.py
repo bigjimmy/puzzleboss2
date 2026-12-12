@@ -363,3 +363,61 @@ class TestRegistrationEmails(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- GOOGLE_ACCOUNT_CHANGES_DISABLED ------------------------------------
+#
+# The test environment runs with the real Workspace credentials (so sheets
+# work) against a COPY of the solver table. With this key set, nothing may
+# create, delete or alter a Google account: the Admin SDK must not even be
+# built.
+
+
+class TestGoogleAccountChangesDisabled(unittest.TestCase):
+    def _run(self, config, fn):
+        with patch.object(pbgooglelib, "configstruct", config), \
+             patch.object(pbgooglelib, "initadmin", lambda: None), \
+             patch.object(pbgooglelib, "_rate_limiter", MagicMock(acquire=lambda: None)), \
+             patch("pbgooglelib.build") as mock_build:
+            return fn(), mock_build
+
+    DISABLED = {"DOMAINNAME": "example.org", "GOOGLE_ACCOUNT_CHANGES_DISABLED": "true"}
+
+    def test_flag_parsing(self):
+        for value, expected in (("true", True), ("True", True), (" TRUE ", True),
+                                ("false", False), ("", False), ("yes", False)):
+            with patch.object(pbgooglelib, "configstruct", {"GOOGLE_ACCOUNT_CHANGES_DISABLED": value}):
+                self.assertIs(pbgooglelib.account_changes_disabled(), expected, value)
+        with patch.object(pbgooglelib, "configstruct", {}):
+            self.assertFalse(pbgooglelib.account_changes_disabled())
+
+    def test_provisioning_is_refused(self):
+        result, mock_build = self._run(
+            self.DISABLED, lambda: pbgooglelib.provision_new_google_user("alice", "A", "L"))
+        self.assertEqual(result[0], "error")
+        self.assertIsNone(result[1])
+        self.assertIn("disabled", result[2])
+        mock_build.assert_not_called()
+
+    def test_delete_leaves_the_google_account_alone_but_reports_ok(self):
+        # "OK" so that removing the solver row from the test database
+        # succeeds; the Workspace account is never touched.
+        result, mock_build = self._run(
+            self.DISABLED, lambda: pbgooglelib.delete_google_user("alice"))
+        self.assertEqual(result, "OK")
+        mock_build.assert_not_called()
+
+    def test_password_change_is_refused(self):
+        result, mock_build = self._run(
+            self.DISABLED, lambda: pbgooglelib.change_google_user_password("alice", "pw"))
+        self.assertNotEqual(result, "OK")
+        self.assertIn("disabled", result)
+        mock_build.assert_not_called()
+
+    def test_without_the_flag_delete_still_reaches_google(self):
+        result, mock_build = self._run(
+            {"DOMAINNAME": "example.org"}, lambda: pbgooglelib.delete_google_user("alice"))
+        self.assertEqual(result, "OK")
+        mock_build.assert_called_once()
+        mock_build.return_value.users.return_value.delete.assert_called_once_with(
+            userKey="alice@example.org")
