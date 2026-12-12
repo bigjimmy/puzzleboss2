@@ -7,6 +7,13 @@ description: |
   Most parts accept a simple value in the request body:
     POST /puzzles/123/status with {"status": "Being worked"}
   
+  A solved puzzle stays solved. Writing a status other than "Solved" to a
+  solved puzzle is an un-solve: it needs the X-PB-Internal-Token header
+  (403 without it once ADMIN_TOKEN_ENFORCE is on), and it clears the answer.
+  Writing "answer" to a puzzle that is already solved does not solve it
+  again: the same answer changes nothing, a different one corrects it, and
+  neither is announced.
+
   The "tags" part is special - it accepts an operation object to add or remove a single tag:
     POST /puzzles/123/tags with {"tags": {"add": "logic"}}      - add tag by name
     POST /puzzles/123/tags with {"tags": {"add_id": 5}}         - add tag by ID

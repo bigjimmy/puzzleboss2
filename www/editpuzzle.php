@@ -33,7 +33,10 @@ function startuseronpuzzle($id, $puzz) {
 
 function updatepuzzlepart($id, $part, $value) {
   try {
-    $responseobj = postapi(
+    // A status change on a solved puzzle is an un-solve, which the API allows
+    // only with the internal token: attach it for puzztech users alone.
+    $post = ($part === 'status' && checkpriv("puzztech", getauthenticateduser())) ? 'postapi_internal' : 'postapi';
+    $responseobj = $post(
       "/puzzles/" . $id . "/" . $part,
       array($part => $value),
     );

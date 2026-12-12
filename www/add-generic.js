@@ -48,7 +48,9 @@ export default {
         // hint queue (for status modal hint display/submit)
         hints: Array,
         // authenticated username (for hint submission)
-        username: String
+        username: String,
+        // whether the user holds puzztech (puzzle-settings: may un-solve)
+        ispuzztech: Boolean
     },
     computed: {
         //
@@ -228,6 +230,8 @@ export default {
         //
         const confirmSave = ref(false);
         const confirmDelete = ref(false);
+        // confirmUnsolve gates the Un-solve button (puzztech, solved puzzles).
+        const confirmUnsolve = ref(false);
 
         //
         // Hint submit panel state (for status modal)
@@ -343,6 +347,7 @@ export default {
                     puzzleRoundId.value = parseInt(props.puzzle.round_id, 10);
                     confirmSave.value = false;
                     confirmDelete.value = false;
+                    confirmUnsolve.value = false;
 
                     // Fetch all rounds for dropdown
                     try {
@@ -676,6 +681,33 @@ export default {
             }
         }
 
+        //
+        // Un-solve: move a solved puzzle back to "Being worked". The API
+        // clears its answer and allows this only for puzztech.
+        //
+        async function unsolvePuzzle() {
+            const url = `${Consts.api}/apicall.php?apicall=puzzle&apiparam1=${props.puzzle.id}&apiparam2=status`;
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'X-PB-CSRF': getCsrfToken() },
+                    body: JSON.stringify({ status: 'Being worked' }),
+                });
+                const data = await resp.json();
+                if (data.error) {
+                    warning.value = "Un-solve failed: " + data.error;
+                    return;
+                }
+                showModal.value = false;
+                context.emit('please-fetch');
+                context.emit('highlight-me', 'saved');
+            } catch (e) {
+                if (onFetchFailure()) return;
+                warning.value = "failed to un-solve; check devtools";
+                console.log(e);
+            }
+        }
+
         function updateTags(tag, add) {
             if (tag === "") return;
 
@@ -697,6 +729,7 @@ export default {
             showStatus, currentlyWorking, claimCurrentPuzzle,
             puzzleRoundId, allRounds,
             confirmSave, confirmDelete, deletePuzzle,
+            confirmUnsolve, unsolvePuzzle,
             showHintSubmit, puzzleHints
         };
     },
@@ -819,6 +852,20 @@ export default {
                 </select>
                 <span v-if="allRounds.length === 0"> (loading rounds...)</span>
             </p>
+            <template v-if="puzzle.status === 'Solved'">
+                <hr>
+                <p v-if="!ispuzztech" class="text-muted">This puzzle is solved. Only puzztech can un-solve it.</p>
+                <p v-if="ispuzztech && !confirmUnsolve">
+                    <button id="btn-unsolve" class="btn-danger-light" @click.stop="confirmUnsolve = true">Un-solve Puzzle</button>
+                </p>
+                <div v-if="ispuzztech && confirmUnsolve" class="confirm-banner confirm-delete">
+                    Un-solve "{{puzzle.name}}"? Its answer ({{puzzle.answer}}) will be cleared and its status set to Being worked.
+                    <div class="confirm-buttons">
+                        <button id="btn-unsolve-confirm" class="btn-delete" @click.stop="unsolvePuzzle()">Yes, Un-solve</button>
+                        <button @click.stop="confirmUnsolve = false">Cancel</button>
+                    </div>
+                </div>
+            </template>
             <hr>
             <p v-if="!confirmDelete">
                 <button class="btn-delete" @click.stop="confirmDelete = true">Delete Puzzle</button>

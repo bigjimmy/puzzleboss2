@@ -97,7 +97,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       respond(postapi(('/solvers/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "puzzle":
-      respond(postapi(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
+      // Moving a puzzle out of Solved is puzztech-only. The API enforces
+      // that by asking for the internal token on such a change, so attach
+      // it to status writes (and whole-puzzle writes, which may carry a
+      // status) only for a puzztech user. Everyone else's writes go through
+      // unchanged and are refused by the API if they would un-solve.
+      if (($apiparam2 === 'status' || $apiparam2 === '') && checkpriv("puzztech", getauthenticateduser())) {
+        respond(postapi_internal(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
+      } else {
+        respond(postapi(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
+      }
       break;
     case "round":
       respond(postapi(('/rounds/' . $apiparam1 . '/' . $apiparam2), $post));
