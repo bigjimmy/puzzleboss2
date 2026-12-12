@@ -3687,10 +3687,30 @@ def create_hint():
 
     try:
         conn, cursor = _cursor()
-        cursor.execute("SELECT id FROM puzzle WHERE id = %s", (puzzle_id,))
+        # Locking the puzzle row serialises two requests for the same puzzle,
+        # so the check below cannot be raced.
+        cursor.execute("SELECT id FROM puzzle WHERE id = %s FOR UPDATE", (puzzle_id,))
         if not cursor.fetchone():
             debug_log(3, f"Puzzle {puzzle_id} not found for hint creation")
             return {"status": "error", "error": f"Puzzle {puzzle_id} not found"}, 404
+
+        # One open hint per puzzle: a second request while one is queued, ready
+        # or with HQ would only be a duplicate. Once it is answered, a new
+        # request (a follow-up) is fine.
+        cursor.execute(
+            "SELECT id FROM hint WHERE puzzle_id = %s AND status IN " + _HINT_ACTIVE_STATES + " ORDER BY id LIMIT 1",
+            (puzzle_id,),
+        )
+        existing = cursor.fetchone()
+        if existing:
+            conn.rollback()
+            debug_log(3, f"Hint for puzzle {puzzle_id} refused: hint {existing['id']} is still open")
+            return {
+                "status": "error",
+                "error": f"This puzzle already has a hint request in the queue (#{existing['id']}). "
+                         "Wait for HQ to answer it before asking again.",
+                "existing_hint": existing["id"],
+            }, 409
 
         cursor.execute(
             "SELECT COALESCE(MAX(queue_position), 0) + 1 AS next_pos FROM hint WHERE status IN " + _HINT_ACTIVE_STATES

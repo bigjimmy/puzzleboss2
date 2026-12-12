@@ -895,7 +895,9 @@ export default {
         </div>
         <p v-if="type === 'status' && !showHintSubmit" class="dialog-line">
             <button class="btn-secondary btn-hint-request" @click.stop="showHintSubmit = true"
-                    :disabled="puzzle.status === 'Solved'">💡 Request Hint</button>
+                    :disabled="puzzle.status === 'Solved' || puzzleHints().length > 0"
+                    :title="puzzleHints().length > 0 ? 'This puzzle already has a hint request in the queue' : ''">💡 Request Hint</button>
+            <small v-if="puzzleHints().length > 0 && puzzle.status !== 'Solved'" class="hint-one-per-puzzle"> One request per puzzle at a time.</small>
         </p>
         <hint-submit v-if="type === 'status' && showHintSubmit"
             :puzzle-name="puzzle.name"

@@ -2217,7 +2217,10 @@ class TestRunner:
         rd = self.create_round(f"HintRound {ts}")
         puz1 = self.create_puzzle(f"HintPuzzle1 {ts}", rd["id"])
         puz2 = self.create_puzzle(f"HintPuzzle2 {ts}", rd["id"])
-        ctx = {"ts": ts, "puz1": puz1, "puz2": puz2, "hint_ids": []}
+        # One open hint per puzzle, so the third and the extra hint need puzzles of their own.
+        puz3 = self.create_puzzle(f"HintPuzzle3 {ts}", rd["id"])
+        puz4 = self.create_puzzle(f"HintPuzzle4 {ts}", rd["id"])
+        ctx = {"ts": ts, "puz1": puz1, "puz2": puz2, "puz3": puz3, "puz4": puz4, "hint_ids": []}
 
         self._hint_create_and_verify(result, ctx)
         if not result.passed:
@@ -2247,7 +2250,7 @@ class TestRunner:
 
     def _hint_create_and_verify(self, result, ctx):
         """Create 3 hints and verify list/count/positions."""
-        ts, puz1, puz2 = ctx["ts"], ctx["puz1"], ctx["puz2"]
+        ts, puz1, puz2, puz3 = ctx["ts"], ctx["puz1"], ctx["puz2"], ctx["puz3"]
 
         # Initially empty
         data = self.api_get("/hints")
@@ -2260,7 +2263,7 @@ class TestRunner:
         for i, (puz, text) in enumerate([
             (puz1, f"Need help with clue A {ts}"),
             (puz2, f"Stuck on extraction {ts}"),
-            (puz1, f"Second hint for puzzle 1 {ts}"),
+            (puz3, f"Stuck on puzzle 3 {ts}"),
         ]):
             resp = self.api_post("/hints", {"puzzle_id": puz["id"], "solver": "testuser", "request_text": text})
             if not assert_eq(result, resp.get("status"), "ok", f"POST /hints hint {i+1}"):
@@ -2270,6 +2273,14 @@ class TestRunner:
                 return
             ctx["hint_ids"].append(hid)
             self.logger.log_operation(f"  ✓ Created hint {i+1} (id={hid})")
+
+        # A second open hint for a puzzle is refused, naming the first
+        r = self.api_post_raw("/hints", {"puzzle_id": puz1["id"], "solver": "testuser", "request_text": f"Again {ts}"})
+        if not assert_eq(result, r.status_code, 409, "Second open hint for the same puzzle"):
+            return
+        if not assert_eq(result, r.json().get("existing_hint"), ctx["hint_ids"][0], "Refusal names the open hint"):
+            return
+        self.logger.log_operation("  ✓ Duplicate hint for the same puzzle refused (409)")
 
         # Verify count and positions
         data = self.api_get("/hints")
@@ -2375,7 +2386,7 @@ class TestRunner:
         ts = ctx["ts"]
         # Create extra hint so we have 2 to test delete + promotion
         resp = self.api_post("/hints", {
-            "puzzle_id": ctx["puz2"]["id"], "solver": "testuser",
+            "puzzle_id": ctx["puz4"]["id"], "solver": "testuser",
             "request_text": f"Extra hint for delete test {ts}"
         })
         ctx["extra_id"] = resp.get("hint", {}).get("id")
