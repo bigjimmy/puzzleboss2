@@ -908,6 +908,20 @@ body.app-page #app table.table-cols-35-65 td:first-child {
 
 /* ---------- Navigation bar ---------- */
 
+/* Shown above the navigation in a non-production deployment */
+.environment-banner {
+    margin-bottom: 10px;
+    padding: 6px 12px;
+    border: 1px solid var(--warning-border);
+    border-radius: 4px;
+    background: var(--warning-surface-strong);
+    color: var(--warning);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.04em;
+}
+
 .nav-links {
     margin-bottom: 15px;
     font-size: 0;

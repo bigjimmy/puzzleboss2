@@ -1400,6 +1400,17 @@ def _hex_to_rgb_triple(hex_color):
     return tuple(int(x, base=16) / 255 for x in hexes)
 
 
+def account_changes_disabled():
+    """True when this deployment must never create, delete or alter Google
+    Workspace accounts (config key GOOGLE_ACCOUNT_CHANGES_DISABLED).
+
+    Set in a test environment that runs with the real Workspace credentials:
+    it should be able to create sheets and folders, but its solver table is a
+    copy, and deleting a "test" solver must not delete a real person's account.
+    """
+    return str(configstruct.get("GOOGLE_ACCOUNT_CHANGES_DISABLED", "")).strip().lower() == "true"
+
+
 def provision_new_google_user(username, firstname, lastname, recovery_email=None):
     """Create a Google Workspace account with a random one-time password that
     Google forces the owner to change at their next sign-in, or -- if the
@@ -1422,6 +1433,9 @@ def provision_new_google_user(username, firstname, lastname, recovery_email=None
                            temp_password is None
       "error"          -- provisioning failed; message explains why
     """
+    if account_changes_disabled():
+        debug_log(2, f"refusing to provision Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
+        return ("error", None, "Google account changes are disabled in this environment")
     initadmin()
     userservice = build("admin", "directory_v1", credentials=admincreds)
     email = f"{username}@{configstruct['DOMAINNAME']}"
@@ -1488,6 +1502,11 @@ def delete_google_user(username):
     if configstruct.get("SKIP_GOOGLE_API") == "true":
         debug_log(3, "google user deletion skipped by config.")
         return "OK"
+    if account_changes_disabled():
+        # Same outcome as SKIP_GOOGLE_API for this one operation: the solver
+        # row goes, the Workspace account is left alone.
+        debug_log(2, f"NOT deleting Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
+        return "OK"
 
     initadmin()
 
@@ -1519,6 +1538,9 @@ def change_google_user_password(username, password, change_password_at_next_logi
     """
     debug_log(4, f"start with (username, password): {username} REDACTED")
     msg = ""
+    if account_changes_disabled():
+        debug_log(2, f"refusing to change Google password for {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
+        return "Google account changes are disabled in this environment"
     initadmin()
 
     userservice = build("admin", "directory_v1", credentials=admincreds)

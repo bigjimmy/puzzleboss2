@@ -36,6 +36,30 @@ EOF
 fi
 
 # ──────────────────────────────────────────────────────────────
+# 1b. Public host name and environment banner
+# ──────────────────────────────────────────────────────────────
+# The site config refers to ${PUBLIC_HOSTNAME} for ServerName and the OIDC
+# redirect URI. Define it here, before the site config is read (conf-enabled
+# loads ahead of sites-enabled), so one image serves production and the
+# on-demand test environment. The redirect URI must also be registered on the
+# Google OAuth client.
+#
+# ENVIRONMENT_BANNER, when set, is shown across the top of every page so a
+# test environment cannot be mistaken for production.
+PUBLIC_HOSTNAME="${PUBLIC_HOSTNAME:-importanthuntpoll.org}"
+case "$PUBLIC_HOSTNAME" in
+    *[!A-Za-z0-9.-]*|"") echo "ERROR: invalid PUBLIC_HOSTNAME"; exit 1 ;;
+esac
+{
+    echo "Define PUBLIC_HOSTNAME ${PUBLIC_HOSTNAME}"
+    if [ -n "$ENVIRONMENT_BANNER" ]; then
+        # Strip quotes and backslashes: the value goes inside a quoted Apache directive.
+        echo "SetEnv PB_ENVIRONMENT_BANNER \"$(printf '%s' "$ENVIRONMENT_BANNER" | tr -d '"\\\n')\""
+    fi
+} > /etc/apache2/conf-enabled/00-puzzleboss-host.conf
+echo "Public host name: ${PUBLIC_HOSTNAME}${ENVIRONMENT_BANNER:+ (banner: $ENVIRONMENT_BANNER)}"
+
+# ──────────────────────────────────────────────────────────────
 # 2. Write puzzleboss.yaml if provided via environment
 # ──────────────────────────────────────────────────────────────
 # PUZZLEBOSS_YAML is injected as a plain-text env var from Secrets Manager.
