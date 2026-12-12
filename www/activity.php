@@ -12,6 +12,7 @@ if (!$allowed) {
 <head>
   <meta charset="UTF-8">
   <title>Activity Log - Access Denied</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
 </head>
 <body class="app-page">
@@ -31,6 +32,7 @@ if (!$allowed) {
 <head>
   <meta charset="UTF-8">
   <title>Activity Log</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="./vue.global.prod.js"></script>
 </head>

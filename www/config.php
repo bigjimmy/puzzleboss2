@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Configuration Management</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
   <script type="module" src="./pb-utils.js"></script>
 </head>

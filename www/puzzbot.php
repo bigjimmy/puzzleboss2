@@ -19,6 +19,7 @@ $is_puzztech = checkpriv("puzztech", getauthenticateduser());
 <head>
     <meta charset="UTF-8">
     <title>PuzzBot - Hunt Assistant</title>
+    <script src="./theme.js"></script>
     <link rel="stylesheet" href="./pb-ui.css">
     <!-- Vendored locally (no CDN): markdown renderer + HTML sanitizer -->
     <script src="./marked.min.js"></script>

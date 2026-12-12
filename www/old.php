@@ -271,6 +271,7 @@ function print_rounds_table($rounds, $mypuzzle) {
 <head>
   <meta http-equiv="refresh" content=30>
   <title>Puzzleboss Interface</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
 </head>
 <body>

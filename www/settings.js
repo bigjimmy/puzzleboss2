@@ -1,4 +1,5 @@
 import Consts from './consts.js'
+import { ref } from './vue.esm-browser.prod.js'
 
 export default {
     props: {
@@ -35,8 +36,25 @@ export default {
             context.emit('settings-updated', 'puzzleFilter', pf);
         }
 
+        //
+        // Dark mode. Unlike the settings above this is not part of the
+        // "settings" object: it lives in its own localStorage key, owned by
+        // theme.js, because every page (not just this one) reads it before
+        // first paint.
+        //
+        const themeModes = [
+            { value: 'auto', label: 'Auto', title: 'Dark from sunset to sunrise' },
+            { value: 'on', label: 'On', title: 'Always dark' },
+            { value: 'off', label: 'Off', title: 'Always light' },
+        ];
+        const themeMode = ref(window.PBTheme ? window.PBTheme.getMode() : 'auto');
+        function setTheme(mode) {
+            if (window.PBTheme) window.PBTheme.setMode(mode);
+            themeMode.value = mode;
+        }
+
         return {
-            toggleKey, applyShowFilter, 
+            toggleKey, applyShowFilter, themeModes, themeMode, setTheme,
         }
     },
 
@@ -75,6 +93,18 @@ export default {
                 <label :class="{ on: s.showHidden }" @click.prevent="$emit('settings-updated', 'showHidden', !s.showHidden)">Show Hidden Puzzles</label>
                 <label :class="{ on: s.useColumns }" @click.prevent="$emit('settings-updated', 'useColumns', !s.useColumns)">Column Mode</label>
                 <label>Scroll speed <input type="number" :value="s.scrollSpeed" @input="$emit('settings-updated', 'scrollSpeed', parseFloat($event.target.value))" min="1"></label>
+                <span class="segmented" role="group" aria-label="Dark mode">
+                    <span class="segmented-label">🌙 Dark mode</span>
+                    <button
+                        v-for="m in themeModes"
+                        type="button"
+                        :key="m.value"
+                        :class="{ on: themeMode === m.value }"
+                        :aria-pressed="themeMode === m.value"
+                        :title="m.title"
+                        @click="setTheme(m.value)"
+                        >{{m.label}}</button>
+                </span>
                 <slot></slot>
             </div>
         </div>

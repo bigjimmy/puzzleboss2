@@ -5,6 +5,7 @@ require_once('puzzlebosslib.php');
 <html>
     <head>
         <title>Puzzboss 2000</title>
+        <script src="./theme.js"></script>
         <link rel="stylesheet" href="./pb-ui.css">
         <script src="./localforage.min.js"></script>
     </head>

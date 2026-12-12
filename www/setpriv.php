@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Set Privilege</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
 </head>
 <body class="form-page">

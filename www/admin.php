@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Puzztech-only Tools</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
   <script src="./vue.global.prod.js"></script>
 </head>
