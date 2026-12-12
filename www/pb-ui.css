@@ -1691,6 +1691,14 @@ body.app-page .puzzle-table select {
     max-width: 300px;
 }
 
+.hint-history {
+    margin-top: 12px;
+}
+
+.hint-history-table td {
+    color: var(--text-muted);
+}
+
 .hint-preview {
     cursor: pointer;
     text-decoration: underline dotted;
