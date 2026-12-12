@@ -347,6 +347,15 @@ class TestInvalidateAllCache:
         mock_rc.delete.assert_called_once_with(pbcachelib.CACHE_KEY)
         inc.assert_called_once_with("cache_invalidations_total", conn)
 
+    def test_bumps_the_generation_before_deleting(self, mock_rc):
+        with patch("pbcachelib.increment_botstat"), patch(
+            "pbcachelib.ensure_cache_initialized"
+        ):
+            pbcachelib.invalidate_all_cache(MagicMock())
+        names = [c[0] for c in mock_rc.method_calls if c[0] in ("incr", "delete")]
+        assert names == ["incr", "delete"]
+        mock_rc.incr.assert_called_once_with(pbcachelib.GENERATION_KEY)
+
     def test_stats_failure_does_not_block_delete(self, mock_rc):
         # The counter is fail-safe: a botstat error must not stop the
         # invalidation. increment_botstat already swallows internally; here we
@@ -406,3 +415,87 @@ class TestObservability:
             pbcachelib.lastact_set_many({1: {"type": "create"}, 2: {"type": "revise"}})
         incr.assert_called_once_with("cache_cold_start_backfills_total")
         self._reset_health()
+
+
+# ── stale rebuilds: a result read before a concurrent write is not cached ──
+
+
+class FakeRedis:
+    """Just enough Redis to run the real compare-and-set logic."""
+
+    def __init__(self):
+        self.data = {}
+
+    def get(self, key):
+        return self.data.get(key)
+
+    def set(self, key, value, ex=None, nx=False):
+        if nx and key in self.data:
+            return None
+        self.data[key] = value
+        return True
+
+    def delete(self, key):
+        self.data.pop(key, None)
+
+    def incr(self, key):
+        self.data[key] = str(int(self.data.get(key, "0")) + 1)
+        return int(self.data[key])
+
+    def eval(self, script, numkeys, key, generation_key, value, ttl, generation):
+        assert script is pbcachelib._SET_IF_GENERATION and numkeys == 2
+        if (self.data.get(generation_key) or "0") == generation:
+            self.data[key] = value
+            return 1
+        return 0
+
+
+@pytest.fixture
+def fake_rc():
+    client = FakeRedis()
+    with patch.object(pbcachelib, "rc", client), patch(
+        "pbcachelib.increment_botstat"
+    ), patch("pbcachelib.ensure_cache_initialized"):
+        yield client
+
+
+class TestStaleRebuild:
+    KEY = pbcachelib.CACHE_KEY
+
+    def test_rebuild_with_no_concurrent_write_is_cached(self, fake_rc):
+        generation = pbcachelib.blob_generation()
+        assert pbcachelib.cache_set_if_current(self.KEY, "fresh", generation) is True
+        assert fake_rc.get(self.KEY) == "fresh"
+
+    def test_rebuild_that_raced_a_write_is_not_cached(self, fake_rc):
+        """The race: read DB (old data) -> writer commits and invalidates ->
+        rebuild tries to store. Without the check the old data would be
+        served for the whole TTL."""
+        generation = pbcachelib.blob_generation()     # rebuild starts, reads the DB
+        pbcachelib.invalidate_all_cache(MagicMock())  # a write lands meanwhile
+        assert pbcachelib.cache_set_if_current(self.KEY, "stale", generation) is False
+        assert fake_rc.get(self.KEY) is None          # next request rebuilds fresh
+
+        generation = pbcachelib.blob_generation()
+        assert pbcachelib.cache_set_if_current(self.KEY, "fresh", generation) is True
+        assert fake_rc.get(self.KEY) == "fresh"
+
+    def test_generation_survives_only_as_a_counter(self, fake_rc):
+        assert pbcachelib.blob_generation() == "0"
+        pbcachelib.invalidate_all_cache(MagicMock())
+        pbcachelib.invalidate_all_cache(MagicMock())
+        assert pbcachelib.blob_generation() == "2"
+
+    def test_unknown_generation_is_never_cached(self, fake_rc):
+        assert pbcachelib.cache_set_if_current(self.KEY, "x", None) is False
+        assert fake_rc.get(self.KEY) is None
+
+    def test_redis_off_or_erroring_fails_safe(self, no_rc):
+        assert pbcachelib.blob_generation() is None
+        assert pbcachelib.cache_set_if_current(self.KEY, "x", "0") is False
+
+    def test_redis_errors_are_swallowed(self, mock_rc):
+        mock_rc.get.side_effect = RuntimeError("down")
+        mock_rc.eval.side_effect = RuntimeError("down")
+        assert pbcachelib.blob_generation() is None
+        assert pbcachelib.cache_set_if_current(self.KEY, "x", "0") is False
