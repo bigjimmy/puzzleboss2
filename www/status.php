@@ -132,7 +132,8 @@ $solver = getauthenticatedsolver();
                             {{ showHintHistory ? 'Hide' : 'Show' }} answered hints ({{ answeredHints.length }})
                         </button>
                     </p>
-                    <table class="hint-table hint-history-table" v-show="showHintHistory">
+                    <!-- Its own class: .hint-table means the pending queue (pages and tests count its rows) -->
+                    <table class="hint-history-table" v-show="showHintHistory">
                         <tr>
                             <th>Answered</th>
                             <th>Puzzle</th>
