@@ -8,13 +8,13 @@ name: CI
 # One-liner to fetch the latest run on the current branch:
 #   gh run view $(gh run list --branch $(git branch --show-current) --limit 1 --json databaseId -q '.[0].databaseId') --log-failed
 
-# Runs on pull requests and on master. Branches get no CI until a PR is open:
+# Runs on pull requests and on main. Branches get no CI until a PR is open:
 # triggering on branch pushes as well ran every suite twice per commit.
 on:
   push:
-    branches: ["master"]
+    branches: ["main"]
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
 
 jobs:
   # ── Job 1: Unit tests (no Docker needed) ──────────────────────────────────

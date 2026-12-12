@@ -29,7 +29,7 @@ on:
       ref:
         description: 'Branch, tag or commit to build and run (for "up")'
         type: string
-        default: master
+        default: main
       seed:
         description: 'Test database: keep as is, or reseed (people = empty hunt with real solvers, Google on; full = copy of production, Google off)'
         type: choice
@@ -55,7 +55,7 @@ jobs:
       - name: Checkout app repo at the requested ref
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event_name == 'schedule' && 'master' || inputs.ref }}
+          ref: ${{ github.event_name == 'schedule' && 'main' || inputs.ref }}
 
       - name: Get infra repo token from SSM
         id: get-pat

@@ -226,7 +226,7 @@ These are per browser (stored in the browser, not the database), set from the co
 
 ## Deployment
 
-Deployment is automated via GitHub Actions in this repo. Pushing to `master` builds new container images. The actual ECS rollout is triggered manually from the **Deploy** workflow (or via the deploy script in the infra repo). Both workflows scan the image for vulnerabilities and stop on a High or Critical one that has a fix available; a Build that fails the scan leaves the running image in place. The infra repo's OPERATIONS.md ("Deploy vulnerability gate") covers fixing a finding, recording a reviewed exception, and the emergency override. See [`.github/workflows/`](../.github/workflows/) for the workflow definitions.
+Deployment is automated via GitHub Actions in this repo. Pushing to `main` builds new container images. The actual ECS rollout is triggered manually from the **Deploy** workflow (or via the deploy script in the infra repo). Both workflows scan the image for vulnerabilities and stop on a High or Critical one that has a fix available; a Build that fails the scan leaves the running image in place. The infra repo's OPERATIONS.md ("Deploy vulnerability gate") covers fixing a finding, recording a reviewed exception, and the emergency override. See [`.github/workflows/`](../.github/workflows/) for the workflow definitions.
 
 The prod image's apt layer comes from a registry build cache, so it does not pick up Debian security updates (PHP, Apache, OpenSSL, or zlib and glibc from the Python base image) on its own. To ship one, bump `ARG APT_REFRESH` in `Dockerfile.prod` to today's date, push, and deploy; the rebuilt layer runs `apt-get upgrade` before `install`. ECR scans each pushed image; the infra repo's OPERATIONS.md ("Image scan findings") shows how to read the results.
 
@@ -236,7 +236,7 @@ For local/Docker development, no deployment — just `docker-compose up`.
 
 The production deployment has an on-demand **test environment** at `https://test.<domain>/pb/`: the production image built from any branch, behind the same Google login, with its own database. Discord, the Redis cache, BigJimmy and the signup pages are off; Google sheets and folders are on and land in a "Puzzleboss TEST" Drive folder. Every page carries a "TEST ENVIRONMENT" banner. It is normally stopped, and the URL answers 503 until you start it.
 
-**From the GitHub web UI:** open the repository's **Actions** tab → **Test environment** in the left-hand list → **Run workflow**. Leave "Use workflow from" on `master`, then fill in:
+**From the GitHub web UI:** open the repository's **Actions** tab → **Test environment** in the left-hand list → **Run workflow**. Leave "Use workflow from" on `main`, then fill in:
 
 | Field | Value |
 |---|---|
