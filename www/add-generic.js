@@ -682,16 +682,16 @@ export default {
         }
 
         //
-        // Un-solve: move a solved puzzle back to "Being worked". The API
-        // clears its answer and allows this only for puzztech.
+        // Un-solve: clear a solved puzzle's answer, which puts it back to
+        // "Being worked". Allowed for puzztech only (checked in apicall.php).
         //
         async function unsolvePuzzle() {
-            const url = `${Consts.api}/apicall.php?apicall=puzzle&apiparam1=${props.puzzle.id}&apiparam2=status`;
+            const url = `${Consts.api}/apicall.php?apicall=puzzle&apiparam1=${props.puzzle.id}&apiparam2=answer`;
             try {
                 const resp = await fetch(url, {
                     method: 'POST',
                     headers: { 'X-PB-CSRF': getCsrfToken() },
-                    body: JSON.stringify({ status: 'Being worked' }),
+                    body: JSON.stringify({ answer: '' }),
                 });
                 const data = await resp.json();
                 if (data.error) {

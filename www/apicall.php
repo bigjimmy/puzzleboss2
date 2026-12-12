@@ -97,16 +97,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       respond(postapi(('/solvers/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "puzzle":
-      // Moving a puzzle out of Solved is puzztech-only. The API enforces
-      // that by asking for the internal token on such a change, so attach
-      // it to status writes (and whole-puzzle writes, which may carry a
-      // status) only for a puzztech user. Everyone else's writes go through
-      // unchanged and are refused by the API if they would un-solve.
-      if (($apiparam2 === 'status' || $apiparam2 === '') && checkpriv("puzztech", getauthenticateduser())) {
-        respond(postapi_internal(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
-      } else {
-        respond(postapi(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
+      // Un-solving a puzzle (clearing its answer) is puzztech-only. The API
+      // itself must stay open to puzzcord's !unsolved, which Discord gates by
+      // role, so the check for web users is made here.
+      $clears_answer = is_object($post) && property_exists($post, 'answer')
+          && ($post->answer === null || $post->answer === '')
+          && ($apiparam2 === 'answer' || $apiparam2 === '');
+      if ($clears_answer && !checkpriv("puzztech", getauthenticateduser())) {
+        http_response_code(403);
+        die(json_encode(['error' => 'Only puzztech can un-solve a puzzle']));
       }
+      respond(postapi(('/puzzles/' . $apiparam1 . '/' . $apiparam2), $post));
       break;
     case "round":
       respond(postapi(('/rounds/' . $apiparam1 . '/' . $apiparam2), $post));

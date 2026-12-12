@@ -33,10 +33,11 @@ function startuseronpuzzle($id, $puzz) {
 
 function updatepuzzlepart($id, $part, $value) {
   try {
-    // A status change on a solved puzzle is an un-solve, which the API allows
-    // only with the internal token: attach it for puzztech users alone.
-    $post = ($part === 'status' && checkpriv("puzztech", getauthenticateduser())) ? 'postapi_internal' : 'postapi';
-    $responseobj = $post(
+    // Clearing an answer un-solves the puzzle: puzztech only.
+    if ($part === 'answer' && trim((string)$value) === '' && !checkpriv("puzztech", getauthenticateduser())) {
+      throw new Exception('Only puzztech can un-solve a puzzle');
+    }
+    $responseobj = postapi(
       "/puzzles/" . $id . "/" . $part,
       array($part => $value),
     );
