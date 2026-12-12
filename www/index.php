@@ -104,7 +104,7 @@ require_once('puzzlebosslib.php');
         </div>
     <script type="module">
 
-        import { createApp, ref, useTemplateRef, onMounted, watch } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js'
+        import { createApp, ref, useTemplateRef, onMounted, watch } from './vue.esm-browser.prod.js'
         import Round from './round.js';
         import solvesound from './solve-sound.js';
         import Consts from './consts.js';

@@ -412,7 +412,7 @@ $solver = getauthenticatedsolver();
     </div>
 
     <script type="module">
-        import { createApp, ref, computed, onMounted, watch } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js'
+        import { createApp, ref, computed, onMounted, watch } from './vue.esm-browser.prod.js'
         import Consts from './consts.js'
         import { onFetchSuccess, onFetchFailure, getCsrfToken } from './pb-utils.js'
         import HintSubmit from './hint-submit.js'

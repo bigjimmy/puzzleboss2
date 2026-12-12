@@ -1,4 +1,4 @@
-import { ref, watchEffect } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js'
+import { ref, watchEffect } from './vue.esm-browser.prod.js'
 import AddGeneric from './add-generic.js'
 import Consts from './consts.js'
 

@@ -1,4 +1,4 @@
-import { ref, useTemplateRef, watch } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js'
+import { ref, useTemplateRef, watch } from './vue.esm-browser.prod.js'
 import TagSelect from './tag-select.js';
 import HintSubmit from './hint-submit.js';
 import Consts from './consts.js';

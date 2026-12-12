@@ -6,7 +6,7 @@
   <title>Puzztech-only Tools</title>
   <script src="./theme.js"></script>
   <link rel="stylesheet" href="./pb-ui.css">
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="./vue.global.prod.js"></script>
 </head>
 <body class="app-page">
 

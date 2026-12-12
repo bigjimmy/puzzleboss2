@@ -74,6 +74,10 @@ def _incr(stat):
 # Redis client (initialized later after config is available)
 rc = None
 CACHE_KEY = "puzzleboss:all"
+# Counts invalidations of the blob. A rebuild notes the value before it reads
+# the database and may only store its result if the value is unchanged; see
+# blob_generation / cache_set_if_current.
+GENERATION_KEY = "puzzleboss:all:gen"
 CACHE_TTL = 15  # seconds
 LASTACT_KEY = "puzzleboss:lastact"
 LOCK_KEY = "puzzleboss:all:lock"
@@ -145,6 +149,71 @@ def cache_set(key, value, ttl=CACHE_TTL):
         _note_redis_ok()
     except Exception as e:
         _note_redis_error("cache_set", e)
+
+
+# The blob is deleted on every structural change, but deletion alone leaves a
+# race: a rebuild that read the database just BEFORE a write committed can
+# store its (already stale) result just AFTER that write's invalidation, and
+# the stale blob then lives for the full TTL. So each invalidation also bumps
+# a counter, and a rebuild stores its result only if no invalidation happened
+# while it was reading.
+
+_SET_IF_GENERATION = """
+if (redis.call('get', KEYS[2]) or '0') == ARGV[3] then
+    redis.call('set', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
+    return 1
+end
+return 0
+"""
+
+
+def blob_generation():
+    """The blob's invalidation counter, read BEFORE the database read of a rebuild.
+
+    Returns a string, or None when it cannot be read (Redis off or erroring),
+    in which case the rebuild must not be cached.
+    """
+    if rc is None:
+        return None
+    try:
+        value = rc.get(GENERATION_KEY) or "0"
+        _note_redis_ok()
+        return str(value)
+    except Exception as e:
+        _note_redis_error("blob_generation", e)
+        return None
+
+
+def cache_set_if_current(key, value, generation, ttl=CACHE_TTL):
+    """Store a rebuilt blob only if nothing was invalidated since ``generation``.
+
+    The compare and the set are one atomic step on the Redis side. Returns
+    True if stored. A refusal is not an error: it means the data was read
+    before a concurrent write and is stale, and the next request rebuilds.
+    """
+    if rc is None or generation is None:
+        return False
+    try:
+        stored = bool(rc.eval(_SET_IF_GENERATION, 2, key, GENERATION_KEY, value, ttl, generation))
+        _note_redis_ok()
+        if stored:
+            debug_log(5, f"cache_set_if_current: stored {key}")
+        else:
+            debug_log(3, f"cache_set_if_current: {key} was invalidated during the rebuild; not caching stale data")
+        return stored
+    except Exception as e:
+        _note_redis_error("cache_set_if_current", e)
+        return False
+
+
+def _bump_generation():
+    if rc is None:
+        return
+    try:
+        rc.incr(GENERATION_KEY)
+        _note_redis_ok()
+    except Exception as e:
+        _note_redis_error("bump generation", e)
 
 
 def cache_delete(key):
@@ -313,6 +382,9 @@ def invalidate_all_cache(conn):
     the invalidation.
     """
     ensure_cache_initialized(conn)
+    # Bump first, then delete: any rebuild already reading the database holds
+    # the old counter value and will be refused when it tries to store.
+    _bump_generation()
     cache_delete(CACHE_KEY)
     # The delete is the job; the counter is best-effort. Guard locally so the
     # "stats failure never blocks the invalidation" contract holds here rather

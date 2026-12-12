@@ -96,6 +96,8 @@ from pbcachelib import (
     lastact_delete,
     lastact_set_many,
     try_acquire_rebuild_lock,
+    blob_generation,
+    cache_set_if_current,
     release_rebuild_lock,
     CACHE_KEY,
     CACHE_TTL,
@@ -437,6 +439,10 @@ def _get_all_with_cache():
     # Cache miss (or cache disabled): rebuild from the database. The lock
     # makes one worker rebuild-and-cache; concurrent missers serve straight
     # from the DB without caching, instead of stampeding redundant rebuilds.
+    # Note the invalidation counter BEFORE reading the database: if a write
+    # lands and invalidates while we read, our result is stale and
+    # cache_set_if_current will refuse to store it.
+    generation = blob_generation()
     got_lock = try_acquire_rebuild_lock()
     if pbcachelib.rc is not None and not got_lock:
         # Another worker is rebuilding; we serve from DB without caching.
@@ -445,7 +451,7 @@ def _get_all_with_cache():
     data = _get_all_from_db()
     if pbcachelib.rc is not None and got_lock:
         try:
-            cache_set(CACHE_KEY, json.dumps(data), ttl=CACHE_TTL)
+            cache_set_if_current(CACHE_KEY, json.dumps(data), generation, ttl=CACHE_TTL)
         finally:
             release_rebuild_lock()
 

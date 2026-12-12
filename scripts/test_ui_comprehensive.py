@@ -55,8 +55,30 @@ from test_helpers import (
 # These delegate to MainPage or test_helpers equivalents.
 # ──────────────────────────────────────────────────────────
 
+def watch_page(page):
+    """Print what a page failed to load or run, once per page.
+
+    A test that times out waiting for something to appear says nothing about
+    why it never appeared. The board renders nothing at all if a script fails
+    to load (Vue comes from a CDN at runtime) or throws, so those are the
+    first things to rule out when a wait times out. Quiet unless something
+    goes wrong.
+    """
+    if getattr(page, "_pb_watched", False):
+        return
+    page._pb_watched = True
+    page.on("requestfailed", lambda r: print(
+        f"    [page] request FAILED: {r.method} {r.url} ({r.failure})"))
+    page.on("response", lambda r: r.status >= 500 and print(
+        f"    [page] HTTP {r.status}: {r.request.method} {r.url}"))
+    page.on("pageerror", lambda e: print(f"    [page] script error: {e}"))
+    page.on("console", lambda m: m.type == "error" and print(
+        f"    [page] console error: {m.text}"))
+
+
 def goto_main(page):
     """Navigate to the main index page as testuser."""
+    watch_page(page)
     page.goto(f"{BASE_URL}/index.php?assumedid=testuser")
 
 
