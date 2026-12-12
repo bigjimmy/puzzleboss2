@@ -188,8 +188,21 @@ The cache layer is Redis. `/all` is the hot-path endpoint and caches transparent
 
 ### Web UI loads but data looks wrong
 
-- Hard-refresh the browser — Vue.js components cache aggressively.
+- Hard-refresh the browser — the page's scripts (Vue and the components, all served from this app, none from a CDN) are cached by the browser.
 - Compare against `GET /all` or `GET /huntinfo` from the API directly. If the API is correct but the UI is wrong, it's a frontend caching issue or a JS error (open browser devtools console).
+
+### A page is dark (or light) when the user expects the other
+
+Dark mode is a per-browser setting: main page → **Advanced** → Dark mode (Auto / On / Off). Auto follows sunset and sunrise at a city guessed from the browser's time zone, so it changes during the day and differs between people. Choose On or Off to pin it. The signup pages are never dark. If a single page ignores the setting, it is missing the `theme.js` script tag in its `<head>` (see the styling rules in [CLAUDE.md](../CLAUDE.md)).
+
+### PuzzBot gives no answer, or says it can't find anything
+
+- **An error on every question (`GEMINI_… not configured`):** `GEMINI_API_KEY`, `GEMINI_MODEL` and `GEMINI_SYSTEM_INSTRUCTION` must all be non-empty. A blank `GEMINI_MODEL` is the off switch. A model name Google has retired fails the same way; check the API log for the Gemini error.
+- **Knows the hunt but nothing from the wiki or the code:** the indexes are rebuilt in the background at every API start and take a few minutes. Look for `index_wiki` and `index_repos` in the API log. If the wiki index stays empty, `WIKI_URL` is wrong or unreachable from the container.
+- **Doesn't know something on a wiki page outside the main and `User:` namespaces:** add the namespace number to `WIKI_NAMESPACES` and restart the API.
+- **Forgets what was just said:** conversation history is held by the PuzzBot page, per browser tab. Other API callers get one-off answers unless they send `history` themselves (see `swag/postquery.yaml`).
+- **Slow:** lower `GEMINI_THINKING_LEVEL`.
+- **Won't answer an operations question for an admin:** the runbooks are only in the production image and only for `puzztech` users.
 
 ### Activity feed is empty / not updating
 

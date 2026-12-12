@@ -44,6 +44,7 @@ sequenceDiagram
 | OIDC cache | Session storage for mod_auth_openidc | Redis (`OIDCRedisCacheServer`); see [REDIS_MIGRATION.md](../REDIS_MIGRATION.md) for migration history | Hard failure = login broken |
 | Response cache | `/all` endpoint cache (the hot path) | same Redis backend — two structures: the `/all` JSON blob (15s TTL) plus the write-through `puzzleboss:lastact` hash | Soft failure = falls through to DB. `/allcached` is a deprecated alias. |
 | MediaWiki | Team wiki | separate container, shares auth | Optional |
+| PuzzBot | AI chat assistant (`puzzbot.php` → `POST /v1/query`, Google Gemini) | inside the API process; its search indexes are built in the container at start | Optional; read-only. See [PuzzBot](#puzzbot) |
 | Observability stack | Loki + Grafana + Prometheus | separate EC2 in infra repo | See [observability](#observability) |
 
 ## The config table tour
@@ -74,6 +75,7 @@ Below are the keys you'll actually touch, grouped:
 | `SKIP_PUZZCORD` | Disables Discord |
 | `ALLOW_USERNAME_OVERRIDE` | **Test mode** — `?assumedid=` works. Lives in `puzzleboss.yaml`, not this table; the table row is ignored. Keep `"false"` (or absent) in production. |
 | `REDIS_ENABLED` | Enables the `/all` response cache |
+| `GOOGLE_ACCOUNT_CHANGES_DISABLED` | The app refuses to create, delete or re-password Google Workspace **accounts**; sheets and folders still work. Set on the [test environment](#trying-a-change-before-production), whose solver table is a copy of real people. Leave it unset in production. |
 
 ### Bot tuning
 
@@ -195,6 +197,33 @@ The `metrics.php` counters include:
 
 The `botstats` table also holds historical metric data — `METRICS_METADATA` in the config table defines what's exposed.
 
+### PuzzBot
+
+PuzzBot is the chat page in the navigation bar. It answers from four places, and never changes anything:
+
+| Source | What it can answer | Needs |
+|---|---|---|
+| The hunt database | Status, rounds, who is on what, tags, a solver's own history | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_SYSTEM_INSTRUCTION` |
+| The wiki | Team knowledge, how-tos, people's user pages | `WIKI_URL`, `WIKI_CHROMADB_PATH`; `WIKI_NAMESPACES` picks the namespaces (default `0,2`: main and `User:`) |
+| This repository's code and docs | How the tools work, how to use the web UI or the Discord bot, how to call the API | On unless `REPO_INDEX_ENABLED=false`. `REPO_INDEX_PUZZCORD_REF` (a branch or commit) adds the puzzcord bot's code |
+| The operations runbooks | Deploys, scaling, alerts, backups | Production image only, and only for users with the `puzztech` priv |
+
+Other keys: `GEMINI_THINKING_LEVEL` (default `low`; higher levels reason more and answer more slowly) and `GEMINI_EMBEDDING_MODEL` (changing it needs `scripts/wiki_indexer.py --full`). A change to the model, thinking level or system instruction takes effect within 30 seconds, with no deploy. To turn PuzzBot off, blank `GEMINI_MODEL`.
+
+Things to know when operating it:
+
+- **Conversations live in the browser tab.** The page keeps the last 20 messages and sends them with each question; "New conversation" clears them, and so does closing the tab. The server stores nothing.
+- **The indexes are rebuilt at every start.** A background thread indexes the wiki and then the repository when the API starts, so for the first few minutes after a deploy PuzzBot may say it finds nothing in the wiki or the code. Nothing needs backing up.
+- **API questions get a link.** When a question is about the REST API, the answer ends with a link to the Swagger page (`/apidocs/`), which every logged-in user can open.
+- **It can only read what the code-search rule allows.** It cannot open the live `puzzleboss.yaml`, key files or backups; see "PuzzBot code search" under Security notes in [CLAUDE.md](../CLAUDE.md).
+
+### Display settings solvers choose for themselves
+
+These are per browser (stored in the browser, not the database), set from the controls at the top of the main page. There is nothing to administer, but people will ask:
+
+- **Dark mode** is under **Advanced**: Auto, On or Off. Auto, the default, is dark while the sun is down at a city guessed from the browser's time zone (Boston for US Eastern, San Francisco for US Pacific), so two people in different zones can see different themes at the same moment. It applies to every page except the signup pages.
+- No spoilers, sort by status, solved rounds, hidden tags, column mode, scroll speed and the solve sounds are in the same place.
+
 ## Deployment
 
 Deployment is automated via GitHub Actions in this repo. Pushing to `master` builds new container images. The actual ECS rollout is triggered manually from the **Deploy** workflow (or via the deploy script in the infra repo). Both workflows scan the image for vulnerabilities and stop on a High or Critical one that has a fix available; a Build that fails the scan leaves the running image in place. The infra repo's OPERATIONS.md ("Deploy vulnerability gate") covers fixing a finding, recording a reviewed exception, and the emergency override. See [`.github/workflows/`](../.github/workflows/) for the workflow definitions.
@@ -202,6 +231,30 @@ Deployment is automated via GitHub Actions in this repo. Pushing to `master` bui
 The prod image's apt layer comes from a registry build cache, so it does not pick up Debian security updates (PHP, Apache, OpenSSL, or zlib and glibc from the Python base image) on its own. To ship one, bump `ARG APT_REFRESH` in `Dockerfile.prod` to today's date, push, and deploy; the rebuilt layer runs `apt-get upgrade` before `install`. ECR scans each pushed image; the infra repo's OPERATIONS.md ("Image scan findings") shows how to read the results.
 
 For local/Docker development, no deployment — just `docker-compose up`.
+
+### Trying a change before production
+
+The production deployment has an on-demand **test environment** at `https://test.<domain>/pb/`: the production image built from any branch, behind the same Google login, with its own database. Discord, the Redis cache, BigJimmy and the signup pages are off; Google sheets and folders are on and land in a "Puzzleboss TEST" Drive folder. Every page carries a "TEST ENVIRONMENT" banner. It is normally stopped, and the URL answers 503 until you start it.
+
+**From the GitHub web UI:** open the repository's **Actions** tab → **Test environment** in the left-hand list → **Run workflow**. Leave "Use workflow from" on `master`, then fill in:
+
+| Field | Value |
+|---|---|
+| `action` | `up` to build and start, `down` to stop, `status` to see whether it is running |
+| `ref` | The branch, tag or commit to build (for `up`) |
+| `seed` | `keep` (default) leaves the test database as it was; `people` gives an empty hunt with production's solvers and config; `full` copies all of production and switches Google off |
+
+**From the command line:**
+
+```bash
+gh workflow run test-env.yml -f action=up -f ref=my-branch            # about five minutes
+gh workflow run test-env.yml -f action=up -f ref=my-branch -f seed=people
+gh workflow run test-env.yml -f action=status
+gh workflow run test-env.yml -f action=down                           # when finished
+gh run watch                                                          # follow the run
+```
+
+It needs write access to the repository. There is one environment, so a second `up` replaces whatever branch was there. It stops itself every night at 09:00 UTC, and a test build can never become the production image. Leave it down during a hunt: it shares the database server with production. The infra repo's OPERATIONS.md ("Test environment") has the details, including first-time setup and what each seed mode does with Google.
 
 ## Backups
 
