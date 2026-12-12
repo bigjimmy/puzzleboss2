@@ -1,7 +1,18 @@
 tags:
   - Hints
 summary: Get all active hint requests
-description: Returns all queued hint requests ordered by queue position
+description: |
+  Returns all queued hint requests ordered by queue position.
+
+  With ?history=1 the response also has "answered": the hints already
+  answered, newest first (at most 200). Puzzleboss records that a hint was
+  answered and when, not what HQ said.
+parameters:
+  - name: history
+    in: query
+    type: string
+    required: false
+    description: Set to 1 to include answered hints as "answered"
 responses:
   200:
     description: List of active hints

@@ -70,14 +70,16 @@ $solver = getauthenticatedsolver();
         </div>
 
         <!-- Hint Queue Section -->
-        <div class="info-box hint-queue-section" v-if="hints.length > 0">
+        <div class="info-box hint-queue-section" v-if="hints.length > 0 || answeredHints.length > 0">
             <div class="info-box-header" @click="showHintQueue = !showHintQueue">
                 <span class="collapse-icon" :class="{ collapsed: !showHintQueue }">▼</span>
                 <h3>Hint Queue</h3>
                 <span class="badge">{{ hints.length }} pending</span>
+                <span class="badge" v-if="answeredHints.length > 0">{{ answeredHints.length }} answered</span>
             </div>
             <div class="info-box-content" v-show="showHintQueue">
-                <table class="hint-table">
+                <p v-if="hints.length === 0" class="text-muted">No hints are waiting.</p>
+                <table class="hint-table" v-if="hints.length > 0">
                     <tr>
                         <th>#</th>
                         <th>Status</th>
@@ -113,7 +115,7 @@ $solver = getauthenticatedsolver();
                                     title="Submit this hint to HQ">📨 Submit to HQ</button>
                             <button v-if="hint.status === 'ready' || hint.status === 'submitted'"
                                     class="btn-success" @click="answerHint(hint.id)"
-                                    title="Mark as answered">✅ Answered</button>
+                                    title="HQ has answered this hint: take it off the queue">✅ Mark as answered</button>
                             <button v-if="hint.status === 'ready' && hints.length > 1"
                                     class="btn-secondary" @click="demoteHint(hint.id)"
                                     title="Move down in queue">⬇ Demote</button>
@@ -122,6 +124,40 @@ $solver = getauthenticatedsolver();
                         </td>
                     </tr>
                 </table>
+
+                <!-- History: hints already answered, newest first -->
+                <div v-if="answeredHints.length > 0" class="hint-history">
+                    <p>
+                        <button id="btn-hint-history" class="btn-secondary" @click="showHintHistory = !showHintHistory">
+                            {{ showHintHistory ? 'Hide' : 'Show' }} answered hints ({{ answeredHints.length }})
+                        </button>
+                    </p>
+                    <!-- Its own class: .hint-table means the pending queue (pages and tests count its rows) -->
+                    <table class="hint-history-table" v-show="showHintHistory">
+                        <tr>
+                            <th>Answered</th>
+                            <th>Puzzle</th>
+                            <th>Requested By</th>
+                            <th>Request</th>
+                            <th>Requested</th>
+                        </tr>
+                        <tr v-for="hint in answeredHints" :key="'answered-' + hint.id">
+                            <td>{{ formatHintTime(hint.answered_at) }}</td>
+                            <td>
+                                <a v-if="getPuzzleUri(hint.puzzle_id)"
+                                   :href="safeUrl(getPuzzleUri(hint.puzzle_id))" target="_blank">
+                                    {{ hint.puzzle_name || 'Puzzle #' + hint.puzzle_id }}
+                                </a>
+                                <span v-else>{{ hint.puzzle_name || 'Puzzle #' + hint.puzzle_id }}</span>
+                            </td>
+                            <td>{{ hint.solver }}</td>
+                            <td class="hint-text-cell">
+                                <span class="hint-preview" @click="showHintDetail(hint)">{{ hint.request_text }}</span>
+                            </td>
+                            <td>{{ formatHintTime(hint.created_at) }}</td>
+                        </tr>
+                    </table>
+                </div>
 
             </div>
         </div>
@@ -443,6 +479,20 @@ $solver = getauthenticatedsolver();
 
                 // Hint queue state
                 const hints = ref([])
+                // Answered hints, newest first. Not part of /all (which is the
+                // hot path): fetched on load and whenever the queue changes.
+                const answeredHints = ref([])
+                const showHintHistory = ref(false)
+                let hintQueueSignature = null
+                async function fetchHintHistory() {
+                    try {
+                        const response = await fetch('./apicall.php?apicall=hints&history=1', { cache: 'no-store' })
+                        const result = await response.json()
+                        answeredHints.value = result.answered || []
+                    } catch (e) {
+                        console.log('hint history fetch failed', e)
+                    }
+                }
                 const showHintQueue = ref(true)
                 const selectedHint = ref(null)
                 const hintDialog = ref(null)
@@ -863,6 +913,12 @@ $solver = getauthenticatedsolver();
                         overlayPendingEdits(newData)
                         data.value = newData
                         hints.value = newData.hints || []
+                        // A hint leaving or joining the queue may mean one was answered.
+                        const signature = hints.value.map(h => h.id + ':' + h.status).join(',')
+                        if (signature !== hintQueueSignature) {
+                            hintQueueSignature = signature
+                            fetchHintHistory()
+                        }
 
                         // Initialize status edits for new puzzles
                         newData.rounds.forEach(round => {
@@ -1050,6 +1106,8 @@ $solver = getauthenticatedsolver();
                     updateStatus,
                     // Hint queue
                     hints,
+                    answeredHints,
+                    showHintHistory,
                     showHintQueue,
                     selectedHint,
                     hintDialog,

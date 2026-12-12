@@ -783,7 +783,7 @@ body.app-page input[type="text"]:focus,
    body.app-page #app table   the default on app pages: boxed, with
                               clickable (sortable) headers
    .data-table                read-only, full width, plain headers
-   .hint-table, #accounts-table, #pending-table, .meta-editor table
+   .hint-table, .hint-history-table, #accounts-table, #pending-table, .meta-editor table
                               page tables that share the ruled-row look */
 
 body.app-page #app table {
@@ -881,6 +881,7 @@ body.app-page #app table.table-cols-35-65 td:first-child {
 /* Ruled rows */
 .data-table,
 .hint-table,
+.hint-history-table,
 #accounts-table,
 #pending-table,
 .meta-editor table {
@@ -891,7 +892,9 @@ body.app-page #app table.table-cols-35-65 td:first-child {
 .data-table th,
 .data-table td,
 .hint-table th,
-.hint-table td {
+.hint-table td,
+.hint-history-table th,
+.hint-history-table td {
     text-align: left;
     border-bottom: 1px solid var(--border-subtle);
 }
@@ -1666,12 +1669,15 @@ body.app-page .puzzle-table select {
     border-left: 4px solid var(--warning);
 }
 
-.hint-table {
+.hint-table,
+.hint-history-table {
     font-size: 0.9em;
 }
 
 .hint-table th,
-.hint-table td {
+.hint-table td,
+.hint-history-table th,
+.hint-history-table td {
     padding: 6px 10px;
 }
 
@@ -1689,6 +1695,14 @@ body.app-page .puzzle-table select {
 
 .hint-text-cell {
     max-width: 300px;
+}
+
+.hint-history {
+    margin-top: 12px;
+}
+
+.hint-history-table td {
+    color: var(--text-muted);
 }
 
 .hint-preview {

@@ -289,6 +289,17 @@ _HINT_QUERY = """SELECT h.id, h.puzzle_id, h.solver, h.queue_position,
                WHERE h.status IN """ + _HINT_ACTIVE_STATES + """
                ORDER BY h.queue_position ASC"""
 
+# Answered hints stay in the table (answering only changes the status), so the
+# history is there to show. Newest first, capped: a hunt has dozens, not thousands.
+_HINT_HISTORY_QUERY = """SELECT h.id, h.puzzle_id, h.solver, h.queue_position,
+                      h.request_text, h.status, h.created_at, h.answered_at,
+                      h.submitted_at, p.name AS puzzle_name
+               FROM hint h
+               LEFT JOIN puzzle p ON h.puzzle_id = p.id
+               WHERE h.status = 'answered'
+               ORDER BY h.answered_at DESC, h.id DESC
+               LIMIT 200"""
+
 
 def _format_hint_row(row):
     """Format a hint database row into a JSON-safe dict."""
@@ -3635,18 +3646,27 @@ def llm_query():
 @app.route("/hints", endpoint="gethints", methods=["GET"])
 @swag_from("swag/gethints.yaml", endpoint="gethints", methods=["GET"])
 def get_hints():
-    """Get all active (queued) hint requests, ordered by queue position"""
+    """Get all active (queued) hint requests, ordered by queue position.
+    With ?history=1, also the answered ones, newest first, as "answered"."""
     debug_log(4, "start")
+    want_history = request.args.get("history") == "1"
     try:
         conn, cursor = _read_cursor()
         cursor.execute(_HINT_QUERY)
         rows = cursor.fetchall()
         hints = [_format_hint_row(row) for row in rows]
+        answered = None
+        if want_history:
+            cursor.execute(_HINT_HISTORY_QUERY)
+            answered = [_format_hint_row(row) for row in cursor.fetchall()]
     except Exception as e:
         raise Exception(f"Exception fetching hints from database: {e}")
 
     debug_log(4, f"fetched {len(hints)} active hints")
-    return {"status": "ok", "hints": hints}
+    result = {"status": "ok", "hints": hints}
+    if answered is not None:
+        result["answered"] = answered
+    return result
 
 
 @app.route("/hints", endpoint="posthint", methods=["POST"])

@@ -242,7 +242,8 @@ else {
       respond(readapi_internal('/newusers'));
       break;
     case "hints":
-      respond(readapi('/hints'));
+      // history=1 adds the answered hints (status.php's history list)
+      respond(readapi('/hints' . ((($_GET['history'] ?? '') === '1') ? '?history=1' : '')));
       break;
     case "hintcount":
       respond(readapi('/hints/count'));
