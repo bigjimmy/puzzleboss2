@@ -1,6 +1,6 @@
 # Puzzleboss 2000
 
-Puzzle hunt management system: round/puzzle tracker, solver coordination, Google Sheets / Discord integration, and an activity-tracking bot. Built by this team for the [MIT Mystery Hunt](https://www.mit.edu/~puzzle/) and similar events.
+Puzzle hunt management system: round/puzzle tracker, solver coordination, Google Sheets / Discord integration, an activity-tracking bot, and an AI chat assistant (PuzzBot). Built by this team for the [MIT Mystery Hunt](https://www.mit.edu/~puzzle/) and similar events.
 
 **Owner**: Benjamin O'Connor (benoc@alum.mit.edu)
 
