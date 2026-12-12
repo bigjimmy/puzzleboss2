@@ -1,0 +1,90 @@
+name: Test environment
+
+# Brings the on-demand test environment up or down:
+#   https://test.importanthuntpoll.org/pb/
+#
+# "up" builds the production image from the chosen branch, tags it :test
+# (never :latest, so it cannot reach production), optionally reseeds the test
+# database, and starts one task behind the same login as production. Discord
+# is off, there is no BigJimmy, signup is not offered, and Google Workspace
+# accounts cannot be changed from it. About a cent an hour while up.
+#
+#   gh workflow run test-env.yml -f action=up -f ref=my-branch
+#   gh workflow run test-env.yml -f action=up -f ref=my-branch -f seed=people
+#   gh workflow run test-env.yml -f action=down
+#
+# It is also stopped every night, so a forgotten environment does not linger.
+#
+# NOTE: like deploy.yml, this is specific to the benoc617/puzzleboss2-infra
+# AWS deployment (terraform/test-env.tf and scripts/test-env.sh there).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'What to do'
+        type: choice
+        options: [up, down, status]
+        default: up
+      ref:
+        description: 'Branch, tag or commit to build and run (for "up")'
+        type: string
+        default: master
+      seed:
+        description: 'Test database: keep as is, or reseed (people = empty hunt with real solvers, Google on; full = copy of production, Google off)'
+        type: choice
+        options: [keep, people, full]
+        default: keep
+  schedule:
+    - cron: '0 9 * * *'   # 09:00 UTC (4-5 am US Eastern): stop it if left running
+
+concurrency:
+  group: test-environment
+  cancel-in-progress: false
+
+jobs:
+  test-env:
+    runs-on: [self-hosted, linux, arm64]
+    timeout-minutes: 30
+    if: github.repository == 'bigjimmy/puzzleboss2'
+    env:
+      ACTION: ${{ github.event_name == 'schedule' && 'down' || inputs.action }}
+      SEED: ${{ inputs.seed || 'keep' }}
+
+    steps:
+      - name: Checkout app repo at the requested ref
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'master' || inputs.ref }}
+
+      - name: Get infra repo token from SSM
+        id: get-pat
+        run: |
+          INFRA_PAT=$(aws ssm get-parameter --region us-east-1 \
+            --name /puzzleboss/utility/github_runner_pat \
+            --query 'Parameter.Value' --output text)
+          echo "::add-mask::$INFRA_PAT"
+          echo "infra_pat=$INFRA_PAT" >> $GITHUB_OUTPUT
+
+      - name: Checkout infra repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: benoc617/puzzleboss2-infra
+          path: puzzleboss2-infra
+          token: ${{ steps.get-pat.outputs.infra_pat }}
+
+      - name: Build the image and tag it :test
+        if: env.ACTION == 'up'
+        run: |
+          aws ecr get-login-password --region us-east-1 | \
+            docker login --username AWS --password-stdin \
+            $(aws sts get-caller-identity --query Account --output text).dkr.ecr.us-east-1.amazonaws.com
+          PUZZLEBOSS_DIR=$PWD puzzleboss2-infra/scripts/deploy.sh --service puzzleboss \
+            --build-only --tag "test-$(git rev-parse --short HEAD)" --promote-tag test
+
+      - name: Reseed the test database
+        if: env.ACTION == 'up' && env.SEED != 'keep'
+        run: puzzleboss2-infra/scripts/test-env.sh seed "$SEED" "$PWD/scripts/puzzleboss.sql"
+
+      - name: Up / down / status
+        run: puzzleboss2-infra/scripts/test-env.sh "$ACTION"

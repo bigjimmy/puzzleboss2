@@ -147,7 +147,7 @@ The API and UI suites (and `scripts/style_snapshot.py`) begin by running `script
 
 ### CI
 
-`.github/workflows/ci.yml` runs the unit, API and UI suites on pull requests to master and on pushes to master only. A pushed branch gets no CI until a PR is open for it. `build.yml` builds and scans the production image on every push to master (a fixable High/Critical finding fails it; the usual fix is bumping `APT_REFRESH` in `Dockerfile.prod`); deploy is a separate manual workflow. The Style snapshot workflow is manual (`gh workflow run style-snapshot.yml --ref BRANCH`).
+`.github/workflows/ci.yml` runs the unit, API and UI suites on pull requests to master and on pushes to master only. A pushed branch gets no CI until a PR is open for it. `build.yml` builds and scans the production image on every push to master (a fixable High/Critical finding fails it; the usual fix is bumping `APT_REFRESH` in `Dockerfile.prod`); deploy is a separate manual workflow. The Style snapshot workflow is manual (`gh workflow run style-snapshot.yml --ref BRANCH`). To look at a branch in a browser before it reaches production, `gh workflow run test-env.yml -f action=up -f ref=BRANCH` starts the on-demand test environment at `https://test.<domain>/pb/` (same login, own database; `-f action=down` when finished).
 
 Base and service images are pulled from AWS's public mirror of the Docker official images (`public.ecr.aws/docker/library/…`) and BuildKit from `mirror.gcr.io`, never Docker Hub: no login is needed and a Docker Hub outage cannot fail a build. Use the same prefix for any new `image:` or `FROM`.
 
