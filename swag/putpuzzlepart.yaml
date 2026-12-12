@@ -7,6 +7,9 @@ description: |
   Most parts accept a simple value in the request body:
     POST /puzzles/123/status with {"status": "Being worked"}
   
+  Setting "status" to the value the puzzle already has is a no-op: nothing
+  is written, logged or announced.
+
   The "tags" part is special - it accepts an operation object to add or remove a single tag:
     POST /puzzles/123/tags with {"tags": {"add": "logic"}}      - add tag by name
     POST /puzzles/123/tags with {"tags": {"add_id": 5}}         - add tag by ID
