@@ -2153,15 +2153,22 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
 
     elif part == "status":
         debug_log(4, "part to update is status")
-        if mypuzzle["puzzle"]["status"] == "Solved" and value != "Solved":
+        if value == mypuzzle["puzzle"]["status"]:
+            # Setting the status a puzzle already has changes nothing, so it
+            # does nothing: no write, no activity row, and above all no repeat
+            # of the Discord attention announcement (two people typing !eyes
+            # in a channel used to announce twice).
+            debug_log(4, f"Puzzle {id} is already {value}; nothing to do")
+        elif mypuzzle["puzzle"]["status"] == "Solved" and value != "Solved":
             # A status picked in the seconds after someone else entered the
             # answer used to overwrite Solved silently, leaving an answered
             # puzzle that was not solved; whoever noticed re-entered the answer
             # and the solve was announced twice. A solved puzzle now keeps its
             # status. Un-solving is a deliberate act: clear the answer.
+            # (Puzzcord's !unsolved sends answer=None, which already sets the
+            # status to Being worked, so its following status write is the
+            # no-op above.)
             if value == "Being worked" and not mypuzzle["puzzle"]["answer"]:
-                # The second half of puzzcord's !unsolved (answer=None, then
-                # status): the answer is already gone, so this is consistent.
                 update_puzzle_part_in_db(id, part, value, source)
             else:
                 raise Conflict(
