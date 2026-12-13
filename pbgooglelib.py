@@ -224,6 +224,23 @@ def initdrive():
     sheetsservice = build("sheets", "v4", credentials=creds)
     debug_log(3, "Drive and Sheets services initialized via service account")
 
+    _resolve_hunt_folder(fatal=True)
+    return 0
+
+
+# The HUNT_FOLDER_NAME that pblib.huntfolderid was resolved from.
+_hunt_folder_name = None
+
+
+def _resolve_hunt_folder(fatal=False):
+    """Find (or create) the Drive folder named by HUNT_FOLDER_NAME and store
+    its id in pblib.huntfolderid.
+
+    Two folders with that name is an operator error. At start-up (fatal=True)
+    it stops the process, as it always has; when the name changes on a running
+    process it raises instead, so one bad config edit cannot kill the workers.
+    """
+    global _hunt_folder_name
     foldername = configstruct["HUNT_FOLDER_NAME"]
 
     # Check if hunt folder exists
@@ -258,14 +275,34 @@ def initdrive():
     elif len(matchingfolders) > 1:
         errmsg = f"Multiple folders found matching name {foldername}! Fix this."
         debug_log(0, errmsg)
-        sys.exit(255)
+        if fatal:
+            sys.exit(255)
+        raise Exception(errmsg)
     else:
         debug_log(
             4,
             f"Folder named {foldername} found to already exist with id {matchingfolders[0]['id']}",
         )
         pblib.huntfolderid = matchingfolders[0]["id"]
-    return 0
+    _hunt_folder_name = foldername
+
+
+def _follow_hunt_folder_config():
+    """Re-resolve the hunt folder if HUNT_FOLDER_NAME changed since it was
+    looked up.
+
+    The folder id is resolved once per process. The config table refreshes
+    every 30 seconds, but until this check existed a new HUNT_FOLDER_NAME did
+    nothing until the API restarted: in the December 2026 exercise the first
+    two rounds landed in the previous hunt's folder.
+    """
+    if configstruct.get("HUNT_FOLDER_NAME") != _hunt_folder_name:
+        debug_log(
+            3,
+            f"HUNT_FOLDER_NAME changed from {_hunt_folder_name} to "
+            f"{configstruct.get('HUNT_FOLDER_NAME')}: looking up the hunt folder again",
+        )
+        _resolve_hunt_folder()
 
 
 def get_puzzle_sheet_info_activity(myfileid, puzzlename=None):
@@ -672,6 +709,7 @@ def create_round_folder(foldername):
         return "xxxskippedbyconfigxxx"
 
     initdrive()
+    _follow_hunt_folder_config()
 
     file_metadata = {
         "name": foldername,

@@ -150,7 +150,7 @@ Set `GOOGLE_APPS_SCRIPT_CODE` to the contents of [`scripts/puzzle_tools_addon_la
 
 ### Hunt-folder structure on Drive
 
-By default, Puzzleboss creates puzzle sheets in a single folder named `HUNT_FOLDER_NAME` inside the service account's Drive. If you want per-round subfolders, that's not a default behavior — handle it manually after the hunt.
+Puzzleboss keeps a hunt's sheets in one folder named `HUNT_FOLDER_NAME` in the service account's Drive (created if it does not exist), with a subfolder per round that holds that round's puzzle sheets.
 
 ## 5. Discord integration
 
