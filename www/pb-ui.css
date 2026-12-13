@@ -1989,6 +1989,8 @@ body.app-page .puzzle-table select {
     white-space: nowrap;
 }
 
+.btn-reveal-secret { margin-bottom: 6px; }
+
 .secret-flag input[type="checkbox"] { cursor: pointer; }
 .secret-flag input[type="checkbox"]:disabled { cursor: not-allowed; }
 .secret-flag:has(input:disabled) { opacity: 0.5; }

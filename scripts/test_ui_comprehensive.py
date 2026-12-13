@@ -1482,7 +1482,7 @@ def test_config_page():
         hidden_keys = {'LDAP_ADMINDN', 'LDAP_ADMINPW',
                        'LDAP_DOMAIN', 'LDAP_HOST', 'LDAP_LDAP0',
                        'SHEETS_ADDON_REFRESH_HEADERS', 'SHEETS_ADDON_COOKIES',
-                       'SHEETS_ADDON_INVOKE_PARAMS'}
+                       'SHEETS_ADDON_INVOKE_PARAMS', 'BIGJIMMY_PUZZLEPAUSETIME'}
 
         missing_from_page = api_keys - rendered_keys - hidden_keys
         extra_on_page = rendered_keys - api_keys
@@ -1548,6 +1548,9 @@ def test_config_secret_display():
     print(f"  Planting {secret_key} (heuristic) and {flag_key} (flag-only) via API...")
     requests.post(f"{API_URL}/config", json={"cfgkey": secret_key, "cfgval": secret_val}).raise_for_status()
     requests.post(f"{API_URL}/config", json={"cfgkey": flag_key, "cfgval": flag_val, "secret": True}).raise_for_status()
+    long_key = "TEST_UI_LONG_SECRET_TOKEN"
+    long_val = "{" + ", ".join(f'"k{i}": "long-secret-value-{i}"' for i in range(12)) + "}"
+    requests.post(f"{API_URL}/config", json={"cfgkey": long_key, "cfgval": long_val}).raise_for_status()
 
     # 1. Admin page must display the REAL values (readapi_internal chain),
     #    with masking and the secret toggle driven by the server's secret_keys
@@ -1574,6 +1577,18 @@ def test_config_secret_display():
                 f"{key} ({kind}) should render click-to-reveal (type=password), got {input_type!r}"
             )
         print("    ✓ Admin page displays real values, masked per server classification")
+
+        # A long secret (like SERVICE_ACCOUNT_JSON) needs a textarea, which
+        # cannot be a password field: it must stay hidden until asked for.
+        long_field = page.locator(f'.config-input[data-key="{long_key}"]')
+        assert long_field.count() > 0, f"{long_key} not rendered on config page"
+        assert not long_field.is_visible(), "a long secret value is shown on the page without being asked for"
+        assert long_field.input_value() == long_val, "long secret value not carried by the page"
+        page.locator(f'.config-input[data-key="{long_key}"]').locator("xpath=preceding-sibling::button[1]").click()
+        assert long_field.is_visible(), "Show to edit did not reveal the long secret"
+        page.locator(f'.config-input[data-key="{long_key}"]').locator("xpath=preceding-sibling::button[1]").click()
+        assert not long_field.is_visible(), "Hide did not hide the long secret again"
+        print("    ✓ Long secret hidden until asked for, reveals and hides")
 
         # Secret toggle state: heuristic key locked (disabled), flagged key editable
         heuristic_toggle = page.locator(f'.secret-flag-input[data-key="{secret_key}"]')

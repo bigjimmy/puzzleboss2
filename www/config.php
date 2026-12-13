@@ -263,7 +263,9 @@ $specialKeys = ['STATUS_METADATA', 'METRICS_METADATA', 'BIGJIMMY_ABANDONED_STATU
 
 // Deprecated keys to hide (removed from system, may linger in DB)
 $hiddenKeys = ['LDAP_ADMINDN', 'LDAP_ADMINPW', 'LDAP_DOMAIN', 'LDAP_HOST', 'LDAP_LDAP0',
-               'SHEETS_ADDON_REFRESH_HEADERS', 'SHEETS_ADDON_COOKIES', 'SHEETS_ADDON_INVOKE_PARAMS'];
+               'SHEETS_ADDON_REFRESH_HEADERS', 'SHEETS_ADDON_COOKIES', 'SHEETS_ADDON_INVOKE_PARAMS',
+               // Unused since the global rate limiter (BIGJIMMY_GOOGLE_API_QPM) replaced it
+               'BIGJIMMY_PUZZLEPAUSETIME'];
 
 // Group config by category
 $grouped = [];
@@ -345,9 +347,9 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
       $isNum = in_array($key, $numericKeys);
       $isTextarea = !$isSpecial && (in_array($key, $textareaKeys) || strlen($value) > 120);
       // Display masking follows the server's classification (secret flag OR
-      // name heuristic, from the /config response's secret_keys). Long values
-      // still render as textareas because $isTextarea wins in the branch
-      // order below.
+      // name heuristic, from the /config response's secret_keys). A long
+      // secret (SERVICE_ACCOUNT_JSON) needs a textarea, which cannot be a
+      // password field, so it stays hidden behind a button until asked for.
       $isSecret = in_array($key, $serverSecretKeys);
       // Locked toggle = key name alone forces redaction (see mirror fn above)
       $isNameEnforced = pb_secret_name_heuristic($key);
@@ -485,6 +487,9 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
             <span class="<?= $value === 'false' ? 'active-false' : '' ?>" onclick="setBool(this, 'false')">false</span>
           </div>
           <input type="hidden" class="config-input" data-key="<?= htmlspecialchars($key) ?>" data-orig="<?= htmlspecialchars($value) ?>" value="<?= htmlspecialchars($value) ?>">
+        <?php elseif ($isTextarea && $isSecret && $value !== ''): ?>
+          <button type="button" class="btn-secondary btn-reveal-secret" onclick="toggleSecretTextarea(this)">🔒 Hidden (<?= strlen($value) ?> characters). Show to edit</button>
+          <textarea class="config-input secret-textarea" style="display: none" data-key="<?= htmlspecialchars($key) ?>" data-orig="<?= htmlspecialchars($value) ?>" rows="<?= min(10, max(3, substr_count($value, "\n") + 2)) ?>"><?= htmlspecialchars($value) ?></textarea>
         <?php elseif ($isTextarea): ?>
           <textarea class="config-input" data-key="<?= htmlspecialchars($key) ?>" data-orig="<?= htmlspecialchars($value) ?>" rows="<?= min(10, max(3, substr_count($value, "\n") + 2)) ?>"><?= htmlspecialchars($value) ?></textarea>
         <?php elseif ($isNum): ?>
@@ -595,6 +600,16 @@ function setBool(span, value) {
   // Set new active state
   span.classList.add(value === 'true' ? 'active-true' : 'active-false');
   hidden.value = value;
+}
+
+// A long secret sits in a hidden textarea; this shows it for editing and
+// hides it again.
+function toggleSecretTextarea(btn) {
+  const area = btn.nextElementSibling;
+  const hidden = area.style.display === 'none';
+  area.style.display = hidden ? '' : 'none';
+  btn.textContent = hidden ? '🔒 Hide' : '🔒 Hidden (' + area.value.length + ' characters). Show to edit';
+  if (hidden) area.focus();
 }
 
 async function saveConfig(btn, key) {
@@ -907,7 +922,7 @@ async function buildSheetTemplate(btn, rebuild) {
 }
 
 // Expose to inline onclick handlers (module scope is not global)
-Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig, buildSheetTemplate,
+Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig, toggleSecretTextarea, buildSheetTemplate,
   revertConfig, addNewConfig, saveSecretFlag, filterConfig, addStatusRow,
   serializeStatusEditor, revertStatusEditor, addMetricRow,
   serializeMetricsEditor, revertMetricsEditor });
