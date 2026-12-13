@@ -2604,13 +2604,16 @@ def test_hint_queue():
         page.wait_for_selector(".status-header", timeout=PAGE_LOAD_TIMEOUT)
         print("    ✓ Status page loaded")
 
-        # ── Step 3: Verify no hint queue section when no hints ──
-        print("  Step 3: Verifying hint queue hidden when empty...")
+        # ── Step 3: The hint queue box is there even with no hints ──
+        print("  Step 3: Verifying hint queue box shows when empty...")
+        page.wait_for_selector(".hint-queue-section", timeout=PAGE_LOAD_TIMEOUT)
         time.sleep(2)  # Let Vue mount and fetch data
         hint_section = page.locator(".hint-queue-section")
-        if hint_section.count() > 0:
-            assert not hint_section.is_visible(), "Hint queue should be hidden when no hints exist"
-        print("    ✓ Hint queue section not visible when empty")
+        assert hint_section.is_visible(), "Hint queue box should always be shown"
+        assert "No hints are waiting." in hint_section.inner_text(), \
+            "Empty hint queue should say so"
+        assert hint_section.locator(".hint-table").count() == 0, "No queue table when there are no hints"
+        print("    ✓ Hint queue box visible and says no hints are waiting")
 
         # ── Step 4: Verify hint button exists on puzzle rows ──
         print("  Step 4: Checking for hint buttons on puzzle rows...")

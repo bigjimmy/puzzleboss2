@@ -69,8 +69,9 @@ $solver = getauthenticatedsolver();
             </div>
         </div>
 
-        <!-- Hint Queue Section -->
-        <div class="info-box hint-queue-section" v-if="hints.length > 0 || answeredHints.length > 0">
+        <!-- Hint Queue Section: always shown, like the other boxes, so its place
+             on the page does not move when the first hint arrives -->
+        <div class="info-box hint-queue-section">
             <div class="info-box-header" @click="showHintQueue = !showHintQueue">
                 <span class="collapse-icon" :class="{ collapsed: !showHintQueue }">▼</span>
                 <h3>Hint Queue</h3>
