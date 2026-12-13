@@ -29,6 +29,29 @@ Activity Tracking Flow:
   bigjimmybot.py   →  get_puzzle_sheet_info_activity()  →  Reads via Sheets API
 ```
 
+## Sheet layout
+
+Every new puzzle sheet has these tabs, in this order:
+
+| Tab | Sheet id (gid) | What it is |
+|-----|----------------|------------|
+| Metadata | 1 | Round, puzzle name, puzzle link, Discord channel. The puzzle's sheet link opens here (`#gid=1`). 7 x 2, no spoilers. |
+| Summary | 3 | What someone joining the puzzle reads first, kept current by whoever is working it. A bold title, "Summary — keep this current", then four bold labels down column A with a wide, wrapped column B to write in: **Where we are**, **What we've tried**, **Stuck on / what we need**, **Next steps**. |
+| Work | 0 | The working tab: 1000 rows x 26 columns, first row frozen. (It was 100 rows until December 2026, and puzzles ran off the end.) |
+| `_pb_activity` | 2 in a template copy | Hidden; written by the `onEdit` tracker. |
+
+The layout is applied by `create_puzzle_sheet_with_tracking()` whatever the new file came from. It reads the new file's tabs (one `spreadsheets.get`) and, in the same `batchUpdate` that fills in the Metadata tab, adds what is missing and adjusts what is there:
+
+- a blank spreadsheet (no template configured): the default tab becomes Work; Metadata and Summary are added;
+- a copy of the current tracked template: nothing to add;
+- a copy of a tracked template built before the Summary tab existed, or of a `SHEETS_TEMPLATE_ID` template: the Summary tab is added between Metadata and Work, and Work is grown to 1000 rows (and to 26 columns if it has fewer). A Work tab that is already bigger is left alone, and a tab already named Summary is kept as it is and only moved into place.
+
+So nothing depends on the template having been rebuilt. If the tab read fails, a copy is set up without adding a Summary tab (adding one that exists would fail the whole request) and the log says `Could not read the new sheet's tabs`. Sheets created before this change are not touched.
+
+Edits on the Summary tab count as activity like edits anywhere else: `onEdit` records the editor without looking at which tab was edited.
+
+**Sheet count.** `sheetcount` (the "#" column on `status.php`, "Sheet Count" on `editpuzzle.php`) is the `num_sheets` the tracker writes: every tab except `_pb_activity` and, since the Summary tab was added, except Summary. A new sheet therefore still shows 2 (Metadata and Work) and goes up by one for each tab a solver adds, as before. The subtraction is in the add-on (`scripts/puzzle_tools_addon_latest.gs` and the built-in tracker in `pbgooglelib.py`), so it only happens on sheets that carry the updated code: see the rollout note under [Building or Refreshing the Template](#building-or-refreshing-the-template). The Revisions-API fallback leaves Summary out of its own count the same way.
+
 ## Configuration
 
 ### Database Config Values
@@ -67,7 +90,7 @@ The add-on code is stored in the `GOOGLE_APPS_SCRIPT_CODE` database config value
 
 When a new puzzle sheet is created via `addpuzzle.php` or the API, Puzzleboss automatically:
 
-1. **Creates the sheet** via Drive/Sheets API. In template mode this is a copy of the tracked template; the per-puzzle setup (name, folder, Metadata tab, Work tab, domain sharing) is the same as for any template copy. The copy's `_pb_activity` is then emptied below the header row: the template is private, but if anyone ever edited it, the `onEdit` trigger would have recorded them there, and every copy would credit them with activity on every new puzzle. One `values.clear` per sheet rules that out.
+1. **Creates the sheet** via Drive/Sheets API. In template mode this is a copy of the tracked template; the per-puzzle setup (name, folder, Metadata tab, Summary tab, Work tab, domain sharing; see [Sheet layout](#sheet-layout)) is the same as for any template copy. The copy's `_pb_activity` is then emptied below the header row: the template is private, but if anyone ever edited it, the `onEdit` trigger would have recorded them there, and every copy would credit them with activity on every new puzzle. One `values.clear` per sheet rules that out.
 2. **Deploys the add-on** via `try_activate_puzzle_sheet()`, unless the sheet is a template copy (step 4 then records it as tracked and moves on):
    - Creates a container-bound Apps Script project
    - Pushes the code from `GOOGLE_APPS_SCRIPT_CODE` config
@@ -80,11 +103,13 @@ If the template cannot be copied (deleted, or the impersonated user lost access)
 
 On the **Configuration Management** page (`/config.php`, puzztech only), under `GOOGLE_APPS_SCRIPT_CODE`, press **Build / refresh tracked template**. It calls `POST /google/sheet_template` (admin-token-gated; the PHP tier attaches the token after its puzztech check):
 
-- With no template stored, it builds one: a spreadsheet in the impersonated user's own My Drive, shared with no one, with the Work (sheet id 0) and Metadata (sheet id 1) tabs the copy path addresses, the hidden warning-protected `_pb_activity` tab with headers, and one bound script carrying the current `GOOGLE_APPS_SCRIPT_CODE` and manifest. That is a single `projects.create`; if Google is refusing creations the button reports a 429 and nothing is stored, so try again later. Both ids go into `PUZZLE_SHEET_TEMPLATE_ID` and `PUZZLE_SHEET_TEMPLATE_SCRIPT_ID`.
+- With no template stored, it builds one: a spreadsheet in the impersonated user's own My Drive, shared with no one, with the Metadata (sheet id 1), Summary (sheet id 3) and 1000-row Work (sheet id 0) tabs of the [sheet layout](#sheet-layout), the hidden warning-protected `_pb_activity` tab (sheet id 2) with headers, and one bound script carrying the current `GOOGLE_APPS_SCRIPT_CODE` and manifest. That is a single `projects.create`; if Google is refusing creations the button reports a 429 and nothing is stored, so try again later. Both ids go into `PUZZLE_SHEET_TEMPLATE_ID` and `PUZZLE_SHEET_TEMPLATE_SCRIPT_ID`.
 - With a template stored, it pushes the current code to the template's script (`updateContent` only, no creation quota). Do this after every change to `GOOGLE_APPS_SCRIPT_CODE`. If the script cannot be updated it builds a new template instead.
 - **Rebuild from scratch** always builds a new template. The old one is left in Drive (not deleted).
 
 Copies made before a refresh keep the code they were copied with.
+
+**After deploying the Summary tab change** (or any later change to the tabs the builder creates): paste the current `scripts/puzzle_tools_addon_latest.gs` into `GOOGLE_APPS_SCRIPT_CODE` and save, then press **Rebuild from scratch**. The new code is what keeps the Summary tab out of the sheet count, and the new template has the Summary tab and the 1000-row Work tab built in. Until then nothing breaks: copies of the old template still get the Summary tab and the bigger Work tab at creation (see [Sheet layout](#sheet-layout)), but with the old add-on code their sheet count reads one higher (3 for a new sheet instead of 2). A plain **Build / refresh tracked template** updates the code but not the template's tabs.
 
 To turn template mode off, clear `PUZZLE_SHEET_TEMPLATE_ID`.
 

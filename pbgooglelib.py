@@ -504,7 +504,12 @@ def get_puzzle_sheet_info_legacy(myfileid, puzzlename=None):
                 .get(spreadsheetId=myfileid, fields="sheets.properties.title")
                 .execute(http=threadsafe_http)
             )
-            result["sheetcount"] = len(spreadsheet.get("sheets", []))
+            # The built-in Summary tab is not counted, as in the add-on's
+            # num_sheets, so the number means what it did before that tab.
+            result["sheetcount"] = len([
+                sheet for sheet in spreadsheet.get("sheets", [])
+                if sheet.get("properties", {}).get("title") != SUMMARY_SHEET_TITLE
+            ])
             debug_log(5, f"[{puzz_label}] Sheet count: {result['sheetcount']}")
             sheetcount_success = True
             break  # Success, exit retry loop
@@ -819,80 +824,27 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
         )
         sys.exit(255)
 
-    # Now let's set initial contents
-    requests = []
-
-    sheet_properties = {
-        "metadata": {
-            "sheetId": 1,
-            "title": "Metadata",
-            "gridProperties": {
-                "rowCount": 7,
-                "columnCount": 2,
-                "hideGridlines": True,
-            },
-            "index": 0,
-        },
-        "work": {
-            "sheetId": 0,
-            "title": "Work",
-            "gridProperties": {
-                "rowCount": 100,
-                "columnCount": 26,
-                "frozenRowCount": 1,
-            },
-            "index": 2,
-        },
-    }
-
-    def get_fields(properties, prefix=""):
-        fields = []
-        for key in properties.keys():
-            if not prefix and key == "sheetId":
-                continue
-            label = prefix + "." + key if prefix else key
-            if isinstance(properties[key], dict):
-                fields.append(get_fields(properties[key], prefix=label))
-            else:
-                fields.append(label)
-        return ",".join(fields)
-
-    # Create new page if we're not doing a template copy
-    if source_id is None:
-        requests.append(
-            {
-                "addSheet": {
-                    "properties": sheet_properties["metadata"],
-                }
-            }
-        )
-
-        requests.append(
-            {
-                "addSheet": {
-                    "properties": sheet_properties["work"],
-                }
-            }
-        )
+    # Now let's set initial contents. What the new file already has depends
+    # on where it came from (blank: one default tab; current tracked template:
+    # everything; a template built before the Summary tab existed, or a
+    # SHEETS_TEMPLATE_ID copy: Metadata and Work only), so read its tabs and
+    # add or adjust whatever is missing.
+    layout = _read_sheet_layout(sheet_file.get("id"), name, max_retries, retry_delay)
+    if layout is None:
+        # Could not read it. A blank file has exactly the default tab (id 0);
+        # a copy is taken to have Work (0) and Metadata (1), and the Summary
+        # tab is left alone because adding one that exists would fail.
+        debug_log(2, f"[{name}] Could not read the new sheet's tabs; assuming the "
+                  f"{'blank' if source_id is None else 'template'} layout"
+                  f"{'' if source_id is None else ' and leaving the Summary tab as it is'}")
+        layout = [{"sheetId": _TEMPLATE_WORK_SHEET_ID, "title": "Work"}]
+        if source_id is not None:
+            layout.insert(0, {"sheetId": _TEMPLATE_METADATA_SHEET_ID, "title": "Metadata"})
+        add_summary = source_id is None
     else:
-        requests.append(
-            {
-                "updateSheetProperties": {
-                    "properties": sheet_properties["metadata"],
-                    "fields": get_fields(sheet_properties["metadata"]),
-                }
-            }
-        )
+        add_summary = True
 
-        # Relabel existing sheet as "Work" and setup appropriately
-        requests.append(
-            {
-                "updateSheetProperties": {
-                    "properties": sheet_properties["work"],
-                    "fields": get_fields(sheet_properties["work"]),
-                }
-            }
-        )
+    requests = _tab_layout_requests(layout, add_summary=add_summary)
 
     # Set format of metadata sheet
     requests.append(
@@ -1009,7 +961,7 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
                         "values": [
                             {
                                 "userEnteredValue": {
-                                    "stringValue": "Use the work sheet (see tabs below) for work and create additional sheets as needed."
+                                    "stringValue": "Use the Work tab for work (add tabs as needed) and keep the Summary tab current for anyone joining."
                                 }
                             }
                         ]
@@ -1098,6 +1050,169 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
     return sheet_file.get("id"), tracked
 
 
+def _read_sheet_layout(sheet_id, puzz_label, max_retries, retry_delay):
+    """The tabs of a spreadsheet, in tab order, as a list of
+    {"sheetId", "title", "rowCount", "columnCount"}; None if it cannot be read.
+
+    One spreadsheets.get per new sheet. Never fatal: the caller falls back to
+    the layout it expects.
+    """
+    for attempt in range(max_retries):
+        try:
+            _rate_limiter.acquire()
+            response = sheetsservice.spreadsheets().get(
+                spreadsheetId=sheet_id,
+                fields="sheets.properties(sheetId,title,index,gridProperties(rowCount,columnCount))",
+            ).execute()
+            tabs = []
+            for sheet in list(response.get("sheets", []) or []):
+                props = sheet.get("properties", {})
+                grid = props.get("gridProperties", {}) or {}
+                tabs.append({
+                    # Google omits zero-valued fields: the first tab has no
+                    # "index" and sheet id 0 has no "sheetId".
+                    "sheetId": int(props.get("sheetId", 0)),
+                    "title": str(props.get("title", "")),
+                    "index": int(props.get("index", 0)),
+                    "rowCount": grid.get("rowCount"),
+                    "columnCount": grid.get("columnCount"),
+                })
+            tabs.sort(key=lambda t: t["index"])
+            return tabs or None
+        except Exception as e:
+            if _is_rate_limit_error(e):
+                debug_log(3, f"[{puzz_label}] Rate limit reading sheet tabs, waiting {retry_delay}s "
+                          f"(attempt {attempt + 1}/{max_retries}): {e}")
+                _retry_sleep(retry_delay, attempt, max_retries)
+            else:
+                debug_log(2, f"[{puzz_label}] Could not read sheet tabs: {e}")
+                return None
+    debug_log(2, f"[{puzz_label}] EXHAUSTED retries reading sheet tabs")
+    return None
+
+
+def _property_fields(properties, prefix=""):
+    """Field mask naming every leaf of a sheet-properties dict but sheetId."""
+    fields = []
+    for key, value in properties.items():
+        if not prefix and key == "sheetId":
+            continue
+        label = prefix + "." + key if prefix else key
+        fields.append(_property_fields(value, prefix=label) if isinstance(value, dict) else label)
+    return ",".join(fields)
+
+
+def _tab_layout_requests(layout, add_summary=True):
+    """batchUpdate requests that turn a new file's tabs into
+    Metadata, Summary, Work, (anything else, e.g. hidden _pb_activity).
+
+    layout is what _read_sheet_layout returned for the file. A tab that is
+    there is updated, one that is not is added, so the same code serves a
+    blank spreadsheet, a copy of the current tracked template, a copy of a
+    template built before the Summary tab existed, and a SHEETS_TEMPLATE_ID
+    copy. Work is sheet id 0 and Metadata sheet id 1 in all of them (the rest
+    of create_puzzle_sheet and the #gid=1 in drive_uri rely on that); Summary
+    is found by title, and a Summary tab that is already there is not
+    rewritten.
+    """
+    order = [dict(tab) for tab in layout]
+    by_id = {tab["sheetId"]: tab for tab in order}
+    requests = []
+
+    def place(tab_id, position, properties):
+        """Add or update one tab so it ends up at `position`."""
+        position = min(position, len(order))
+        tab = by_id.get(tab_id)
+        if tab is None:
+            properties = dict(properties, sheetId=tab_id, index=position)
+            requests.append({"addSheet": {"properties": properties}})
+            tab = {"sheetId": tab_id, "title": properties["title"]}
+            by_id[tab_id] = tab
+            order.insert(position, tab)
+            return
+        current = order.index(tab)
+        position = min(position, len(order) - 1)
+        properties = dict(properties, sheetId=tab_id)
+        if current != position:
+            # updateSheetProperties counts positions as they are before the
+            # move, so moving a tab to the right needs one more.
+            properties["index"] = position if current > position else position + 1
+            order.remove(tab)
+            order.insert(position, tab)
+        requests.append({"updateSheetProperties": {
+            "properties": properties, "fields": _property_fields(properties),
+        }})
+
+    place(_TEMPLATE_METADATA_SHEET_ID, 0, {
+        "title": "Metadata",
+        "gridProperties": {"rowCount": 7, "columnCount": 2, "hideGridlines": True},
+    })
+
+    next_position = 1
+    summary = next((tab for tab in order if tab["title"] == SUMMARY_SHEET_TITLE), None)
+    if summary is not None:
+        place(summary["sheetId"], 1, {"title": SUMMARY_SHEET_TITLE})
+        next_position = 2
+    elif add_summary:
+        summary_id = _TEMPLATE_SUMMARY_SHEET_ID
+        if summary_id in by_id:
+            summary_id = max(by_id) + 1
+        place(summary_id, 1, dict(_SUMMARY_SHEET_PROPERTIES))
+        requests.extend(_summary_content_requests(summary_id))
+        next_position = 2
+
+    # Work: at least WORK_SHEET_MIN_ROWS x WORK_SHEET_MIN_COLUMNS, never
+    # smaller than the tab already is.
+    work = by_id.get(_TEMPLATE_WORK_SHEET_ID, {})
+    place(_TEMPLATE_WORK_SHEET_ID, next_position, {
+        "title": "Work",
+        "gridProperties": {
+            "rowCount": max(int(work.get("rowCount") or 0), WORK_SHEET_MIN_ROWS),
+            "columnCount": max(int(work.get("columnCount") or 0), WORK_SHEET_MIN_COLUMNS),
+            "frozenRowCount": 1,
+        },
+    })
+    return requests
+
+
+def _summary_content_requests(sheet_id):
+    """Column widths, row heights and the labelled sections of a new Summary tab."""
+    bold = {"textFormat": {"bold": True}, "verticalAlignment": "TOP"}
+    body = {"wrapStrategy": "WRAP", "verticalAlignment": "TOP"}
+    rows = [{"values": [{
+        "userEnteredValue": {"stringValue": SUMMARY_SHEET_HEADING},
+        "userEnteredFormat": {"textFormat": {"bold": True}},
+    }]}]
+    for label in SUMMARY_SHEET_SECTIONS:
+        rows.append({"values": [
+            {"userEnteredValue": {"stringValue": label}, "userEnteredFormat": bold},
+            {"userEnteredFormat": body},
+        ]})
+
+    def size(dimension, start, end, pixels):
+        return {"updateDimensionProperties": {
+            "properties": {"pixelSize": pixels},
+            "range": {"sheetId": sheet_id, "dimension": dimension, "startIndex": start, "endIndex": end},
+            "fields": "pixelSize",
+        }}
+
+    return [
+        size("COLUMNS", 0, 1, 200),
+        size("COLUMNS", 1, 2, 800),
+        size("ROWS", 1, 1 + len(SUMMARY_SHEET_SECTIONS), 90),
+        {"updateCells": {
+            "range": {
+                "sheetId": sheet_id,
+                "startRowIndex": 0, "startColumnIndex": 0,
+                "endRowIndex": len(rows), "endColumnIndex": 2,
+            },
+            "fields": "userEnteredValue,userEnteredFormat.textFormat.bold,"
+                      "userEnteredFormat.wrapStrategy,userEnteredFormat.verticalAlignment",
+            "rows": rows,
+        }},
+    ]
+
+
 def _clear_copied_activity_rows(sheet_id, puzz_label, max_retries, retry_delay):
     """Empty _pb_activity below its header row in a fresh template copy.
 
@@ -1151,6 +1266,7 @@ _APPS_SCRIPT_ONEDIT_CODE = r"""
  */
 
 var ACTIVITY_SHEET_NAME = '_pb_activity';
+var SUMMARY_SHEET_NAME = 'Summary';
 
 /**
  * Simple trigger — fires on every manual edit.
@@ -1185,8 +1301,12 @@ function onEdit(e) {
     }
 
     var now = Math.floor(Date.now() / 1000);
-    // Count sheets, excluding the activity sheet itself
+    // Count sheets, excluding the activity sheet itself and the built-in
+    // Summary tab (so the count is the same as before Summary existed)
     var numSheets = ss.getSheets().length - 1;
+    if (ss.getSheetByName(SUMMARY_SHEET_NAME)) {
+      numSheets -= 1;
+    }
 
     // Update or insert editor row (use toString for safe comparison)
     var data = actSheet.getDataRange().getValues();
@@ -1226,6 +1346,28 @@ _ACTIVITY_HEADERS = ["editor", "timestamp", "num_sheets"]
 _TEMPLATE_WORK_SHEET_ID = 0
 _TEMPLATE_METADATA_SHEET_ID = 1
 _TEMPLATE_ACTIVITY_SHEET_ID = 2
+_TEMPLATE_SUMMARY_SHEET_ID = 3
+
+# A new Work tab is this big (a tab that is already bigger is left alone).
+# It used to be 100 rows, and puzzles ran off the end.
+WORK_SHEET_MIN_ROWS = 1000
+WORK_SHEET_MIN_COLUMNS = 26
+
+# The Summary tab: what someone joining the puzzle reads first, kept current
+# by whoever is working it. Sits between Metadata and Work. The add-on does
+# not count it in num_sheets (see onEdit), so sheetcount is unchanged by it.
+SUMMARY_SHEET_TITLE = "Summary"
+SUMMARY_SHEET_HEADING = "Summary — keep this current"
+SUMMARY_SHEET_SECTIONS = [
+    "Where we are",
+    "What we've tried",
+    "Stuck on / what we need",
+    "Next steps",
+]
+_SUMMARY_SHEET_PROPERTIES = {
+    "title": SUMMARY_SHEET_TITLE,
+    "gridProperties": {"rowCount": 20, "columnCount": 2},
+}
 
 SHEET_TEMPLATE_TITLE = "Puzzleboss puzzle sheet template (do not edit)"
 
@@ -1534,8 +1676,8 @@ def tracked_template_id() -> str:
 
 def build_sheet_template(max_retries: Optional[int] = None) -> dict:
     """
-    Build a new tracked template spreadsheet: the Work/Metadata layout the
-    copy path in create_puzzle_sheet() expects, the hidden protected
+    Build a new tracked template spreadsheet: the Metadata/Summary/Work
+    layout the copy path in create_puzzle_sheet() expects, the hidden protected
     _pb_activity tab with headers, and a bound script carrying the current
     GOOGLE_APPS_SCRIPT_CODE (one projects.create).
 
@@ -1578,13 +1720,19 @@ def build_sheet_template(max_retries: Optional[int] = None) -> dict:
                         "sheetId": _TEMPLATE_METADATA_SHEET_ID, "title": "Metadata", "index": 0,
                         "gridProperties": {"rowCount": 7, "columnCount": 2, "hideGridlines": True},
                     }},
+                    {"properties": dict(
+                        _SUMMARY_SHEET_PROPERTIES, sheetId=_TEMPLATE_SUMMARY_SHEET_ID, index=1,
+                    )},
                     {"properties": {
-                        "sheetId": _TEMPLATE_WORK_SHEET_ID, "title": "Work", "index": 1,
-                        "gridProperties": {"rowCount": 100, "columnCount": 26, "frozenRowCount": 1},
+                        "sheetId": _TEMPLATE_WORK_SHEET_ID, "title": "Work", "index": 2,
+                        "gridProperties": {
+                            "rowCount": WORK_SHEET_MIN_ROWS, "columnCount": WORK_SHEET_MIN_COLUMNS,
+                            "frozenRowCount": 1,
+                        },
                     }},
                     {"properties": {
                         "sheetId": _TEMPLATE_ACTIVITY_SHEET_ID, "title": _ACTIVITY_SHEET_NAME,
-                        "index": 2, "hidden": True,
+                        "index": 3, "hidden": True,
                     }},
                 ],
             },
@@ -1601,8 +1749,13 @@ def build_sheet_template(max_retries: Optional[int] = None) -> dict:
 
     try:
         _head_and_protect_activity_tab(template_id, _TEMPLATE_ACTIVITY_SHEET_ID)
+        _rate_limiter.acquire()
+        sheetsservice.spreadsheets().batchUpdate(
+            spreadsheetId=template_id,
+            body={"requests": _summary_content_requests(_TEMPLATE_SUMMARY_SHEET_ID)},
+        ).execute()
     except Exception as e:
-        debug_log(1, f"[{label}] Failed to set up _pb_activity on the template: {e}")
+        debug_log(1, f"[{label}] Failed to set up _pb_activity and Summary on the template: {e}")
         result["status"] = ACTIVATION_RATE_LIMITED if _is_rate_limit_error(e) else ACTIVATION_FAILED
         result["error"] = str(e)
     else:

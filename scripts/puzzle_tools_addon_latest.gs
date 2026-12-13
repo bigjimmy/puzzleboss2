@@ -307,6 +307,7 @@ function _shouldContinueFromDialog(dialogResult) {
  */
 
 const ACTIVITY_SHEET_NAME = '_pb_activity';
+const SUMMARY_SHEET_NAME = 'Summary';
 
 function onEdit(e) {
   try {
@@ -335,8 +336,12 @@ function onEdit(e) {
     }
 
     const now = Math.floor(Date.now() / 1000);
-    // Count sheets, excluding the activity sheet itself
-    const numSheets = ss.getSheets().length - 1;
+    // Count sheets, excluding the activity sheet itself and the built-in
+    // Summary tab (so the count is the same as before Summary existed)
+    let numSheets = ss.getSheets().length - 1;
+    if (ss.getSheetByName(SUMMARY_SHEET_NAME)) {
+      numSheets -= 1;
+    }
 
     // Update or insert editor row
     const data = actSheet.getDataRange().getValues();
