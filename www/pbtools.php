@@ -193,7 +193,7 @@ Ask any of them to add you.
   <tr>
     <td>Make someone a puzzleboss (username):</td>
     <td>
-      <form action="pbtools.php#puzzleboss-team" method="post" class="inline-form">
+      <form action="#puzzleboss-team" method="post" class="inline-form">
         <?= pb_csrf_field() ?>
         <input type="text" name="pbteam_name" list="pbteam-solvers" autocomplete="off" required>
         <datalist id="pbteam-solvers">
@@ -222,7 +222,7 @@ Ask any of them to add you.
     <?php if ($team_can_manage): ?>
     <td>
       <?php if ((int)$member->id !== (int)$team_uid): ?>
-      <form action="pbtools.php#puzzleboss-team" method="post" class="inline-form">
+      <form action="#puzzleboss-team" method="post" class="inline-form">
         <?= pb_csrf_field() ?>
         <input type="hidden" name="pbteam_name" value="<?= htmlentities($member->name) ?>">
         <input type="submit" name="pbteam_remove" value="Remove" class="btn-danger-light">

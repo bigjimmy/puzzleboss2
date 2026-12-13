@@ -905,6 +905,7 @@ def test_puzzleboss_team_self_managed():
             page.click("#puzzleboss-team input[name=pbteam_add]")
             page.wait_for_load_state("networkidle")
             assert has("puzzleboss", other_id), "add on the tools page did not grant the role"
+            assert f"assumedid={boss}" in page.url, f"form post lost the page's query string: {page.url}"
             row = page.locator("#pbteam-table tr", has_text=other)
             assert row.count() == 1, "new puzzleboss not listed"
             own = page.locator("#pbteam-table tr", has_text=boss)
