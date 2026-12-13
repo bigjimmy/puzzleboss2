@@ -63,6 +63,7 @@ $categories = [
   'bigjimmy' => ['BigJimmy Bot', 'Sheet activity polling bot configuration'],
   'google' => ['Google Sheets & Drive', 'Google API and sheet template settings'],
   'discord' => ['Discord (Puzzcord)', 'Discord bot integration'],
+  'pbmail' => ['Hunt Email (pbmail)', 'Where pbmail_inbox.py posts mail sent to the team address'],
   'puzzcord' => ['Puzzcord Bot Settings', 'Read only by the puzzcord bot (overlays its hunt_config) — not used by Puzzleboss itself'],
   'redis' => ['Redis', 'Response caching layer'],
   'llm' => ['LLM & AI', 'Gemini AI, natural language queries, and wiki RAG'],
@@ -105,8 +106,9 @@ $keyCategoryMap = [
   'SKIP_PUZZCORD' => 'discord',
   'PUZZCORD_HOST' => 'discord',
   'PUZZCORD_PORT' => 'discord',
-  'DISCORD_EMAIL_WEBHOOK' => 'discord',
-  'SLACK_EMAIL_WEBHOOK' => 'discord',
+
+  'DISCORD_EMAIL_WEBHOOK' => 'pbmail',
+  'SLACK_EMAIL_WEBHOOK' => 'pbmail',
 
   // Consumed by puzzcord only, via SQL.get_hunt_config(), which overlays this
   // table on top of the bot's config.json hunt_config block. Stored here (not
@@ -212,7 +214,7 @@ $keyDescriptions = [
   'SKIP_PUZZCORD' => 'Disable Discord integration',
   'PUZZCORD_HOST' => 'Hostname of the puzzcord daemon',
   'PUZZCORD_PORT' => 'Port of the puzzcord daemon',
-  'DISCORD_EMAIL_WEBHOOK' => 'Webhook URL for email-to-Discord forwarding',
+  'DISCORD_EMAIL_WEBHOOK' => 'Discord webhook URL for pbmail_inbox.py hunt-email notifications',
   'SLACK_EMAIL_WEBHOOK' => 'Slack incoming-webhook URL for pbmail_inbox.py hunt-email notifications (works alongside or instead of DISCORD_EMAIL_WEBHOOK)',
   'debugging_usernames' => 'Comma-separated usernames for whom the PHP frontend enables full error reporting and display',
   'REDIS_ENABLED' => 'Enable Redis caching (/all blob + write-through lastact)',
