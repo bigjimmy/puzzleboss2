@@ -265,6 +265,7 @@ if (isset($puzzleobj->lastact->time)) {
       <tbody>
         <tr><td>Puzzle Name</td><td><?= htmlentities($puzname) ?></td></tr>
         <tr><td>Round</td><td><?= htmlentities($puzzleobj->puzzle->roundname) ?></td></tr>
+        <tr><td>Puzzle Link</td><td><?php if (!empty($puzzleobj->puzzle->puzzle_uri)): ?><a href="<?= safe_href($puzzleobj->puzzle->puzzle_uri) ?>" target="_blank" rel="noopener"><?= htmlentities($puzzleobj->puzzle->puzzle_uri) ?></a><?php endif; ?></td></tr>
         <tr><td>Status</td><td><?= htmlentities($puzzleobj->puzzle->status) ?></td></tr>
         <tr><td>Answer</td><td><?= htmlentities($puzzleobj->puzzle->answer ?? '') ?></td></tr>
         <tr><td>Location</td><td><?= htmlentities($puzzleobj->puzzle->xyzloc ?? '') ?></td></tr>
@@ -328,6 +329,22 @@ if (isset($puzzleobj->lastact->time)) {
             <?= pb_csrf_field() ?>
             <input type="hidden" name="part" value="name">
             <input type="text" required minlength="1" name="value" value="<?= htmlentities($puzname) ?>">
+            <input type="submit" name="submit" value="Update">
+          </form>
+        </td>
+      </tr>
+
+      <!-- Change puzzle link -->
+      <tr>
+        <td>Puzzle Link</td>
+        <td colspan="2">
+          <form action="editpuzzle.php?pid=<?= $puzzid ?>" method="post" class="inline-form">
+            <input type="hidden" name="partupdate" value="yes">
+            <input type="hidden" name="pid" value="<?= $puzzid ?>">
+            <input type="hidden" name="uid" value="<?= $userid ?>">
+            <?= pb_csrf_field() ?>
+            <input type="hidden" name="part" value="puzzle_uri">
+            <input type="url" required name="value" value="<?= htmlentities($puzzleobj->puzzle->puzzle_uri ?? '') ?>">
             <input type="submit" name="submit" value="Update">
           </form>
         </td>
