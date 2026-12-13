@@ -5,12 +5,18 @@ description: >
   Successfully activated puzzles get sheetenabled=1. Equivalent to the former
   puzzcord !activate_all command. Requires Google integration
   (SKIP_GOOGLE_API=false and valid service-account credentials).
+
+  Bounded to finish well inside the worker timeout: newest puzzles go first,
+  no new activation starts after about 30 seconds, and it stops at the first
+  429 from the Apps Script API (Google throttles script creation per user).
+  Puzzles it did not reach are listed in remaining_names; bigjimmybot retries
+  them in the background with backoff, so calling this again is optional.
 tags:
   - Puzzles
 parameters: []
 responses:
   200:
-    description: Activation attempted on all eligible puzzles (per-puzzle failures are reported in results, not as an HTTP error)
+    description: Activation attempted on eligible puzzles until the time budget or a rate limit (per-puzzle failures are reported in results, not as an HTTP error)
     schema:
       type: object
       properties:
@@ -40,7 +46,18 @@ responses:
                 enum: [activated, failed, error]
               error:
                 type: string
-                description: Exception message (only when status is error)
+                description: Google's error text or the exception message (when status is failed or error)
+        remaining:
+          type: integer
+          description: Puzzles not attempted because the time budget ran out or Google rate-limited script creation
+        remaining_names:
+          type: array
+          items:
+            type: string
+          description: Names of the puzzles not attempted
+        rate_limited:
+          type: boolean
+          description: True when the Apps Script API refused with 429 and the batch stopped early
   500:
     description: Database error while listing puzzles
     schema:

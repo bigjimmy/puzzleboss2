@@ -1,0 +1,86 @@
+Build or refresh the tracked puzzle-sheet template
+---
+tags:
+  - Puzzles
+summary: Build or refresh the tracked puzzle-sheet template
+description: |
+  Google throttles Apps Script projects.create per impersonated user (about
+  25 an hour, then 429 RESOURCE_EXHAUSTED), but copying a spreadsheet that
+  already has the bound tracker copies the script too, without that quota.
+  This endpoint maintains the template that new puzzle sheets are copied
+  from (config key PUZZLE_SHEET_TEMPLATE_ID).
+
+  With a template and its script id (PUZZLE_SHEET_TEMPLATE_SCRIPT_ID) already
+  stored, and no "rebuild": true, it pushes the current
+  GOOGLE_APPS_SCRIPT_CODE / GOOGLE_APPS_SCRIPT_MANIFEST to the template's
+  bound script (no projects.create). Otherwise, or when that push fails with
+  anything but a 429, it builds a new template (Work and Metadata tabs, the
+  hidden protected _pb_activity tab, one bound script) in the impersonated
+  user's My Drive, shared with no one, and stores both ids in the config
+  table. A replaced template is left in Drive, not deleted.
+
+  Requires X-PB-Internal-Token. The PHP tier (config.php) attaches it only
+  after a puzztech check.
+parameters:
+  - name: X-PB-Internal-Token
+    in: header
+    type: string
+    required: true
+    description: The internal token from puzzleboss.yaml API.INTERNAL_TOKEN. The PHP tier attaches it only after a puzztech check.
+  - name: body
+    in: body
+    required: false
+    schema:
+      type: object
+      properties:
+        rebuild:
+          type: boolean
+          description: Build a new template even if one is stored
+responses:
+  200:
+    description: Template built or refreshed
+    schema:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        action:
+          type: string
+          enum: [built, refreshed]
+        template_id:
+          type: string
+          description: Drive id of the template (now in PUZZLE_SHEET_TEMPLATE_ID)
+        script_id:
+          type: string
+          description: Id of the template's bound script (in PUZZLE_SHEET_TEMPLATE_SCRIPT_ID)
+        previous_template_id:
+          type: string
+          description: The template this one replaced, if any (built only)
+  400:
+    description: Google integration is disabled (SKIP_GOOGLE_API)
+    schema:
+      type: object
+      properties:
+        status: { type: string, example: error }
+        error: { type: string }
+  403:
+    description: Missing or wrong internal token while ADMIN_TOKEN_ENFORCE is true
+    schema:
+      type: object
+      properties:
+        error: { type: string, example: internal token required }
+  429:
+    description: Google is refusing Apps Script calls for this user; try later
+    schema:
+      type: object
+      properties:
+        status: { type: string, example: error }
+        error: { type: string }
+  500:
+    description: The build failed; the half-built spreadsheet was trashed
+    schema:
+      type: object
+      properties:
+        status: { type: string, example: error }
+        error: { type: string }

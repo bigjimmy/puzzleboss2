@@ -2,6 +2,7 @@
 
 import MySQLdb
 import sys
+import time
 import flasgger
 import pblib
 import traceback
@@ -25,8 +26,8 @@ from pblib import (
 )
 import pbgooglelib
 from pbgooglelib import (
-    initdrive, create_puzzle_sheet, create_round_folder,
-    delete_puzzle_sheet, activate_puzzle_sheet_via_api,
+    initdrive, create_puzzle_sheet_with_tracking, create_round_folder,
+    delete_puzzle_sheet, try_activate_puzzle_sheet,
     provision_new_google_user, delete_google_user,
 )
 from pbdiscordlib import (
@@ -1596,20 +1597,25 @@ def _run_creation_step(code, step):
         round_drive_id = round_drive_uri.split("/")[-1]
         chat_link = req.get("chat_channel_link", "")
 
-        drive_id = create_puzzle_sheet(
+        drive_id, tracked = create_puzzle_sheet_with_tracking(
             round_drive_id,
             {"name": name, "roundname": round_name, "puzzle_uri": puzzle_uri, "chat_uri": chat_link},
         )
         drive_uri = f"https://docs.google.com/spreadsheets/d/{drive_id}/edit#gid=1"
 
+        # A copy of the tracked template already carries the bound tracker:
+        # record it as activated now, and step 4 has nothing to do.
         cursor.execute(
-            "UPDATE temp_puzzle_creation SET drive_id = %s, drive_uri = %s WHERE code = %s",
-            (drive_id, drive_uri, code),
+            "UPDATE temp_puzzle_creation SET drive_id = %s, drive_uri = %s, addon_activated = %s WHERE code = %s",
+            (drive_id, drive_uri, 1 if tracked else 0, code),
         )
         conn.commit()
+        if tracked:
+            increment_botstat(pblib.SHEET_STAT_TEMPLATE_COPIES, conn)
 
-        debug_log(3, f"Step 3: Created Google Sheet for {name}")
-        return {"status": "ok", "step": 3, "message": f"Created Google Sheet for {name}", "drive_id": drive_id, "drive_uri": drive_uri}
+        debug_log(3, f"Step 3: Created Google Sheet for {name}" + (" from the tracked template" if tracked else ""))
+        return {"status": "ok", "step": 3, "message": f"Created Google Sheet for {name}", "drive_id": drive_id,
+                "drive_uri": drive_uri, "tracked": tracked}
 
     elif step == 4:
         if configstruct.get("SKIP_GOOGLE_API") == "true":
@@ -1621,9 +1627,18 @@ def _run_creation_step(code, step):
             debug_log(2, f"Step 4: No drive_id found for {name}, skipping activation")
             return {"status": "ok", "step": 4, "addon_activated": False, "message": f"No Google Sheet to activate for {name}"}
 
+        if req.get("addon_activated"):
+            debug_log(3, f"Step 4: Sheet for {name} was copied from the tracked template, no activation needed")
+            return {"status": "ok", "step": 4, "addon_activated": True, "from_template": True,
+                    "message": f"Sheet tracking enabled for {name} (tracked template)"}
+
         addon_activated = False
         try:
-            addon_activated = activate_puzzle_sheet_via_api(drive_id, name)
+            result = try_activate_puzzle_sheet(drive_id, name)
+            pblib.record_sheet_activation_stats(result, conn)
+            addon_activated = result["status"] == pbgooglelib.ACTIVATION_ACTIVATED
+            if not addon_activated:
+                debug_log(2, f"Step 4: Apps Script activation for {name} ended {result['status']}: {result['error']}")
         except Exception as ae:
             debug_log(2, f"Step 4: Apps Script activation failed for {name}, bigjimmy will fall back: {ae}")
 
@@ -1636,7 +1651,9 @@ def _run_creation_step(code, step):
             debug_log(3, f"Step 4: Sheet tracking enabled for {name}")
             return {"status": "ok", "step": 4, "addon_activated": True, "message": f"Sheet tracking enabled for {name}"}
         else:
-            debug_log(2, f"Step 4: Sheet tracking activation failed for {name}, bigjimmy will use legacy tracking")
+            increment_botstat(pblib.SHEET_STAT_FALLBACKS, conn)
+            debug_log(2, f"Step 4: Sheet tracking activation failed for {name}, bigjimmy will use legacy tracking "
+                      "and retry the activation")
             return {"status": "ok", "step": 4, "addon_activated": False, "message": f"Sheet tracking activation failed for {name} — will use legacy tracking"}
 
     elif step == 5:
@@ -1885,12 +1902,26 @@ def finish_puzzle_creation(code):
         return {"status": "error", "error": f"Step {step} failed: {e}"}, 500
 
 
+# activate_all stops starting new activations after this many seconds. One
+# activation is about five Google calls plus at most one quota wait
+# (ACTIVATE_ALL_MAX_RETRIES attempts), so the request ends well inside the
+# 60-second gunicorn worker timeout.
+ACTIVATE_ALL_TIME_BUDGET_SECONDS = 30
+ACTIVATE_ALL_MAX_RETRIES = 2
+
+
 @app.route("/puzzles/activate_all", endpoint="post_activate_all", methods=["POST"])
 @swag_from("swag/postactivateall.yaml", endpoint="post_activate_all", methods=["POST"])
 def activate_all_sheets():
     """
-    Batch-activate the PB tracking add-on on all unsolved puzzles where
+    Batch-activate the PB tracking add-on on unsolved puzzles where
     sheetenabled=0. Equivalent to the former puzzcord !activate_all command.
+
+    Bounded so the request finishes well inside the gunicorn worker timeout:
+    it stops starting activations after ACTIVATE_ALL_TIME_BUDGET_SECONDS, and
+    stops at the first 429 (Google refuses projects.create per user, so the
+    rest would be refused too). Whatever it did not reach is reported in
+    "remaining"; bigjimmybot keeps retrying those in the background.
     """
     debug_log(3, "activate_all_sheets called")
 
@@ -1905,6 +1936,7 @@ def activate_all_sheets():
               AND status <> 'Solved'
               AND drive_id IS NOT NULL
               AND drive_id <> ''
+            ORDER BY id DESC
             """
         )
         puzzles = cursor.fetchall()
@@ -1917,17 +1949,29 @@ def activate_all_sheets():
             "status": "ok",
             "message": "No puzzles need activation",
             "activated": 0,
-            "failed": 0
+            "failed": 0,
+            "remaining": 0,
+            "remaining_names": [],
+            "rate_limited": False,
         }
 
     activated = 0
     failed = 0
     results = []
+    rate_limited = False
+    remaining_names = []
+    started = time.monotonic()
 
-    for puzzle in puzzles:
+    for index, puzzle in enumerate(puzzles):
+        if rate_limited or time.monotonic() - started >= ACTIVATE_ALL_TIME_BUDGET_SECONDS:
+            remaining_names = [p["name"] for p in puzzles[index:]]
+            break
         try:
-            success = activate_puzzle_sheet_via_api(puzzle["drive_id"], puzzle["name"])
-            if success:
+            result = try_activate_puzzle_sheet(
+                puzzle["drive_id"], puzzle["name"], max_retries=ACTIVATE_ALL_MAX_RETRIES
+            )
+            pblib.record_sheet_activation_stats(result, conn)
+            if result["status"] == pbgooglelib.ACTIVATION_ACTIVATED:
                 conn2, cursor2 = _cursor()
                 cursor2.execute(
                     "UPDATE puzzle SET sheetenabled = 1 WHERE id = %s",
@@ -1938,22 +1982,122 @@ def activate_all_sheets():
                 results.append({"name": puzzle["name"], "status": "activated"})
             else:
                 failed += 1
-                results.append({"name": puzzle["name"], "status": "failed"})
+                entry = {"name": puzzle["name"], "status": "failed"}
+                if result.get("error"):
+                    entry["error"] = result["error"]
+                results.append(entry)
+                if result["status"] == pbgooglelib.ACTIVATION_RATE_LIMITED:
+                    rate_limited = True
         except Exception as e:
             failed += 1
             results.append({"name": puzzle["name"], "status": "error", "error": str(e)})
             debug_log(2, f"activate_all: error activating {puzzle['name']}: {e}")
 
-    debug_log(3, f"activate_all_sheets: {activated} activated, {failed} failed "
-              f"out of {len(puzzles)} total")
+    remaining = len(remaining_names)
+    debug_log(3, f"activate_all_sheets: {activated} activated, {failed} failed, {remaining} not attempted "
+              f"out of {len(puzzles)} total (rate_limited={rate_limited})")
+
+    message = f"Activated {activated}/{len(puzzles)} sheets"
+    if remaining:
+        reason = "Google is rate-limiting script creation" if rate_limited else "time budget used"
+        message += f"; {remaining} not attempted ({reason}), bigjimmy will keep retrying them"
 
     return {
         "status": "ok",
-        "message": f"Activated {activated}/{len(puzzles)} sheets",
+        "message": message,
         "activated": activated,
         "failed": failed,
-        "results": results
+        "results": results,
+        "remaining": remaining,
+        "remaining_names": remaining_names,
+        "rate_limited": rate_limited,
     }
+
+
+# ── Tracked sheet template ──────────────────────────────────────────
+
+SHEET_TEMPLATE_CONFIG_KEY = "PUZZLE_SHEET_TEMPLATE_ID"
+SHEET_TEMPLATE_SCRIPT_CONFIG_KEY = "PUZZLE_SHEET_TEMPLATE_SCRIPT_ID"
+
+
+def _store_config_value(cursor, key, value):
+    """Upsert one config row and apply it to this worker at once (others
+    pick it up on their next config refresh)."""
+    cursor.execute(
+        "INSERT INTO config (`key`, `val`) VALUES (%s, %s) ON DUPLICATE KEY UPDATE `val`=%s",
+        (key, value, value),
+    )
+    configstruct[key] = value
+
+
+@app.route("/google/sheet_template", endpoint="post_sheet_template", methods=["POST"])
+@swag_from("swag/postsheettemplate.yaml", endpoint="post_sheet_template", methods=["POST"])
+@admin_token_gated
+def post_sheet_template():
+    """Build or refresh the tracked puzzle-sheet template.
+
+    With a template and its script id already stored (and no "rebuild": true
+    in the body), pushes the current GOOGLE_APPS_SCRIPT_CODE / manifest to
+    the template's bound script: no projects.create, so it works even while
+    Google is refusing script creation. Otherwise (or if that push fails for
+    any reason but a 429) builds a new template, one projects.create, and
+    stores its ids in PUZZLE_SHEET_TEMPLATE_ID / PUZZLE_SHEET_TEMPLATE_SCRIPT_ID.
+    """
+    debug_log(4, "start")
+    if configstruct.get("SKIP_GOOGLE_API", "false") == "true":
+        return {"status": "error", "error": "Google API integration is disabled (SKIP_GOOGLE_API)"}, 400
+
+    data = request.get_json(silent=True) or {}
+    rebuild = data.get("rebuild") is True
+
+    try:
+        template_id = pbgooglelib.tracked_template_id()
+        script_id = str(configstruct.get(SHEET_TEMPLATE_SCRIPT_CONFIG_KEY, "") or "").strip()
+
+        if template_id and script_id and not rebuild:
+            result = pbgooglelib.refresh_sheet_template_script(script_id)
+            if result["status"] == pbgooglelib.ACTIVATION_ACTIVATED:
+                debug_log(2, f"Tracked sheet template {template_id} refreshed with current script code")
+                return {
+                    "status": "ok",
+                    "action": "refreshed",
+                    "template_id": str(template_id),
+                    "script_id": str(script_id),
+                }
+            if result["status"] == pbgooglelib.ACTIVATION_RATE_LIMITED:
+                return {"status": "error", "error": f"Google is rate-limiting Apps Script calls, try again later: {result['error']}"}, 429
+            debug_log(2, f"Could not refresh template script {script_id} ({result['error']}); building a new template")
+
+        result = pbgooglelib.build_sheet_template()
+        if result["status"] != pbgooglelib.ACTIVATION_ACTIVATED:
+            if result.get("rate_limited_hits"):
+                increment_botstat(pblib.SHEET_STAT_RATE_LIMITED, mysql.connection, result["rate_limited_hits"])
+            if result["status"] == pbgooglelib.ACTIVATION_RATE_LIMITED:
+                return {
+                    "status": "error",
+                    "error": "Google is refusing to create Apps Script projects for this user right now "
+                             f"(per-user quota); try again later: {result['error']}",
+                }, 429
+            return {"status": "error", "error": f"Building the sheet template failed: {result['error']}"}, 500
+
+        new_template_id = str(result["template_id"])
+        new_script_id = str(result["script_id"])
+        conn, cursor = _cursor()
+        _store_config_value(cursor, SHEET_TEMPLATE_CONFIG_KEY, new_template_id)
+        _store_config_value(cursor, SHEET_TEMPLATE_SCRIPT_CONFIG_KEY, new_script_id)
+        conn.commit()
+        debug_log(2, f"Tracked sheet template built and stored: {new_template_id} (script {new_script_id}); "
+                  f"previous template: {template_id or 'none'}")
+        return {
+            "status": "ok",
+            "action": "built",
+            "template_id": new_template_id,
+            "script_id": new_script_id,
+            "previous_template_id": str(template_id) if template_id else None,
+        }
+    except Exception as e:
+        debug_log(1, f"Sheet template build/refresh failed: {e}")
+        return {"status": "error", "error": f"Sheet template build/refresh failed: {e}"}, 500
 
 
 @app.route("/rounds", endpoint="post_rounds", methods=["POST"])
