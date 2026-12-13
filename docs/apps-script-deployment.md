@@ -165,7 +165,7 @@ script_service.projects().updateContent(
 
 The code includes:
 - `onInstall(e)`: Runs when the add-on is first bound to the sheet
-- `onOpen(e)`: Creates the "Puzzle Tools" menu
+- `onOpen(e)`: Creates the "Puzzle Tools" menu. The first time a person opens a sheet, Google runs it without authorization (`authMode == NONE`), so it shows only **❗️ Puzzle Tools (click me!)** with one item, **Enable for this spreadsheet**. Choosing it (and authorizing, if Google asks) loads the full **🧩 Puzzle Tools** menu. Solvers have to do this themselves; nothing in Puzzleboss can do it for them. The activity tracker should not need it: `onEdit` is a simple trigger, which Google runs for every editor without authorization, and it writes only to the same spreadsheet. (Not yet confirmed by an edit made before enabling: in the 2026-12-13 test the tester enabled the menu first.)
 - `onEdit(e)`: Tracks editor activity by writing to hidden `_pb_activity` sheet
 - Tool functions: Grid manipulation, formatting, tab creation, hex grids, etc.
 
@@ -215,6 +215,8 @@ Two Grafana alerts (defined in the infra repo, not here) watch the API logs: **S
 ### Add-on Not Appearing in Menu
 
 **Symptoms**: New puzzle sheet created but "Puzzle Tools" menu doesn't appear
+
+First check it isn't the normal first-open state: a menu named **❗️ Puzzle Tools (click me!)** means the script is there and the person has not chosen **Enable for this spreadsheet** yet (see `onOpen` above). Only a sheet with no Puzzle Tools menu at all has a problem.
 
 **Causes**:
 1. Script deployment failed (check logs for errors)

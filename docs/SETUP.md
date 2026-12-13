@@ -230,7 +230,7 @@ Run through this list a few days before the hunt:
 
 - [ ] `GET /huntinfo` returns expected `TEAMNAME` and tag/status metadata
 - [ ] `POST /rounds` creates a test round (there is no round-delete endpoint — clean up test rounds directly in SQL, or fold them into the hunt-reset below)
-- [ ] `POST /puzzles` creates a test puzzle, the Drive sheet gets created, the Apps Script add-on is deployed (open the sheet, look for the "Puzzle Tools" menu)
+- [ ] `POST /puzzles` creates a test puzzle, the Drive sheet gets created, the Apps Script add-on is deployed (open the sheet: a **❗️ Puzzle Tools (click me!)** menu appears; choose **Enable for this spreadsheet** and the full menu loads. Then type in a cell and check that the puzzle's activity shows you, which proves the tracker)
 - [ ] BigJimmy bot is running and processing puzzles (check logs — `puzzleboss_bigjimmy_loop_iterations_total` should be incrementing in `metrics.php`)
 - [ ] An edit to a test sheet shows up in the activity log within ~1 minute (visible at `/activity.php` or `GET /activity`)
 - [ ] Discord channel auto-creation works (if enabled) — solving the test puzzle posts to the solve channel
