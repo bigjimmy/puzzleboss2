@@ -81,7 +81,8 @@ if (!$allowed) {
 
     <div class="field-label">Tips</div>
     <ul class="compact">
-      <li>Solver <em>"system"</em> (ID 100) represents automated actions not tied to a specific person.</li>
+      <li>Status changes, notes, answers and other edits made on these pages are logged under the person who made them.</li>
+      <li>Solver <em>"system"</em> (ID 100) represents automated actions, and changes made through Discord, which are not tied to a specific person here.</li>
       <li>Filters are preserved in the URL — bookmark or share a filtered view directly.</li>
       <li>Column visibility settings are saved in your browser's local storage.</li>
     </ul>

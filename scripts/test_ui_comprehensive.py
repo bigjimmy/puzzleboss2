@@ -776,6 +776,98 @@ def test_edit_puzzle_link():
     print(f"  ✓ Link changed on editpuzzle.php and stored: {stored}")
 
 
+def test_activity_attribution():
+    """A status change and a note made on the board as testuser show testuser
+    on the activity page; a change made with no user still shows system.
+
+    They used to be logged against the system solver whoever made them."""
+    import time as _time
+    puzzle_name = f"WhoDidIt{int(_time.time()) % 100000}"
+    rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    if not rounds:
+        requests.post(f"{API_URL}/rounds", json={"name": "WhoDidItRound"})
+        rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    requests.post(f"{API_URL}/puzzles", json={"puzzle": {
+        "name": puzzle_name, "round_id": rounds[0]["id"],
+        "puzzle_uri": "https://example.com/whodidit",
+    }})
+    puzzle_id = next((pz["id"] for pz in requests.get(f"{API_URL}/puzzles").json().get("puzzles", [])
+                      if pz["name"] == puzzle_name), None)
+    assert puzzle_id, "test puzzle was not created"
+    testuser_id = requests.get(f"{API_URL}/solvers/byname/testuser").json()["solver"]["id"]
+
+    # Straight to the API with no user, the way puzzcord does: stays system.
+    r = requests.post(f"{API_URL}/puzzles/{puzzle_id}/xyzloc", json={"xyzloc": "Nowhere", "source": "discord"})
+    assert r.ok, f"xyzloc write failed: {r.status_code} {r.text[:120]}"
+
+    def rows_of(activity_type):
+        return requests.get(f"{API_URL}/activitysearch",
+                            params={"puzzle_id": puzzle_id, "types": activity_type}).json().get("activity", [])
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        goto_main(page)
+        page.wait_for_selector(f"text={puzzle_name}", timeout=PAGE_LOAD_TIMEOUT)
+
+        print("  Changing the status on the board as testuser...")
+        change_puzzle_status(page, find_puzzle(page, puzzle_name), "Needs eyes")
+        save_and_close_dialog(page)
+        deadline = _time.time() + 10
+        while _time.time() < deadline and not rows_of("status"):
+            page.wait_for_timeout(200)
+        status_rows = rows_of("status")
+        assert status_rows, "the status change wrote no activity row"
+        assert status_rows[0]["solver_id"] == testuser_id, \
+            f"status row is attributed to solver {status_rows[0]['solver_id']}, expected testuser ({testuser_id})"
+        print("    ✓ Status row attributed to testuser")
+
+        print("  Writing a note on the board as testuser...")
+        goto_main(page)
+        page.wait_for_selector(f"text={puzzle_name}", timeout=PAGE_LOAD_TIMEOUT)
+        get_puzzle_icons(find_puzzle(page, puzzle_name))[4].click()
+        page.wait_for_selector("dialog textarea", timeout=DIALOG_TIMEOUT)
+        page.locator("dialog textarea").fill("check the third clue")
+        save_and_close_dialog(page)
+        deadline = _time.time() + 10
+        while _time.time() < deadline and not rows_of("comment"):
+            page.wait_for_timeout(200)
+        comment_rows = rows_of("comment")
+        assert comment_rows, "the note wrote no activity row"
+        assert comment_rows[0]["solver_id"] == testuser_id, \
+            f"comment row is attributed to solver {comment_rows[0]['solver_id']}, expected testuser ({testuser_id})"
+        print("    ✓ Comment row attributed to testuser")
+
+        print("  Reading the activity page...")
+        page.goto(f"{BASE_URL}/activity.php?assumedid=testuser&puzzle_id={puzzle_id}", wait_until="networkidle")
+        solver_box = page.locator("input[list='solverlist']")
+        solver_box.fill("")
+        solver_box.dispatch_event("change")
+        for i in range(page.locator(".filter-action:has-text('Select All')").count()):
+            page.locator(".filter-action:has-text('Select All')").nth(i).click()
+        page.locator("button:has-text('Search')").click()
+
+        def row(activity_type):
+            return page.locator(f"table.data-table tbody tr:has-text('{puzzle_name}')").filter(
+                has=page.locator(f"td:text-is('{activity_type}')"))
+
+        try:
+            row("status").first.wait_for(timeout=DIALOG_TIMEOUT)
+        except PlaywrightTimeout:
+            rows = page.locator("table.data-table tbody tr")
+            shown = [rows.nth(i).inner_text().replace("\n", " | ")[:100] for i in range(min(rows.count(), 8))]
+            raise AssertionError(f"no status row for {puzzle_name}; {rows.count()} rows shown, first: {shown}")
+        for activity_type in ("status", "comment"):
+            text = row(activity_type).first.inner_text()
+            assert "testuser" in text and "system" not in text, \
+                f"{activity_type} row should name testuser, shows: {text!r}"
+        print("    ✓ Activity page names testuser on the status and comment rows")
+        assert row("change").first.locator(".system-solver").count() == 1, \
+            f"the row written with no user should still say system: {row('change').first.inner_text()!r}"
+        print("    ✓ A change made with no user still shows system")
+        browser.close()
+
+
 # ──────────────────────────────────────────────────────────
 # Test 12: Tag Filtering
 # ──────────────────────────────────────────────────────────
@@ -3400,6 +3492,7 @@ def main():
         ('37', 'puzzbotchat', test_puzzbot_conversation, 'PuzzBot Conversation History'),
         ('38', 'darkmode', test_dark_mode, 'Dark Mode'),
         ('39', 'linkedit', test_edit_puzzle_link, 'Edit Puzzle Link'),
+        ('40', 'attribution', test_activity_attribution, 'Activity Attribution'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)

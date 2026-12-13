@@ -24,6 +24,7 @@ from pblib import (
     get_solver_by_name_from_db, get_solver_by_id_from_db,
     get_last_sheet_activity_for_puzzle, get_last_activity_for_puzzle,
     log_activity, assign_solver_to_puzzle, update_puzzle_field,
+    SOLVER_WORK_ACTIVITY_TYPES,
     update_botstat, get_all_rounds_with_puzzles,
     record_sheet_activation_stats,
 )
@@ -296,7 +297,13 @@ def _process_activity_records(
         # Fetch solver info to check current assignment
         try:
             conn = _get_db_connection()
-            solver_info = get_solver_by_id_from_db(solver_id, conn)
+            # lastact here means "last worked on something": sheet edits,
+            # assignments, interactions. A status change or note the solver
+            # made on some puzzle (attributed to them since the activity
+            # attribution change) must not make a sheet edit look stale.
+            solver_info = get_solver_by_id_from_db(
+                solver_id, conn, lastact_types=SOLVER_WORK_ACTIVITY_TYPES
+            )
         except Exception as e:
             debug_log(
                 2,

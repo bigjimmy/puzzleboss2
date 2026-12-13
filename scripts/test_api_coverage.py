@@ -97,6 +97,7 @@ class TestRunner:
         "Config Write And Secret Flag",
         "Config Secret Redaction",
         "Concurrent JSON Writes",
+        "Activity Attribution",
     ]
 
     def __init__(self, base_url=BASE_URL):
@@ -3597,6 +3598,103 @@ class TestRunner:
 
         result.set_success("Config secret redaction test completed successfully")
 
+    # ------------------------------------------------------------------
+    # Activity attribution: X-Remote-User names the solver on the row
+    # ------------------------------------------------------------------
+    def test_activity_attribution(self, result: TestResult):
+        """A status change or note made for a known user is logged against
+        that solver; no user, or a name that is not a solver, stays with the
+        system solver (100). The PHP tier sends the header; puzzcord does not."""
+        solvers = self.get_all_solvers()
+        if not solvers:
+            result.fail("No solvers")
+            return
+        solver = solvers[0]
+        sid, sname = solver["id"], solver["name"]
+
+        rounds = self.get_all_rounds()
+        if not rounds:
+            rounds = [self.create_round("AttributionRnd")]
+        puz = self.create_puzzle(
+            self.get_emoji_string("AttributionPuz", include_emoji=False), rounds[0]["id"]
+        )
+        pid = puz["id"]
+
+        def post(part, value, user=None, source=None):
+            body = {part: value}
+            if source:
+                body["source"] = source
+            headers = {"X-Remote-User": user} if user is not None else {}
+            r = requests.post(f"{self.base_url}/puzzles/{pid}/{part}", json=body, headers=headers)
+            if not r.ok:
+                raise Exception(f"POST {part} failed: {r.status_code} - {r.text[:200]}")
+
+        def newest(activity_type):
+            rows = self.api_get(f"/activitysearch?puzzle_id={pid}&types={activity_type}").get("activity", [])
+            if not rows:
+                raise Exception(f"no '{activity_type}' activity for puzzle {pid}")
+            return max(rows, key=lambda row: row["id"])
+
+        def count(activity_type):
+            return len(self.api_get(f"/activitysearch?puzzle_id={pid}&types={activity_type}").get("activity", []))
+
+        # 1. Known user: status and note rows carry that solver, as an int
+        self.logger.log_operation(f"  Testing: status change as {sname} (id {sid})")
+        post("status", "Needs eyes", user=sname)
+        row = newest("status")
+        if row["solver_id"] != sid or not isinstance(row["solver_id"], int):
+            result.fail(f"status row solver_id is {row['solver_id']!r}, expected int {sid}")
+            return
+        if row.get("solver_name") != sname:
+            result.fail(f"status row solver_name is {row.get('solver_name')!r}, expected {sname!r}")
+            return
+        post("comments", "who wrote this?", user=sname)
+        row = newest("comment")
+        if row["solver_id"] != sid:
+            result.fail(f"comment row solver_id is {row['solver_id']!r}, expected {sid}")
+            return
+        self.logger.log_operation("    ✓ status and comment rows attributed to the user")
+
+        # 2. The same status again is still a no-op: no new row for anyone
+        before = count("status")
+        post("status", "Needs eyes", user=sname)
+        if count("status") != before:
+            result.fail("setting the same status again wrote an activity row")
+            return
+        self.logger.log_operation("    ✓ same status again writes nothing")
+
+        # 3. No header: system
+        post("status", "Being worked")
+        row = newest("status")
+        if row["solver_id"] != 100:
+            result.fail(f"status row without a user has solver_id {row['solver_id']!r}, expected 100")
+            return
+        self.logger.log_operation("    ✓ no user stays with the system solver")
+
+        # 4. A name that is not a solver: system, and not an error
+        post("status", "Critical", user="no-such-solver-xyz")
+        row = newest("status")
+        if row["solver_id"] != 100:
+            result.fail(f"status row for an unknown user has solver_id {row['solver_id']!r}, expected 100")
+            return
+        self.logger.log_operation("    ✓ unknown user stays with the system solver")
+
+        # 5. Puzzcord-style: no header, source=discord
+        post("status", "WTF", source="discord")
+        row = newest("status")
+        if row["solver_id"] != 100 or row["source"] != "discord":
+            result.fail(f"discord status row is solver {row['solver_id']!r} source {row['source']!r}, expected 100/discord")
+            return
+        self.logger.log_operation("    ✓ puzzcord-style request unchanged (system, source=discord)")
+
+        # 6. The solver's own activity list now includes what they did
+        mine = self.api_get(f"/solvers/{sid}/activity").get("activity", [])
+        if not any(a["puzzle_id"] == pid and a["type"] == "status" for a in mine):
+            result.fail(f"/solvers/{sid}/activity does not include the status change they made")
+            return
+
+        result.set_success("Activity attribution test completed successfully")
+
     # ======================================================================
     # Test suite runner
     # ======================================================================
@@ -3652,6 +3750,7 @@ class TestRunner:
             self.test_config_write,
             self.test_config_secret_redaction,
             self.test_concurrent_json_writes,
+            self.test_activity_attribution,
         ]
         # zip() silently truncates on length mismatch — a name/func drift
         # here once caused the last four tests to never run. Fail loudly.

@@ -9,7 +9,7 @@ import traceback
 import json
 import os
 import re
-from flask import Flask, request, Response
+from flask import Flask, g, request, Response
 from flask_restful import Api
 from flask_mysqldb import MySQL
 from pblib import (
@@ -208,7 +208,7 @@ def _unsolve_puzzle(id, mypuzzle, source):
     debug_log(3, f"Puzzle id {id} name {name} UN-SOLVED: answer cleared, status Being worked")
     update_puzzle_part_in_db(id, "answer", None, source)
     update_puzzle_part_in_db(id, "status", "Being worked", source)
-    pblib.log_activity(id, "change", 100, source, mysql.connection)
+    pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
     if mypuzzle["puzzle"]["ismeta"]:
         check_round_completion(mypuzzle["puzzle"]["round_id"], mysql.connection)
     try:
@@ -224,6 +224,37 @@ def _cursor():
     """Get a DB connection and cursor."""
     conn = mysql.connection
     return conn, conn.cursor()
+
+
+def _acting_solver_id():
+    """The solver id to record against an activity row for this request.
+
+    The PHP tier sends the authenticated username in X-Remote-User on every
+    API call. This tier never authenticates anyone, so the header is not
+    trusted for authorization; it is only *recorded*, so the activity log
+    says who changed a status or wrote a note. No header (puzzcord,
+    bigjimmybot, scripts) or a name that is not a solver means the system
+    solver, as before. Never raises: attribution must not fail a write.
+    Resolved once per request.
+    """
+    if "pb_acting_solver_id" in g:
+        return g.pb_acting_solver_id
+    solver_id = pblib.SYSTEM_SOLVER_ID
+    username = (request.headers.get("X-Remote-User") or "").strip()
+    if username:
+        try:
+            _, cursor = _cursor()
+            cursor.execute("SELECT id FROM solver WHERE name = %s", (username,))
+            row = cursor.fetchone()
+            if row:
+                solver_id = int(row["id"])
+            else:
+                debug_log(4, f"X-Remote-User {username!r} is not a solver; activity stays with system")
+        except Exception as e:
+            debug_log(2, f"Could not resolve X-Remote-User {username!r} to a solver: {e}")
+            solver_id = pblib.SYSTEM_SOLVER_ID
+    g.pb_acting_solver_id = solver_id
+    return solver_id
 
 
 def _read_cursor():
@@ -1677,7 +1708,7 @@ def _run_creation_step(code, step):
         cursor.execute("SELECT id FROM puzzle WHERE name = %s", (name,))
         myid = cursor.fetchone()["id"]
 
-        pblib.log_activity(myid, "create", 100, "puzzleboss", conn)
+        pblib.log_activity(myid, "create", _acting_solver_id(), "puzzleboss", conn)
 
         if ismeta:
             check_round_completion(round_id, conn)
@@ -2374,7 +2405,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
     elif part == "ismeta":
         # When setting a puzzle as meta, just update it directly
         update_puzzle_part_in_db(id, part, value, source)
-        pblib.log_activity(id, "change", 100, source, mysql.connection)
+        pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
 
         # Check round completion whenever metaness changes
         # This handles both marking rounds as solved AND unmarking them if a new unsolved meta is added
@@ -2383,7 +2414,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
     elif part == "xyzloc":
         update_puzzle_part_in_db(id, part, value, source)
 
-        pblib.log_activity(id, "change", 100, source, mysql.connection)
+        pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
 
         if (value is not None) and (value != ""):
             chat_say_something(
@@ -2405,7 +2436,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
                 debug_log(3, f"Puzzle id {id} already solved with this answer; nothing to do")
             else:
                 update_puzzle_part_in_db(id, part, value, source)
-                pblib.log_activity(id, "change", 100, source, mysql.connection)
+                pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
                 debug_log(3, f"Puzzle id {id} name {mypuzzle['puzzle']['name']}: answer corrected to {value}")
         elif value != "" and value is not None:
             # Mark puzzle as solved automatically when answer is filled in
@@ -2419,7 +2450,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
             clear_puzzle_solvers(id, mysql.connection)
             update_puzzle_part_in_db(id, "xyzloc", "", source)  # Clear location on solve
 
-            pblib.log_activity(id, "solve", 100, source, mysql.connection)
+            pblib.log_activity(id, "solve", _acting_solver_id(), source, mysql.connection)
 
             # Check if this is a meta puzzle and if all metas in the round are solved
             if mypuzzle["puzzle"]["ismeta"]:
@@ -2439,7 +2470,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
             f"**ATTENTION** new comment for puzzle {mypuzzle['puzzle']['name']}: {value}",
         )
 
-        pblib.log_activity(id, "comment", 100, source, mysql.connection)
+        pblib.log_activity(id, "comment", _acting_solver_id(), source, mysql.connection)
 
     elif part == "round":
         update_puzzle_part_in_db(id, part, value, source)
@@ -2460,7 +2491,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
         updated_puzzle = get_one_puzzle(id)
         chat_announce_move(updated_puzzle["puzzle"]["name"])
 
-        pblib.log_activity(id, "change", 100, source, mysql.connection)
+        pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
 
     elif part == "name":
         # Update puzzle name (strip spaces like in create_puzzle)
@@ -2477,7 +2508,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
             raise Exception(f"Duplicate puzzle name {sanitized_name} detected")
 
         update_puzzle_part_in_db(id, part, sanitized_name, source)
-        pblib.log_activity(id, "change", 100, source, mysql.connection)
+        pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
 
     elif part == "puzzle_uri":
         # Update puzzle URI
@@ -2573,10 +2604,10 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
         else:
             debug_log(4, f"{label} already {'on' if adding else 'not on'} puzzle {id}")
 
-        # Log tag change to activity table using system solver_id (100)
+        # Log tag change to activity table (the acting solver, else system)
         # Use 'comment' type so it doesn't affect lastsheetact (which tracks 'revise' only)
         if tag_changed:
-            pblib.log_activity(id, "comment", 100, source, mysql.connection)
+            pblib.log_activity(id, "comment", _acting_solver_id(), source, mysql.connection)
             # Tags appear in puzzle_view and the UI filters on them, so a tag
             # change is structural for the /all blob — invalidate (this handler
             # updates puzzle.tags directly, bypassing update_puzzle_field's
@@ -2585,7 +2616,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
 
     elif part in ("chat_channel_id", "drive_uri"):
         update_puzzle_part_in_db(id, part, value, source)
-        pblib.log_activity(id, "change", 100, source, mysql.connection)
+        pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
 
     else:
         # For any other part, update it directly — but only real puzzle
@@ -3199,7 +3230,9 @@ def get_puzzle_id_by_name(name):
 def update_puzzle_part_in_db(id, part, value, source="puzzleboss"):
     """Update a single puzzle field in the database via pblib."""
     conn, cursor = _cursor()
-    pblib.update_puzzle_field(id, part, value, conn, source=source)
+    pblib.update_puzzle_field(
+        id, part, value, conn, source=source, solver_id=_acting_solver_id()
+    )
     debug_log(4, f"puzzle {id} {part} updated in database")
     return 0
 

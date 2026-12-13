@@ -77,6 +77,14 @@ if ($is_mutating) {
     }
 }
 
+// Writes are attributed in the activity log to whoever made them: the API
+// helpers send the user's name in X-Remote-User. In production that is
+// REMOTE_USER and costs nothing. Without it (dev, ALLOW_USERNAME_OVERRIDE)
+// the user has to be resolved first, or every write would stay "system".
+if ($is_mutating && !isset($_SERVER['REMOTE_USER'])) {
+    getauthenticatedsolver();
+}
+
 // Echo an API response, or a 502 if the backend is unreachable (readapi and
 // friends return null on curl failure — never emit a bare "null" with a 200).
 function respond($resp) {
