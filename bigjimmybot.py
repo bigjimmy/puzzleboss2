@@ -25,6 +25,7 @@ from pblib import (
     get_last_sheet_activity_for_puzzle, get_last_activity_for_puzzle,
     log_activity, assign_solver_to_puzzle, update_puzzle_field,
     update_botstat, get_all_rounds_with_puzzles,
+    record_sheet_activation_stats,
 )
 from pbgooglelib import (
     get_puzzle_sheet_info_activity,
@@ -32,6 +33,9 @@ from pbgooglelib import (
     repair_activity_sheet,
     get_quota_failure_count,
     initdrive,
+    try_activate_puzzle_sheet,
+    ACTIVATION_ACTIVATED,
+    ACTIVATION_RATE_LIMITED,
 )
 import pblib
 
@@ -58,6 +62,22 @@ _GOOGLE_HEALTHY_WINDOW_SECONDS = 300  # "other sheets are reading fine" = a succ
 # succeeds. Not 0.0: monotonic() counts from boot, so 0.0 looks recent for the
 # first few minutes after a task starts.
 _last_activity_read_ok: Optional[float] = None
+
+
+# Self-healing tracker activation (see _retry_sheet_activations). A sheet
+# whose Apps Script activation failed (usually Google's per-user limit on
+# projects.create) is left on the quota-heavy Revisions API with
+# sheetenabled=0; bigjimmy retries a few per pass, backing off hard after a
+# 429 so it never hammers a quota that is already refusing.
+_ACTIVATION_RETRIES_PER_PASS_DEFAULT = 2   # config BIGJIMMY_ACTIVATION_RETRIES_PER_PASS; 0 = off
+_ACTIVATION_RATE_LIMIT_BACKOFF_BASE = 300     # first pause after a 429 (5 min) ...
+_ACTIVATION_RATE_LIMIT_BACKOFF_MAX = 3600     # ... doubling up to an hour
+_ACTIVATION_PUZZLE_BACKOFF_BASE = 600         # a sheet that fails for another reason: 10 min ...
+_ACTIVATION_PUZZLE_BACKOFF_MAX = 6 * 3600     # ... doubling up to 6 hours
+_activation_backoff_until: float = 0.0        # time.monotonic() before which no retries start
+_activation_backoff_seconds: float = 0.0      # current global backoff step (0 = none)
+_activation_puzzle_retry_after: Dict[int, float] = {}  # puzzle id -> monotonic deadline
+_activation_puzzle_failures: Dict[int, int] = {}       # puzzle id -> consecutive failures
 
 
 # ── Database Connection ───────────────────────────────────────────────
@@ -762,6 +782,144 @@ class PuzzleThread(threading.Thread):
         _check_puzzle_from_queue(self.name, self.q)
 
 
+# ── Self-healing tracker activation ─────────────────────────────────────
+
+def _needs_activation(puzzle: Dict[str, Any]) -> bool:
+    """An unsolved puzzle with a real sheet that has no tracker yet."""
+    drive_id = puzzle.get("drive_id") or ""
+    return (
+        puzzle.get("status") != "Solved"
+        and not puzzle.get("sheetenabled")
+        and bool(drive_id)
+        and drive_id != "xxxskippedbyconfigxxx"
+    )
+
+
+def _select_activation_candidates(
+    puzzles: List[Dict[str, Any]], now: float, limit: int
+) -> List[Dict[str, Any]]:
+    """Pick at most `limit` puzzles to retry activation on this pass.
+
+    Nothing while the global (post-429) backoff runs; skips puzzles in their
+    own backoff; newest puzzles first, since those are the ones being worked.
+    """
+    if limit <= 0 or now < _activation_backoff_until:
+        return []
+    eligible = [
+        p for p in puzzles
+        if _needs_activation(p) and now >= _activation_puzzle_retry_after.get(int(p["id"]), 0.0)
+    ]
+    eligible.sort(key=lambda p: int(p["id"]), reverse=True)
+    return eligible[:limit]
+
+
+def _note_activation_rate_limited(now: float) -> None:
+    """Start or double the global backoff after a 429."""
+    global _activation_backoff_until, _activation_backoff_seconds
+    if _activation_backoff_seconds <= 0:
+        _activation_backoff_seconds = _ACTIVATION_RATE_LIMIT_BACKOFF_BASE
+    else:
+        _activation_backoff_seconds = min(_activation_backoff_seconds * 2, _ACTIVATION_RATE_LIMIT_BACKOFF_MAX)
+    _activation_backoff_until = now + _activation_backoff_seconds
+
+
+def _note_activation_succeeded() -> None:
+    """A success means the quota is open again: drop the global backoff."""
+    global _activation_backoff_until, _activation_backoff_seconds
+    _activation_backoff_seconds = 0.0
+    _activation_backoff_until = 0.0
+
+
+def _note_activation_failed(puzzle_id: int, now: float) -> float:
+    """Back off one puzzle after a non-quota failure. Returns the delay."""
+    failures = _activation_puzzle_failures.get(puzzle_id, 0) + 1
+    _activation_puzzle_failures[puzzle_id] = failures
+    delay = min(_ACTIVATION_PUZZLE_BACKOFF_BASE * (2 ** (failures - 1)), _ACTIVATION_PUZZLE_BACKOFF_MAX)
+    _activation_puzzle_retry_after[puzzle_id] = now + delay
+    return delay
+
+
+def _still_unactivated(puzzle_id: int, conn) -> bool:
+    """Re-read sheetenabled: a worker may have promoted the puzzle this pass
+    (its hidden sheet turned out to be live), and a second script on the
+    same sheet would only duplicate the tracker."""
+    cursor = conn.cursor()
+    cursor.execute("SELECT sheetenabled FROM puzzle WHERE id = %s", (puzzle_id,))
+    row = cursor.fetchone()
+    if row is None:
+        return False
+    value = row["sheetenabled"] if isinstance(row, dict) else row[0]
+    return not value
+
+
+def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float] = None) -> Dict[str, int]:
+    """Retry Apps Script activation for unsolved puzzles with sheetenabled=0.
+
+    At most BIGJIMMY_ACTIVATION_RETRIES_PER_PASS (default 2, 0 disables) per
+    pass, one attempt each (no in-call retry sleeps, so the loop is never held
+    up). The first 429 ends the pass and pauses all retries for 5 minutes,
+    doubling on each further 429 up to an hour; a success clears that. Any
+    other failure backs off that one puzzle, 10 minutes doubling up to 6
+    hours. On success the puzzle gets sheetenabled=1.
+
+    Returns counts {"attempted", "activated", "rate_limited", "failed"}.
+    """
+    summary = {"attempted": 0, "activated": 0, "rate_limited": 0, "failed": 0}
+    if now is None:
+        now = time.monotonic()
+    try:
+        limit = int(configstruct.get("BIGJIMMY_ACTIVATION_RETRIES_PER_PASS", _ACTIVATION_RETRIES_PER_PASS_DEFAULT))
+    except (TypeError, ValueError):
+        limit = _ACTIVATION_RETRIES_PER_PASS_DEFAULT
+
+    candidates = _select_activation_candidates(puzzles, now, limit)
+    if not candidates:
+        return summary
+
+    conn = _get_db_connection()
+    for puzzle in candidates:
+        puzzle_id = int(puzzle["id"])
+        try:
+            if not _still_unactivated(puzzle_id, conn):
+                continue
+        except Exception as e:
+            debug_log(2, f"Activation retry: could not re-read sheetenabled for {puzzle['name']}: {e}")
+            continue
+
+        summary["attempted"] += 1
+        result = try_activate_puzzle_sheet(puzzle["drive_id"], puzzle["name"], max_retries=1)
+        record_sheet_activation_stats(result, conn)
+
+        if result["status"] == ACTIVATION_ACTIVATED:
+            summary["activated"] += 1
+            _note_activation_succeeded()
+            _activation_puzzle_failures.pop(puzzle_id, None)
+            _activation_puzzle_retry_after.pop(puzzle_id, None)
+            try:
+                update_puzzle_field(puzzle_id, "sheetenabled", 1, conn)
+                debug_log(3, f"Activation retry: sheet tracking now enabled for {puzzle['name']}")
+            except Exception as e:
+                debug_log(2, f"Activation retry: activated {puzzle['name']} but could not set sheetenabled: {e}")
+        elif result["status"] == ACTIVATION_RATE_LIMITED:
+            summary["rate_limited"] += 1
+            _note_activation_rate_limited(now)
+            debug_log(
+                2,
+                f"Activation retry for {puzzle['name']} rate-limited by Google; pausing activation retries "
+                f"for {int(_activation_backoff_seconds)}s: {result['error']}",
+            )
+            break
+        else:
+            summary["failed"] += 1
+            delay = _note_activation_failed(puzzle_id, now)
+            debug_log(
+                2,
+                f"Activation retry for {puzzle['name']} failed ({result['status']}); "
+                f"next try in {int(delay)}s: {result['error']}",
+            )
+    return summary
+
+
 # ── Metrics & Stats ─────────────────────────────────────────────────────
 
 def _post_botstats_metrics(
@@ -912,6 +1070,15 @@ def main():
             f"(setup: {setup_elapsed:.2f} sec, processing: {processing_elapsed:.2f} sec, "
             f"{processing_elapsed / len(puzzles) if puzzles else 0:.2f} sec/puzzle avg)",
         )
+
+        # Retry tracker activation on sheets that never got it (bounded,
+        # with backoff; never fatal to the loop).
+        try:
+            retried = _retry_sheet_activations(puzzles)
+            if retried["attempted"]:
+                debug_log(3, f"Activation retries this pass: {retried}")
+        except Exception as e:
+            debug_log(1, f"Activation retry pass failed: {e}")
 
         # Post timing stats to database for Prometheus metrics
         _post_botstats_metrics(loop_elapsed, setup_elapsed, processing_elapsed, len(puzzles))

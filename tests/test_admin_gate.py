@@ -27,6 +27,7 @@ GATED = [
     ("get", "/backups"),
     ("get", "/backups/20260101_000000/activity.csv"),
     ("post", "/migrate/does_not_exist"),
+    ("post", "/google/sheet_template"),
 ]
 
 EXPECTED_TEMPLATES = {
@@ -35,6 +36,7 @@ EXPECTED_TEMPLATES = {
     ("DELETE", "/newusers/<int:new_user_id>"), ("GET", "/google/users"),
     ("DELETE", "/deletepuzzle/<puzzlename>"), ("GET", "/backups"),
     ("GET", "/backups/<timestamp>/<filename>"), ("POST", "/migrate/<name>"),
+    ("POST", "/google/sheet_template"),
 }
 
 

@@ -42,7 +42,7 @@ if ($apiparam2 !== '' && !preg_match('/^[A-Za-z0-9_]{1,64}$/', $apiparam2)) {
 // 'config' is gated for reads too: values are redacted API-side, but config
 // enumeration is an admin concern — no solver-facing code reads it via proxy.
 $puzztech_required = ['deletepuzzle', 'deleteuser', 'googleusers', 'privs', 'newusers', 'activitysearch', 'config'];
-$puzztech_required_post = ['rbac', 'config'];
+$puzztech_required_post = ['rbac', 'config', 'sheettemplate'];
 // Hint queue administration (answer/demote/delete) is puzztech-only.
 // Solver-facing hint submission (POST hints, POST hint/<id>/submit) stays open.
 $hint_admin_parts = ['answer', 'demote'];
@@ -135,6 +135,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       break;
     case "config":
       respond(postapi_internal('/config', $post));
+      break;
+    case "sheettemplate":
+      // Build or refresh the tracked puzzle-sheet template (puzztech, above).
+      respond(postapi_internal('/google/sheet_template', $post));
       break;
     case "hint":
       respond(postapi(('/hints/' . $apiparam1 . '/' . $apiparam2), $post));

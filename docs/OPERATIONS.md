@@ -152,7 +152,11 @@ Migrations are idempotent. Production-style: backup first (`mysqldump`), then ru
 
 ### Edit the Apps Script add-on
 
-The add-on code lives in the `GOOGLE_APPS_SCRIPT_CODE` config value. Updating it only affects **new** puzzle sheets — to update existing ones, re-deploy via `POST /puzzles/activate_all`. Full details in [apps-script-deployment.md](apps-script-deployment.md).
+The add-on code lives in the `GOOGLE_APPS_SCRIPT_CODE` config value. Updating it only affects **new** puzzle sheets. When the tracked sheet template is in use (`PUZZLE_SHEET_TEMPLATE_ID` set), new sheets are copies of that template, so after saving new code press **Build / refresh tracked template** just below it on `config.php`, or new sheets keep getting the old code. Existing sheets keep the code they have. Full details in [apps-script-deployment.md](apps-script-deployment.md).
+
+### Sheet tracking and the tracked template
+
+Google lets one user create only about 25 Apps Script projects an hour (then `429 RESOURCE_EXHAUSTED`), and Puzzleboss does everything as one impersonated user. Before a hunt, build the tracked template once (**Build / refresh tracked template** under `GOOGLE_APPS_SCRIPT_CODE` on `config.php`): new puzzle sheets are then copies that already carry the tracker, and no project is created per sheet. Sheets that end up without the tracker anyway (`sheetenabled=0`) are retried by bigjimmy a few per pass (`BIGJIMMY_ACTIVATION_RETRIES_PER_PASS`, default 2), backing off after a 429. The `puzzleboss_sheet_tracking_*` metrics count template copies, activations, failures, 429s and fallbacks; the Grafana alerts "Sheet tracking activation failed" (critical) and "Apps Script project creation rate-limited" (warning) watch the logs. See [apps-script-deployment.md](apps-script-deployment.md#the-per-user-creation-quota-why-there-is-a-template).
 
 ## Observability
 
@@ -281,7 +285,7 @@ Between hunts:
 ## What's normal during a hunt
 
 - BigJimmy will occasionally hit 429s. As long as `bigjimmy_quota_failures` isn't climbing fast, it's fine — backoff handles it.
-- Sheet add-on deploys can rate-limit when many puzzles are created at once. Retries happen automatically; failed sheets can be retried with `POST /puzzles/activate_all`.
+- Sheet add-on deploys rate-limit when many puzzles are created without the tracked template (Google's per-user limit on Apps Script project creation). Build the template before the hunt; bigjimmy retries sheets that were missed, and `POST /puzzles/activate_all` does a bounded batch (it stops at the first 429 and reports what remains).
 - Some puzzles end up "Abandoned" when solvers idle on them. That's the `BIGJIMMY_ABANDONED_TIMEOUT_MINUTES` setting doing its job.
 - The `/all` endpoint is the hot path during heavy traffic; it caches transparently and a hit rate over 90% with the default 15s TTL is normal. The `lastact` field in each puzzle is always current — it comes from the write-through `puzzleboss:lastact` Redis hash and is not subject to the 15s TTL.
 

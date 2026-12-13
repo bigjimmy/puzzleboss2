@@ -93,6 +93,7 @@ class TestRunner:
         "Activate All Sheets",
         "New Users Listing And Delete",
         "Google Users Listing",
+        "Sheet Template (Google disabled)",
         "Config Write And Secret Flag",
         "Config Secret Redaction",
         "Concurrent JSON Writes",
@@ -3292,6 +3293,35 @@ class TestRunner:
         else:
             self.logger.log_operation(f"  ✓ Google enabled: {len(body['users'])} users returned")
 
+    def test_sheet_template_google_disabled(self, result: TestResult):
+        """POST /google/sheet_template refuses cleanly with Google off.
+
+        Building the tracked template needs real Google calls, which Docker
+        and CI never make (SKIP_GOOGLE_API=true). What can be pinned here is
+        that the endpoint is routed, passes the token gate, says why it did
+        nothing, and leaves PUZZLE_SHEET_TEMPLATE_ID alone. The build and
+        refresh paths themselves are unit-tested in tests/test_sheet_template.py.
+        """
+        token = get_internal_token()
+        if not token:
+            result.fail("No INTERNAL_TOKEN available — cannot exercise /google/sheet_template")
+            return
+        H = {"X-PB-Internal-Token": token, "X-Remote-User": "api-coverage"}
+        before = requests.get(f"{self.base_url}/config", headers=H).json().get("config", {})
+        if str(before.get("SKIP_GOOGLE_API", "")).lower() != "true":
+            result.skip("SKIP_GOOGLE_API is not true here; not calling Google from the test suite")
+            return
+        r = requests.post(f"{self.base_url}/google/sheet_template", json={}, headers=H)
+        if not assert_eq(result, r.status_code, 400, "sheet template refused with Google disabled"):
+            return
+        if not assert_true(result, "SKIP_GOOGLE_API" in r.json().get("error", ""),
+                           "error names SKIP_GOOGLE_API"):
+            return
+        after = requests.get(f"{self.base_url}/config", headers=H).json().get("config", {})
+        assert_eq(result, after.get("PUZZLE_SHEET_TEMPLATE_ID"), before.get("PUZZLE_SHEET_TEMPLATE_ID"),
+                  "PUZZLE_SHEET_TEMPLATE_ID unchanged")
+        self.logger.log_operation("  ✓ Google disabled: 400, config untouched")
+
     def test_config_write(self, result: TestResult):
         """POST /config: value-only writes must preserve the secret flag, and
         a flag-only write must not disturb the value.
@@ -3618,6 +3648,7 @@ class TestRunner:
             self.test_activate_all_sheets,
             self.test_newusers_listing_and_delete,
             self.test_google_users_listing,
+            self.test_sheet_template_google_disabled,
             self.test_config_write,
             self.test_config_secret_redaction,
             self.test_concurrent_json_writes,

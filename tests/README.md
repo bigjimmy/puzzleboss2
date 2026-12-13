@@ -156,6 +156,8 @@ Areas not yet covered by unit tests:
 | `test_llm_history.py` | `/v1/query` conversation history (shape validation, the 20-message and 4000-character caps, starting on a user turn, seeding the chat) and `GEMINI_THINKING_LEVEL` resolution. |
 | `test_repo_search.py` | PuzzBot's code search: the one rule for what may be indexed and read (never `puzzleboss.yaml`, never outside the repository), honest line numbers, restricted sources hidden unless vouched for, and the `/v1/query` flag-plus-token gate. |
 | `test_wiki_namespaces.py` | `WIKI_NAMESPACES` parsing and one page-list request per namespace, with pagination and exclusions. |
+| `test_sheet_template.py` | The tracked sheet template: copying it (and clearing the copy's `_pb_activity`), the unchanged paths with `PUZZLE_SHEET_TEMPLATE_ID` unset, falling back when the template is unreadable, activation outcomes and the logged Google error on a 429, building and refreshing the template, step 3/4 skipping the Apps Script call for a copy, `activate_all`'s time budget and stop-at-429, and `POST /google/sheet_template`. |
+| `test_bigjimmybot_activation_retry.py` | bigjimmy's self-healing activation retries: which puzzles are picked, the per-pass limit, the global backoff after a 429 (doubling, capped, cleared by a success) and the per-puzzle backoff after other failures. |
 
 The API and UI suites and `style_snapshot.py` start by running `scripts/reset-hunt.py --skip-s3-backup --skip-tsdb-snapshot` against the stack's database. A failed reset aborts the run and prints the script's last 25 lines: the suites are the only place the reset script is exercised before it is used on a real hunt.
 

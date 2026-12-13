@@ -11,11 +11,17 @@ The deployed add-on provides:
 ## Architecture
 
 ```
-Puzzle Creation Flow:
-  addpuzzle.php (UI)  →  pbrest.py  →  pbgooglelib.activate_puzzle_sheet_via_api()
-                                        ├── Creates container-bound Apps Script project
-                                        ├── Deploys code from GOOGLE_APPS_SCRIPT_CODE config
-                                        └── Creates hidden _pb_activity sheet
+Puzzle Creation Flow, template mode (PUZZLE_SHEET_TEMPLATE_ID set):
+  addpuzzle.php (UI)  →  pbrest.py step 3  →  Drive files().copy of the tracked template
+                                               ├── Bound script comes with the copy
+                                               ├── _pb_activity emptied below its header
+                                               └── step 4 skipped (already tracked)
+
+Puzzle Creation Flow, per-sheet mode (key empty, the old behaviour):
+  addpuzzle.php (UI)  →  pbrest.py step 4  →  pbgooglelib.try_activate_puzzle_sheet()
+                                               ├── Creates container-bound Apps Script project
+                                               ├── Deploys code from GOOGLE_APPS_SCRIPT_CODE config
+                                               └── Creates hidden _pb_activity sheet
 
 Activity Tracking Flow:
   User edits cell  →  Apps Script onEdit trigger  →  Writes to hidden _pb_activity sheet
@@ -31,6 +37,17 @@ Activity Tracking Flow:
 |-----|-------------|---------|
 | `GOOGLE_APPS_SCRIPT_CODE` | The Apps Script code to deploy (JavaScript) | Falls back to simple onEdit tracker |
 | `GOOGLE_APPS_SCRIPT_MANIFEST` | The appsscript.json manifest | Default V8 runtime config |
+| `PUZZLE_SHEET_TEMPLATE_ID` | Drive id of the tracked template new sheets are copied from. Set by **Build / refresh tracked template** | Empty: per-sheet Apps Script projects |
+| `PUZZLE_SHEET_TEMPLATE_SCRIPT_ID` | The template's bound script, so a refresh can push new code without creating a project | Empty |
+| `BIGJIMMY_ACTIVATION_RETRIES_PER_PASS` | Untracked sheets bigjimmy retries per pass (see [Self-healing](#self-healing-bigjimmy-retries)) | `2`; `0` turns retries off |
+
+## The per-user creation quota (why there is a template)
+
+Every Google call Puzzleboss makes acts as one impersonated user (`SERVICE_ACCOUNT_SUBJECT`). Google throttles Apps Script `projects.create` per user: in a load exercise against production on 2026-12-13 it accepted about 25 creations within roughly an hour, then answered every further one with `429 RESOURCE_EXHAUSTED: Resource has been exhausted (e.g. check quota).` A hunt creates far more sheets than that in its first hours. Each refused sheet was left with no tracker and no `_pb_activity` tab, on the quota-heavy Revisions API, for good.
+
+Copying a spreadsheet that already has the bound tracker (Drive `files().copy`) copies the script too, and does not count against that quota: in the same exercise 40 copies in 4 minutes were all accepted while `projects.create` was being refused, and a human edit in a copy wrote its row into the copy's own `_pb_activity`. So, once a tracked template is built, every new puzzle sheet is a copy of it and no Apps Script API call is made per sheet.
+
+`PUZZLE_SHEET_TEMPLATE_ID` takes precedence over `SHEETS_TEMPLATE_ID`. With it empty, sheet creation is exactly as before.
 
 ### Add-on Code
 
@@ -50,27 +67,47 @@ The add-on code is stored in the `GOOGLE_APPS_SCRIPT_CODE` database config value
 
 When a new puzzle sheet is created via `addpuzzle.php` or the API, Puzzleboss automatically:
 
-1. **Creates the sheet** via Drive/Sheets API
-2. **Deploys the add-on** via `activate_puzzle_sheet_via_api()`:
+1. **Creates the sheet** via Drive/Sheets API. In template mode this is a copy of the tracked template; the per-puzzle setup (name, folder, Metadata tab, Work tab, domain sharing) is the same as for any template copy. The copy's `_pb_activity` is then emptied below the header row: the template is private, but if anyone ever edited it, the `onEdit` trigger would have recorded them there, and every copy would credit them with activity on every new puzzle. One `values.clear` per sheet rules that out.
+2. **Deploys the add-on** via `try_activate_puzzle_sheet()`, unless the sheet is a template copy (step 4 then records it as tracked and moves on):
    - Creates a container-bound Apps Script project
    - Pushes the code from `GOOGLE_APPS_SCRIPT_CODE` config
    - Initializes spreadsheet metadata
-3. **Registers the puzzle** in the database
+3. **Registers the puzzle** in the database (`sheetenabled=1` when tracked)
+
+If the template cannot be copied (deleted, or the impersonated user lost access), the sheet is created the old way and step 4 activates it per sheet; the log says `Could not copy tracked sheet template`. Rebuild the template.
+
+### Building or Refreshing the Template
+
+On the **Configuration Management** page (`/config.php`, puzztech only), under `GOOGLE_APPS_SCRIPT_CODE`, press **Build / refresh tracked template**. It calls `POST /google/sheet_template` (admin-token-gated; the PHP tier attaches the token after its puzztech check):
+
+- With no template stored, it builds one: a spreadsheet in the impersonated user's own My Drive, shared with no one, with the Work (sheet id 0) and Metadata (sheet id 1) tabs the copy path addresses, the hidden warning-protected `_pb_activity` tab with headers, and one bound script carrying the current `GOOGLE_APPS_SCRIPT_CODE` and manifest. That is a single `projects.create`; if Google is refusing creations the button reports a 429 and nothing is stored, so try again later. Both ids go into `PUZZLE_SHEET_TEMPLATE_ID` and `PUZZLE_SHEET_TEMPLATE_SCRIPT_ID`.
+- With a template stored, it pushes the current code to the template's script (`updateContent` only, no creation quota). Do this after every change to `GOOGLE_APPS_SCRIPT_CODE`. If the script cannot be updated it builds a new template instead.
+- **Rebuild from scratch** always builds a new template. The old one is left in Drive (not deleted).
+
+Copies made before a refresh keep the code they were copied with.
+
+To turn template mode off, clear `PUZZLE_SHEET_TEMPLATE_ID`.
+
+### Self-healing (bigjimmy retries)
+
+A sheet whose activation failed stays on the Revisions API with `sheetenabled=0`. At the end of each pass over the puzzles, bigjimmybot retries activation on up to `BIGJIMMY_ACTIVATION_RETRIES_PER_PASS` (default 2) unsolved puzzles with `sheetenabled=0` and a sheet, newest first, one attempt each. The first 429 ends the pass and pauses all retries for 5 minutes, doubling on each further 429 up to an hour; a success clears the pause. Any other failure backs off that one puzzle, 10 minutes doubling up to 6 hours. A success sets `sheetenabled=1`. Retries call `projects.create`, so they share the per-user quota; in template mode new sheets do not use it, which leaves it to the retries.
 
 ### Manual Deployment (Existing Sheets)
 
-To deploy/update the add-on on existing sheets:
+To deploy the add-on on existing sheets that are missing it:
 
 ```bash
-# Deploy to all puzzles missing the add-on
+# Deploy to puzzles missing the add-on
 curl -X POST "http://localhost:5000/puzzles/activate_all"
 ```
+
+`activate_all` is bounded so it finishes inside the 60-second worker timeout: newest puzzles first, no new activation after about 30 seconds, at most two attempts per Google call, and it stops at the first 429. Whatever it did not reach is returned in `remaining` / `remaining_names` (with `rate_limited: true` if Google refused); bigjimmy retries those in the background, so there is no need to call it in a loop.
 
 ### Updating the Add-on Code
 
 To change the add-on code deployed to new sheets, open the **Configuration Management** page (`/config.php`, requires `puzztech` priv), find `GOOGLE_APPS_SCRIPT_CODE` (it's a textarea — long content is supported), and paste the new code.
 
-**Important**: Updating the config only affects **new puzzle sheets**. Existing sheets retain their deployed version unless re-deployed via `POST /puzzles/activate_all`.
+**Important**: Updating the config only affects **new puzzle sheets**, and in template mode only after you press **Build / refresh tracked template** (see above). Existing sheets keep the version they have; `POST /puzzles/activate_all` only reaches sheets with no tracker at all.
 
 ## Requirements
 
@@ -162,6 +199,16 @@ Track add-on deployment via:
 - Puzzle database: `puzzle.addon_activated` is 1 once the add-on has been deployed to that sheet, and `puzzle.sheetenabled` is 1 once bigjimmybot has confirmed the hidden `_pb_activity` sheet is being written. `drive_id` is set for every sheet and says nothing about the add-on.
 - Developer metadata: Query for `PB_SPREADSHEET` keys
 - Logs: Search for "Apps Script API activation complete"
+- Botstats counters, exported by `www/metrics.php` as `puzzleboss_<name>` (written to the database by whichever process did the work, so API-side failures are counted too):
+  - `sheet_tracking_template_copies_total`: new sheets copied from the tracked template
+  - `sheet_tracking_activations_total`: per-sheet activations that succeeded (creation, `activate_all`, bigjimmy retries)
+  - `sheet_tracking_activation_failures_total`: activations that gave up
+  - `sheet_tracking_rate_limited_total`: 429 / `RESOURCE_EXHAUSTED` answers from the Apps Script API
+  - `sheet_tracking_fallbacks_total`: new puzzles left on the Revisions API because activation failed
+
+### Alerts
+
+Two Grafana alerts (defined in the infra repo, not here) watch the API logs: **Sheet tracking activation failed** (critical), on the step 4 line `Sheet tracking activation failed`, and **Apps Script project creation rate-limited** (warning), on the Apps Script 429 lines such as `EXHAUSTED retries creating script`. Those lines now carry Google's error text; keep their wording if you edit the code that logs them. With template mode on, neither should fire during normal creation; if they do, check that `PUZZLE_SHEET_TEMPLATE_ID` is set and the template still exists.
 
 ## Troubleshooting
 
@@ -202,12 +249,14 @@ curl -X POST "http://localhost:5000/puzzles/activate_all"
 
 ### Deployment Fails with 429 Rate Limit
 
-**Symptoms**: Many sheets created at once, some fail activation
+**Symptoms**: Many sheets created at once, some fail activation; logs show `Rate limit creating script` and `EXHAUSTED retries creating script` with `RESOURCE_EXHAUSTED`.
 
-**Solution**: The system has built-in retry logic with exponential backoff. Failed sheets retry automatically. To tune retry behavior, edit these keys in the **Configuration Management** page:
+**Cause**: Google's per-user limit on Apps Script project creation (about 25 an hour), not the per-minute Sheets quota. Retrying within a request does not help; the limit lasts on the order of an hour.
 
-- `BIGJIMMY_QUOTAFAIL_MAX_RETRIES` (default `10`) — raise this if many sheets are failing during bulk creation.
-- `BIGJIMMY_QUOTAFAIL_DELAY` (default `5` seconds) — raise this to back off harder between retries.
+**Solution**: Build the tracked template (see [Building or Refreshing the Template](#building-or-refreshing-the-template)); new sheets then need no project creation. The sheets that already failed are retried by bigjimmy with backoff ([Self-healing](#self-healing-bigjimmy-retries)); `POST /puzzles/activate_all` can be called too but stops at the first 429. The in-call retry keys still apply to step 4 in per-sheet mode:
+
+- `BIGJIMMY_QUOTAFAIL_MAX_RETRIES` (default `10`): attempts per Google call.
+- `BIGJIMMY_QUOTAFAIL_DELAY` (default `5` seconds): pause between attempts.
 
 ### Script Code Too Large
 
@@ -230,8 +279,9 @@ SHOW CREATE TABLE config;
 
 | File | Purpose |
 |------|---------|
-| `pbgooglelib.py` | Core library with `activate_puzzle_sheet_via_api()` and `get_puzzle_sheet_info_activity()` |
-| `pbrest.py` | REST API endpoints, calls activation during puzzle creation |
+| `pbgooglelib.py` | Core library: `try_activate_puzzle_sheet()` / `activate_puzzle_sheet_via_api()`, `create_puzzle_sheet_with_tracking()`, `build_sheet_template()`, `refresh_sheet_template_script()`, `get_puzzle_sheet_info_activity()` |
+| `pbrest.py` | REST API endpoints, calls activation during puzzle creation, `POST /google/sheet_template` |
+| `bigjimmybot.py` | `_retry_sheet_activations()`: the self-healing retries |
 | `scripts/puzzle_tools_addon_latest.gs` | Reference copy of puzzle tools add-on code |
 | `scripts/test_apps_script_api.py` | Test script for end-to-end Apps Script API deployment |
 
@@ -239,7 +289,8 @@ SHOW CREATE TABLE config;
 
 - `POST /puzzles` - One-shot puzzle creation (runs all 6 steps internally, including sheet creation and add-on deployment)
 - `POST /puzzles/stepwise` + `GET /createpuzzle/{code}?step=N` - Step-by-step puzzle creation (UI uses this)
-- `POST /puzzles/activate_all` - Deploy add-on to all puzzles currently missing it
+- `POST /puzzles/activate_all` - Deploy add-on to puzzles currently missing it, within a time budget
+- `POST /google/sheet_template` - Build or refresh the tracked template (admin-token-gated; body `{"rebuild": true}` forces a new one)
 
 ### Configuration Keys
 

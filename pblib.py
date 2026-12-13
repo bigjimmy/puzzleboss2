@@ -1041,24 +1041,53 @@ def update_botstat(key, value, conn):
     conn.commit()
 
 
-def increment_botstat(stat_name, conn):
+def increment_botstat(stat_name, conn, amount=1):
     """Increment a counter in the botstats table (atomic upsert).
 
     Args:
         stat_name: The botstats key to increment
         conn: Database connection
+        amount: How much to add (default 1)
     """
     try:
+        amount = int(amount)
         cursor = conn.cursor()
         # Use INSERT ... ON DUPLICATE KEY to atomically increment
         cursor.execute(
-            """INSERT INTO botstats (`key`, `val`) VALUES (%s, '1')
-               ON DUPLICATE KEY UPDATE `val` = CAST(`val` AS UNSIGNED) + 1""",
-            (stat_name,),
+            """INSERT INTO botstats (`key`, `val`) VALUES (%s, %s)
+               ON DUPLICATE KEY UPDATE `val` = CAST(`val` AS UNSIGNED) + %s""",
+            (stat_name, str(amount), amount),
         )
         conn.commit()
     except Exception as e:
         debug_log(3, f"increment_botstat error for {stat_name}: {e}")
+
+
+# Botstats counters for puzzle-sheet tracker activation (exported through
+# METRICS_METADATA / www/metrics.php). Written to the database by whichever
+# process did the work, so API-side failures reach Prometheus too: the
+# in-memory pbgooglelib quota counter is only published by bigjimmybot.
+SHEET_STAT_ACTIVATIONS = "sheet_tracking_activations_total"
+SHEET_STAT_ACTIVATION_FAILURES = "sheet_tracking_activation_failures_total"
+SHEET_STAT_RATE_LIMITED = "sheet_tracking_rate_limited_total"
+SHEET_STAT_FALLBACKS = "sheet_tracking_fallbacks_total"
+SHEET_STAT_TEMPLATE_COPIES = "sheet_tracking_template_copies_total"
+
+
+def record_sheet_activation_stats(result, conn):
+    """Count one Apps Script activation attempt (a pbgooglelib
+    try_activate_puzzle_sheet result dict) in botstats. Never raises."""
+    try:
+        hits = int(result.get("rate_limited_hits") or 0)
+        if hits:
+            increment_botstat(SHEET_STAT_RATE_LIMITED, conn, hits)
+        status = result.get("status")
+        if status == "activated":
+            increment_botstat(SHEET_STAT_ACTIVATIONS, conn)
+        elif status in ("rate_limited", "failed"):
+            increment_botstat(SHEET_STAT_ACTIVATION_FAILURES, conn)
+    except Exception as e:
+        debug_log(3, f"record_sheet_activation_stats error: {e}")
 
 
 def get_all_rounds_with_puzzles(conn):

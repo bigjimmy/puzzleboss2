@@ -146,7 +146,7 @@ In the **Configuration Management** page (`/config.php`, gated by `puzztech` pri
 
 ### Apps Script add-on
 
-Set `GOOGLE_APPS_SCRIPT_CODE` to the contents of [`scripts/puzzle_tools_addon_latest.gs`](../scripts/puzzle_tools_addon_latest.gs). This gives every puzzle sheet activity tracking (via a hidden `_pb_activity` sheet) and solver tools (symmetry, grids, etc). See [apps-script-deployment.md](apps-script-deployment.md) for the full story.
+Set `GOOGLE_APPS_SCRIPT_CODE` to the contents of [`scripts/puzzle_tools_addon_latest.gs`](../scripts/puzzle_tools_addon_latest.gs). This gives every puzzle sheet activity tracking (via a hidden `_pb_activity` sheet) and solver tools (symmetry, grids, etc). Then press **Build / refresh tracked template** below it on `config.php`, so new puzzle sheets are copied from a template that already has the add-on instead of each needing its own Apps Script project (Google allows one user only about 25 of those an hour). See [apps-script-deployment.md](apps-script-deployment.md) for the full story.
 
 ### Hunt-folder structure on Drive
 
