@@ -117,6 +117,130 @@ A major timesaver for Puzzlebosses, this bookmarklet works in two ways:
   </div>
 </div>
 
+<div class="info-box" id="puzzleboss-team">
+  <div class="info-box-header" @click="showTeam = !showTeam">
+    <span class="collapse-icon" :class="{ collapsed: !showTeam }">▼</span>
+    <h3>Puzzleboss Team</h3>
+  </div>
+  <div class="info-box-content" v-show="showTeam">
+<?php
+// The puzzleboss role manages itself: anyone who holds it (or puzztech) may
+// give it to, or take it from, another solver. Nothing else is granted here;
+// puzztech is still handed out only on the puzztech Accounts page. The check
+// is made HERE, before postapi_internal attaches the server token.
+$team_uid = getauthenticateduser();
+$team_can_manage = checkpriv("puzzleboss", $team_uid) || checkpriv("puzztech", $team_uid);
+
+if (isset($_POST['pbteam_add']) || isset($_POST['pbteam_remove'])) {
+  pb_verify_csrf();
+  if (!$team_can_manage) {
+    http_response_code(403);
+    echo '<div class="error">❌ Only a puzzleboss or puzztech can change the puzzleboss team.</div>';
+  } else {
+    $adding = isset($_POST['pbteam_add']);
+    $target_name = trim($_POST['pbteam_name'] ?? '');
+    $target_uid = $target_name === '' ? 0 : (int)getuid($target_name);
+    if (!$target_uid) {
+      echo '<div class="error">❌ No solver named "' . htmlentities($target_name) . '".</div>';
+    } elseif (!$adding && $target_uid === (int)$team_uid) {
+      echo '<div class="error">❌ You cannot remove yourself; ask another puzzleboss.</div>';
+    } else {
+      try {
+        $responseobj = postapi_internal('/rbac/puzzleboss/' . $target_uid, array('allowed' => $adding ? 'YES' : 'NO'));
+        if ($responseobj && isset($responseobj->status) && $responseobj->status == 'ok') {
+          echo '<div class="success">✅ ' . htmlentities($target_name) . ($adding ? ' is now a puzzleboss.' : ' is no longer a puzzleboss.') . '</div>';
+        } else {
+          $error_msg = $responseobj && isset($responseobj->error) ? $responseobj->error : 'Unknown error';
+          echo '<div class="error">❌ Failed to update: ' . htmlentities($error_msg) . '</div>';
+        }
+      } catch (Exception $e) {
+        echo '<div class="error">❌ Error: ' . htmlentities($e->getMessage()) . '</div>';
+      }
+    }
+  }
+}
+
+$team_members = array();
+$team_solver_names = array();
+try {
+  $team_solvers = readapi('/solvers')->solvers ?? array();
+  $team_by_id = array();
+  foreach ($team_solvers as $ts) {
+    $team_by_id[$ts->id] = $ts;
+    $team_solver_names[] = $ts->name;
+  }
+  foreach ((readapi('/privs')->privs ?? array()) as $row) {
+    if (($row->puzzleboss ?? 'NO') === 'YES' && isset($team_by_id[$row->uid])) {
+      $team_members[] = $team_by_id[$row->uid];
+    }
+  }
+  usort($team_members, function ($a, $b) { return strcasecmp($a->name, $b->name); });
+  sort($team_solver_names, SORT_FLAG_CASE | SORT_STRING);
+} catch (Exception $e) {
+  echo '<div class="error">Failed to fetch the puzzleboss team: ' . htmlentities($e->getMessage()) . '</div>';
+}
+?>
+<p>People with the <strong>puzzleboss</strong> role can run the hint queue and use the board's admin controls.
+<?php if ($team_can_manage): ?>
+Any puzzleboss can add or remove another.
+<?php else: ?>
+Ask any of them to add you.
+<?php endif; ?>
+</p>
+
+<?php if ($team_can_manage): ?>
+<table class="table-cols-65-35">
+  <tr>
+    <td>Make someone a puzzleboss (username):</td>
+    <td>
+      <form action="pbtools.php#puzzleboss-team" method="post" class="inline-form">
+        <?= pb_csrf_field() ?>
+        <input type="text" name="pbteam_name" list="pbteam-solvers" autocomplete="off" required>
+        <datalist id="pbteam-solvers">
+          <?php foreach ($team_solver_names as $n): ?><option value="<?= htmlentities($n) ?>"></option>
+          <?php endforeach; ?>
+        </datalist>
+        <input type="submit" name="pbteam_add" value="Add">
+      </form>
+    </td>
+  </tr>
+</table>
+<br>
+<?php endif; ?>
+
+<?php if (count($team_members) > 0): ?>
+<table id="pbteam-table">
+  <tr>
+    <th>Username</th>
+    <th>Name</th>
+    <?php if ($team_can_manage): ?><th>Action</th><?php endif; ?>
+  </tr>
+  <?php foreach ($team_members as $member): ?>
+  <tr>
+    <td><?= htmlentities($member->name) ?></td>
+    <td><?= htmlentities($member->fullname ?? '') ?></td>
+    <?php if ($team_can_manage): ?>
+    <td>
+      <?php if ((int)$member->id !== (int)$team_uid): ?>
+      <form action="pbtools.php#puzzleboss-team" method="post" class="inline-form">
+        <?= pb_csrf_field() ?>
+        <input type="hidden" name="pbteam_name" value="<?= htmlentities($member->name) ?>">
+        <input type="submit" name="pbteam_remove" value="Remove" class="btn-danger-light">
+      </form>
+      <?php else: ?>
+      <span class="text-muted">you</span>
+      <?php endif; ?>
+    </td>
+    <?php endif; ?>
+  </tr>
+  <?php endforeach; ?>
+</table>
+<?php else: ?>
+<p><em>Nobody has the puzzleboss role yet.</em></p>
+<?php endif; ?>
+  </div>
+</div>
+
 <div class="info-box">
   <div class="info-box-header" @click="showTagManagement = !showTagManagement">
     <span class="collapse-icon" :class="{ collapsed: !showTagManagement }">▼</span>
@@ -233,7 +357,8 @@ createApp({
       showAddPuzzle: true,
       showAddRound: true,
       showSolverAssignment: true,
-      showTagManagement: true
+      showTagManagement: true,
+      showTeam: true
     }
   }
 }).mount('#app');
