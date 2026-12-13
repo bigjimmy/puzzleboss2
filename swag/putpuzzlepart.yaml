@@ -58,6 +58,15 @@ parameters:
         - sheetenabled: Whether sheet activity tracking is enabled (true/false)
         - ismeta: Whether puzzle is a meta (true/false)
         - tags: Tag manipulation (uses object with add/add_id/remove)
+    - name: X-Remote-User
+      in: header
+      type: string
+      required: false
+      description: |
+        Username of the person making the change, sent by the PHP tier. Not
+        authenticated and not used for authorization; it is recorded, so the
+        activity row for this change names that solver. Absent, or not a
+        solver's name: the row is attributed to the system solver (id 100).
     - name: body
       in: body
       required: true

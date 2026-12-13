@@ -727,6 +727,19 @@ def clear_puzzle_solvers(puzzle_id, conn):
     conn.commit()
 
 
+# The solver row that stands for "nobody in particular": automated actions,
+# and API writes that arrive without a known user (puzzcord, scripts).
+SYSTEM_SOLVER_ID = 100
+
+# Activity types that mean "this solver is working on this puzzle": a sheet
+# edit, an assignment, or an explicit interaction. Status changes, notes and
+# other edits ('status', 'comment', 'change', 'solve', 'create') are now
+# attributed to the person who made them, but marking some puzzle "Needs
+# eyes" is not working on it, so bigjimmybot's auto-assignment looks only at
+# these types when it asks what a solver last did.
+SOLVER_WORK_ACTIVITY_TYPES = ("revise", "assignment", "interact")
+
+
 def log_activity(puzzle_id, activity_type, solver_id, source, conn, timestamp=None):
     """
     Log an activity entry to the activity table.
@@ -897,7 +910,7 @@ def _invalidate_cache(conn):
         debug_log(3, f"Cache invalidation failed: {e}")
 
 
-def update_puzzle_field(puzzle_id, field, value, conn, source="system"):
+def update_puzzle_field(puzzle_id, field, value, conn, source="system", solver_id=SYSTEM_SOLVER_ID):
     """
     Update a single puzzle field in the database.
 
@@ -907,6 +920,8 @@ def update_puzzle_field(puzzle_id, field, value, conn, source="system"):
         value: New value for the field
         conn: Database connection
         source: Caller identity for activity logging (default "system")
+        solver_id: Who made the change, for the "status" activity row
+            (default: the system solver)
 
     Special handling:
         - 'solvers' field: Uses assign_solver_to_puzzle() or clear_puzzle_solvers()
@@ -938,7 +953,7 @@ def update_puzzle_field(puzzle_id, field, value, conn, source="system"):
         # "Solved" is excluded because solves are logged as "solve" type via the
         # answer handler — logging "status" here would duplicate it.
         if field == "status" and value != "Solved":
-            log_activity(puzzle_id, "status", 100, source, conn)
+            log_activity(puzzle_id, "status", int(solver_id), source, conn)
 
     # Invariant: structural puzzle mutations invalidate the cached /all blob,
     # automatically for all callers (pbrest, bigjimmybot, future processes).
@@ -948,12 +963,14 @@ def update_puzzle_field(puzzle_id, field, value, conn, source="system"):
         _invalidate_cache(conn)
 
 
-def get_solver_by_id_from_db(solver_id, conn):
+def get_solver_by_id_from_db(solver_id, conn, lastact_types=None):
     """Get solver by ID from database, including last activity.
 
     Args:
         solver_id: Solver database ID
         conn: Database connection
+        lastact_types: Optional activity types to restrict 'lastact' to
+            (see get_last_activity_for_solver)
 
     Returns:
         Solver dict from solver_view with 'lastact' key added, or None if not found.
@@ -964,26 +981,38 @@ def get_solver_by_id_from_db(solver_id, conn):
     solver = cursor.fetchone()
     if solver is None:
         return None
-    solver["lastact"] = get_last_activity_for_solver(solver_id, conn)
+    solver["lastact"] = get_last_activity_for_solver(solver_id, conn, types=lastact_types)
     return solver
 
 
-def get_last_activity_for_solver(solver_id, conn):
+def get_last_activity_for_solver(solver_id, conn, types=None):
     """Get the most recent activity record for a solver.
 
     Args:
         solver_id: Solver database ID
         conn: Database connection
+        types: Optional iterable of activity types to consider. None means
+            any type. bigjimmybot passes SOLVER_WORK_ACTIVITY_TYPES so a
+            status change or note by the solver does not count as work.
 
     Returns:
         Activity dict with 'time' as datetime object, or None if no activity.
     """
     solver_id = int(solver_id)
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT * from activity where solver_id = %s ORDER BY time DESC LIMIT 1",
-        (solver_id,),
-    )
+    if types is None:
+        cursor.execute(
+            "SELECT * from activity where solver_id = %s ORDER BY time DESC LIMIT 1",
+            (solver_id,),
+        )
+    else:
+        types = tuple(types)
+        placeholders = ", ".join(["%s"] * len(types))
+        cursor.execute(
+            f"SELECT * from activity where solver_id = %s AND type IN ({placeholders}) "
+            "ORDER BY time DESC LIMIT 1",
+            (solver_id, *types),
+        )
     return cursor.fetchone()
 
 
