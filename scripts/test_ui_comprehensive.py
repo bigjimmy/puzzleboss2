@@ -776,6 +776,153 @@ def test_edit_puzzle_link():
     print(f"  ✓ Link changed on editpuzzle.php and stored: {stored}")
 
 
+def test_hint_queue_roles():
+    """Answering, demoting and deleting a hint is for the puzzleboss role or
+    puzztech; a solver with neither is refused. It used to need puzztech, so
+    someone running the board with only the puzzleboss role could not work
+    the queue."""
+    import time as _time
+    ts = int(_time.time()) % 100000
+    rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    if not rounds:
+        requests.post(f"{API_URL}/rounds", json={"name": "HintRoleRound"})
+        rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    names = [f"HintRole{ts}a", f"HintRole{ts}b"]
+    for n in names:
+        requests.post(f"{API_URL}/puzzles", json={"puzzle": {
+            "name": n, "round_id": rounds[0]["id"], "puzzle_uri": "https://example.com/hintrole"}})
+    ids = {pz["name"]: pz["id"] for pz in requests.get(f"{API_URL}/puzzles").json().get("puzzles", [])}
+    hint_ids = []
+    for n in names:
+        r = requests.post(f"{API_URL}/hints", json={
+            "puzzle_id": ids[n], "solver": "testsolver2", "request_text": f"role test {n}"})
+        assert r.ok, f"could not create hint: {r.text}"
+    for h in requests.get(f"{API_URL}/hints").json().get("hints", []):
+        if h["puzzle_id"] in (ids[names[0]], ids[names[1]]):
+            hint_ids.append(h["id"])
+    assert len(hint_ids) == 2, f"expected two test hints, found {hint_ids}"
+
+    solver_id = requests.get(f"{API_URL}/solvers/byname/testsolver2").json()["solver"]["id"]
+    for priv in ("puzzleboss", "puzztech"):
+        requests.post(f"{API_URL}/rbac/{priv}/{solver_id}", json={"allowed": "NO"})
+
+    csrf = {"cookies": {"pb_csrf": "roletest"}, "headers": {"X-PB-CSRF": "roletest"}}
+
+    def call(method, hint_id, part=""):
+        url = f"{BASE_URL}/apicall.php?apicall=hint&apiparam1={hint_id}&assumedid=testsolver2"
+        if part:
+            url += f"&apiparam2={part}"
+        return requests.request(method, url, json={}, **csrf)
+
+    try:
+        print("  A solver with neither role is refused...")
+        for method, part in (("POST", "answer"), ("POST", "demote"), ("DELETE", "")):
+            r = call(method, hint_ids[0], part)
+            assert r.status_code == 403, f"{method} {part or 'hint'} should 403 without a role, got {r.status_code}"
+        print("    ✓ answer, demote and delete all 403")
+
+        print("  The puzzleboss role alone can work the queue...")
+        grant = requests.post(f"{API_URL}/rbac/puzzleboss/{solver_id}", json={"allowed": "YES"})
+        assert grant.ok, f"could not grant puzzleboss: {grant.text}"
+        r = call("POST", hint_ids[0], "demote")
+        assert r.status_code == 200, f"puzzleboss demote failed: {r.status_code} {r.text}"
+        r = call("POST", hint_ids[0], "answer")
+        assert r.status_code == 200, f"puzzleboss answer failed: {r.status_code} {r.text}"
+        r = call("DELETE", hint_ids[1])
+        assert r.status_code == 200, f"puzzleboss delete failed: {r.status_code} {r.text}"
+        left = [h["id"] for h in requests.get(f"{API_URL}/hints").json().get("hints", [])]
+        assert not set(hint_ids) & set(left), f"hints still queued: {left}"
+        print("    ✓ demote, answer and delete all succeed")
+
+        print("  The puzzleboss role still cannot reach puzztech-only calls...")
+        r = requests.get(f"{BASE_URL}/apicall.php?apicall=config&assumedid=testsolver2")
+        assert r.status_code == 403, f"puzzleboss role should not read config, got {r.status_code}"
+        print("    ✓ config read still 403")
+    finally:
+        requests.post(f"{API_URL}/rbac/puzzleboss/{solver_id}", json={"allowed": "NO"})
+
+    print("✓ Hint queue roles test completed successfully")
+
+
+def test_puzzleboss_team_self_managed():
+    """The puzzleboss role manages itself: a puzzleboss can give the role to,
+    or take it from, another solver on the tools page and through the proxy,
+    but cannot grant puzztech. A solver with no role can do neither."""
+    def sid(name):
+        return requests.get(f"{API_URL}/solvers/byname/{name}").json()["solver"]["id"]
+    boss, other = "testsolver2", "testsolver3"
+    boss_id, other_id = sid(boss), sid(other)
+
+    def set_priv(priv, uid, allowed):
+        requests.post(f"{API_URL}/rbac/{priv}/{uid}", json={"allowed": allowed}).raise_for_status()
+
+    def has(priv, uid):
+        return requests.get(f"{API_URL}/rbac/{priv}/{uid}").json().get("allowed") is True
+
+    for uid in (boss_id, other_id):
+        for priv in ("puzzleboss", "puzztech"):
+            set_priv(priv, uid, "NO")
+    csrf = {"cookies": {"pb_csrf": "teamtest"}, "headers": {"X-PB-CSRF": "teamtest"}}
+
+    def proxy_grant(priv, uid, allowed="YES"):
+        return requests.post(
+            f"{BASE_URL}/apicall.php?apicall=rbac&apiparam1={priv}&apiparam2={uid}&assumedid={boss}",
+            json={"allowed": allowed}, **csrf)
+
+    try:
+        print("  A solver with no role cannot grant puzzleboss...")
+        r = proxy_grant("puzzleboss", other_id)
+        assert r.status_code == 403, f"expected 403 without a role, got {r.status_code}"
+        assert not has("puzzleboss", other_id)
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(f"{BASE_URL}/pbtools.php?assumedid={boss}", wait_until="networkidle")
+            assert page.locator("#puzzleboss-team").count() == 1, "team box missing"
+            assert page.locator("#puzzleboss-team input[name=pbteam_add]").count() == 0, \
+                "a solver with no role must not see the add form"
+            browser.close()
+        print("    ✓ proxy 403, no add form on the tools page")
+
+        print("  A puzzleboss can grant puzzleboss but not puzztech...")
+        set_priv("puzzleboss", boss_id, "YES")
+        r = proxy_grant("puzztech", other_id)
+        assert r.status_code == 403, f"puzzleboss must not grant puzztech, got {r.status_code}"
+        assert not has("puzztech", other_id)
+        r = proxy_grant("puzzleboss", other_id)
+        assert r.status_code == 200, f"puzzleboss grant failed: {r.status_code} {r.text}"
+        assert has("puzzleboss", other_id)
+        r = proxy_grant("puzzleboss", other_id, "NO")
+        assert r.status_code == 200 and not has("puzzleboss", other_id)
+        print("    ✓ puzztech refused; puzzleboss granted and revoked through the proxy")
+
+        print("  Adding and removing on the tools page...")
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            page = browser.new_page()
+            page.goto(f"{BASE_URL}/pbtools.php?assumedid={boss}", wait_until="networkidle")
+            page.fill("#puzzleboss-team input[name=pbteam_name][type=text]", other)
+            page.click("#puzzleboss-team input[name=pbteam_add]")
+            page.wait_for_load_state("networkidle")
+            assert has("puzzleboss", other_id), "add on the tools page did not grant the role"
+            row = page.locator("#pbteam-table tr", has_text=other)
+            assert row.count() == 1, "new puzzleboss not listed"
+            own = page.locator("#pbteam-table tr", has_text=boss)
+            assert own.locator("input[name=pbteam_remove]").count() == 0, "must not offer to remove yourself"
+            row.locator("input[name=pbteam_remove]").click()
+            page.wait_for_load_state("networkidle")
+            assert not has("puzzleboss", other_id), "remove on the tools page did not revoke the role"
+            assert page.locator("#pbteam-table tr", has_text=other).count() == 0
+            browser.close()
+        print("    ✓ added and removed on the page")
+    finally:
+        for uid in (boss_id, other_id):
+            for priv in ("puzzleboss", "puzztech"):
+                set_priv(priv, uid, "NO")
+
+    print("✓ Puzzleboss team self-management test completed successfully")
+
+
 def test_activity_attribution():
     """A status change and a note made on the board as testuser show testuser
     on the activity page; a change made with no user still shows system.
@@ -3508,6 +3655,8 @@ def main():
         ('38', 'darkmode', test_dark_mode, 'Dark Mode'),
         ('39', 'linkedit', test_edit_puzzle_link, 'Edit Puzzle Link'),
         ('40', 'attribution', test_activity_attribution, 'Activity Attribution'),
+        ('41', 'hintroles', test_hint_queue_roles, 'Hint Queue Roles'),
+        ('42', 'bossteam', test_puzzleboss_team_self_managed, 'Puzzleboss Team Self-Managed'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)

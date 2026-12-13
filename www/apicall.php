@@ -42,21 +42,44 @@ if ($apiparam2 !== '' && !preg_match('/^[A-Za-z0-9_]{1,64}$/', $apiparam2)) {
 // 'config' is gated for reads too: values are redacted API-side, but config
 // enumeration is an admin concern — no solver-facing code reads it via proxy.
 $puzztech_required = ['deletepuzzle', 'deleteuser', 'googleusers', 'privs', 'newusers', 'activitysearch', 'config'];
-$puzztech_required_post = ['rbac', 'config', 'sheettemplate'];
-// Hint queue administration (answer/demote/delete) is puzztech-only.
+$puzztech_required_post = ['config', 'sheettemplate'];
+// Privilege grants are puzztech-only, with one exception: the puzzleboss
+// role manages itself, so a puzzleboss may grant or revoke *puzzleboss*
+// (and nothing else). Checked separately below.
+$is_rbac_write = $_SERVER['REQUEST_METHOD'] === 'POST' && $apicall === 'rbac';
+// Hint queue administration (answer/demote/delete) is for whoever runs the
+// board: the puzzleboss role or puzztech. Checked separately below.
 // Solver-facing hint submission (POST hints, POST hint/<id>/submit) stays open.
 $hint_admin_parts = ['answer', 'demote'];
+$is_hint_admin = ($_SERVER['REQUEST_METHOD'] === 'POST' && $apicall === 'hint' && in_array($apiparam2, $hint_admin_parts))
+    || ($_SERVER['REQUEST_METHOD'] === 'DELETE' && $apicall === 'hint');
 
 $needs_puzztech = in_array($apicall, $puzztech_required)
-    || ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($apicall, $puzztech_required_post))
-    || ($_SERVER['REQUEST_METHOD'] === 'POST' && $apicall === 'hint' && in_array($apiparam2, $hint_admin_parts))
-    || ($_SERVER['REQUEST_METHOD'] === 'DELETE' && $apicall === 'hint');
+    || ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($apicall, $puzztech_required_post));
 
 if ($needs_puzztech) {
     $uid = getauthenticateduser();
     if (!checkpriv("puzztech", $uid)) {
         http_response_code(403);
         die(json_encode(['error' => 'Insufficient privileges']));
+    }
+}
+
+if ($is_rbac_write) {
+    $uid = getauthenticateduser();
+    $allowed = checkpriv("puzztech", $uid)
+        || ($apiparam1 === 'puzzleboss' && checkpriv("puzzleboss", $uid));
+    if (!$allowed) {
+        http_response_code(403);
+        die(json_encode(['error' => 'Insufficient privileges']));
+    }
+}
+
+if ($is_hint_admin) {
+    $uid = getauthenticateduser();
+    if (!checkpriv("puzzleboss", $uid) && !checkpriv("puzztech", $uid)) {
+        http_response_code(403);
+        die(json_encode(['error' => 'Managing the hint queue needs the puzzleboss or puzztech role']));
     }
 }
 
