@@ -922,7 +922,7 @@ async function buildSheetTemplate(btn, rebuild) {
 }
 
 // Expose to inline onclick handlers (module scope is not global)
-Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig, buildSheetTemplate,
+Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig, toggleSecretTextarea, buildSheetTemplate,
   revertConfig, addNewConfig, saveSecretFlag, filterConfig, addStatusRow,
   serializeStatusEditor, revertStatusEditor, addMetricRow,
   serializeMetricsEditor, revertMetricsEditor });
