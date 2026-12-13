@@ -165,7 +165,7 @@ script_service.projects().updateContent(
 
 The code includes:
 - `onInstall(e)`: Runs when the add-on is first bound to the sheet
-- `onOpen(e)`: Creates the "Puzzle Tools" menu. The first time a person opens a sheet, Google runs it without authorization (`authMode == NONE`), so it shows only **❗️ Puzzle Tools (click me!)** with one item, **Enable for this spreadsheet**. Choosing it (and authorizing, if Google asks) loads the full **🧩 Puzzle Tools** menu. Solvers have to do this themselves; nothing in Puzzleboss can do it for them. The activity tracker does not need it: `onEdit` runs as a simple trigger either way (verified 2026-12-13 on a template copy: an edit was recorded before anyone enabled the menu)
+- `onOpen(e)`: Creates the "Puzzle Tools" menu. The first time a person opens a sheet, Google runs it without authorization (`authMode == NONE`), so it shows only **❗️ Puzzle Tools (click me!)** with one item, **Enable for this spreadsheet**. Choosing it (and authorizing, if Google asks) loads the full **🧩 Puzzle Tools** menu. Solvers have to do this themselves; nothing in Puzzleboss can do it for them. The activity tracker should not need it: `onEdit` is a simple trigger, which Google runs for every editor without authorization, and it writes only to the same spreadsheet. (Not yet confirmed by an edit made before enabling: in the 2026-12-13 test the tester enabled the menu first.)
 - `onEdit(e)`: Tracks editor activity by writing to hidden `_pb_activity` sheet
 - Tool functions: Grid manipulation, formatting, tab creation, hex grids, etc.
 
