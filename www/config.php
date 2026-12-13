@@ -263,7 +263,9 @@ $specialKeys = ['STATUS_METADATA', 'METRICS_METADATA', 'BIGJIMMY_ABANDONED_STATU
 
 // Deprecated keys to hide (removed from system, may linger in DB)
 $hiddenKeys = ['LDAP_ADMINDN', 'LDAP_ADMINPW', 'LDAP_DOMAIN', 'LDAP_HOST', 'LDAP_LDAP0',
-               'SHEETS_ADDON_REFRESH_HEADERS', 'SHEETS_ADDON_COOKIES', 'SHEETS_ADDON_INVOKE_PARAMS'];
+               'SHEETS_ADDON_REFRESH_HEADERS', 'SHEETS_ADDON_COOKIES', 'SHEETS_ADDON_INVOKE_PARAMS',
+               // Unused since the global rate limiter (BIGJIMMY_GOOGLE_API_QPM) replaced it
+               'BIGJIMMY_PUZZLEPAUSETIME'];
 
 // Group config by category
 $grouped = [];
