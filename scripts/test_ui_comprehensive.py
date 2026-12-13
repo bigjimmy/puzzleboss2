@@ -776,6 +776,74 @@ def test_edit_puzzle_link():
     print(f"  ✓ Link changed on editpuzzle.php and stored: {stored}")
 
 
+def test_hint_queue_roles():
+    """Answering, demoting and deleting a hint is for the puzzleboss role or
+    puzztech; a solver with neither is refused. It used to need puzztech, so
+    someone running the board with only the puzzleboss role could not work
+    the queue."""
+    import time as _time
+    ts = int(_time.time()) % 100000
+    rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    if not rounds:
+        requests.post(f"{API_URL}/rounds", json={"name": "HintRoleRound"})
+        rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    names = [f"HintRole{ts}a", f"HintRole{ts}b"]
+    for n in names:
+        requests.post(f"{API_URL}/puzzles", json={"puzzle": {
+            "name": n, "round_id": rounds[0]["id"], "puzzle_uri": "https://example.com/hintrole"}})
+    ids = {pz["name"]: pz["id"] for pz in requests.get(f"{API_URL}/puzzles").json().get("puzzles", [])}
+    hint_ids = []
+    for n in names:
+        r = requests.post(f"{API_URL}/hints", json={
+            "puzzle_id": ids[n], "solver": "testsolver2", "request_text": f"role test {n}"})
+        assert r.ok, f"could not create hint: {r.text}"
+    for h in requests.get(f"{API_URL}/hints").json().get("hints", []):
+        if h["puzzle_id"] in (ids[names[0]], ids[names[1]]):
+            hint_ids.append(h["id"])
+    assert len(hint_ids) == 2, f"expected two test hints, found {hint_ids}"
+
+    solver_id = requests.get(f"{API_URL}/solvers/byname/testsolver2").json()["solver"]["id"]
+    for priv in ("puzzleboss", "puzztech"):
+        requests.post(f"{API_URL}/rbac/{priv}/{solver_id}", json={"allowed": "NO"})
+
+    csrf = {"cookies": {"pb_csrf": "roletest"}, "headers": {"X-PB-CSRF": "roletest"}}
+
+    def call(method, hint_id, part=""):
+        url = f"{BASE_URL}/apicall.php?apicall=hint&apiparam1={hint_id}&assumedid=testsolver2"
+        if part:
+            url += f"&apiparam2={part}"
+        return requests.request(method, url, json={}, **csrf)
+
+    try:
+        print("  A solver with neither role is refused...")
+        for method, part in (("POST", "answer"), ("POST", "demote"), ("DELETE", "")):
+            r = call(method, hint_ids[0], part)
+            assert r.status_code == 403, f"{method} {part or 'hint'} should 403 without a role, got {r.status_code}"
+        print("    ✓ answer, demote and delete all 403")
+
+        print("  The puzzleboss role alone can work the queue...")
+        grant = requests.post(f"{API_URL}/rbac/puzzleboss/{solver_id}", json={"allowed": "YES"})
+        assert grant.ok, f"could not grant puzzleboss: {grant.text}"
+        r = call("POST", hint_ids[0], "demote")
+        assert r.status_code == 200, f"puzzleboss demote failed: {r.status_code} {r.text}"
+        r = call("POST", hint_ids[0], "answer")
+        assert r.status_code == 200, f"puzzleboss answer failed: {r.status_code} {r.text}"
+        r = call("DELETE", hint_ids[1])
+        assert r.status_code == 200, f"puzzleboss delete failed: {r.status_code} {r.text}"
+        left = [h["id"] for h in requests.get(f"{API_URL}/hints").json().get("hints", [])]
+        assert not set(hint_ids) & set(left), f"hints still queued: {left}"
+        print("    ✓ demote, answer and delete all succeed")
+
+        print("  The puzzleboss role still cannot reach puzztech-only calls...")
+        r = requests.get(f"{BASE_URL}/apicall.php?apicall=config&assumedid=testsolver2")
+        assert r.status_code == 403, f"puzzleboss role should not read config, got {r.status_code}"
+        print("    ✓ config read still 403")
+    finally:
+        requests.post(f"{API_URL}/rbac/puzzleboss/{solver_id}", json={"allowed": "NO"})
+
+    print("✓ Hint queue roles test completed successfully")
+
+
 def test_activity_attribution():
     """A status change and a note made on the board as testuser show testuser
     on the activity page; a change made with no user still shows system.
@@ -3508,6 +3576,7 @@ def main():
         ('38', 'darkmode', test_dark_mode, 'Dark Mode'),
         ('39', 'linkedit', test_edit_puzzle_link, 'Edit Puzzle Link'),
         ('40', 'attribution', test_activity_attribution, 'Activity Attribution'),
+        ('41', 'hintroles', test_hint_queue_roles, 'Hint Queue Roles'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)

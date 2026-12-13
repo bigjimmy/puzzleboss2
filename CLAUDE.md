@@ -248,7 +248,7 @@ Cache behavior is observable via botstats counters (in `METRICS_METADATA`, expos
 | `/rounds`, `/solvers`, `/tags` | Standard CRUD |
 | `/activity`, `/activitysearch` | Activity log (read-only; activitysearch takes filters + LIMIT) |
 | `/search` | Puzzle search by tag / tag_id |
-| `/hints`, `/hints/<id>/*` | Hint queue: solver submission, answer/demote/delete (admin ops puzztech-gated in the PHP proxy) |
+| `/hints`, `/hints/<id>/*` | Hint queue: solver submission, answer/demote/delete (admin ops need the puzzleboss or puzztech role, checked in the PHP proxy) |
 | `/rbac/<priv>/<uid>` | Privilege check (GET) / grant-revoke (POST, token-gated) |
 | `/config` | Config table read (secrets redacted) / write (token-gated) |
 | `/account`, `/finishaccount/<code>`, `/newusers` | Signup lifecycle (`GET`/`DELETE /newusers*` are token-gated) |
