@@ -8,6 +8,18 @@ $apiroot = $yaml['API']['APIURI'];
 $pbinternaltoken = getenv('INTERNAL_TOKEN') ?: ($yaml['API']['INTERNAL_TOKEN'] ?? '');
 $phproot = "http://localhost:8080/puzzleboss/www/";
 
+// The username this request acts for, sent to the API as X-Remote-User on
+// every call. The API does not authenticate with it (identity is enforced
+// here, in the PHP tier); it records it, so the activity log can say who
+// changed a status or wrote a note instead of "system". It is the solver
+// getauthenticatedsolver() resolved when that has run (which covers the dev
+// ?assumedid= override), else the web server's REMOTE_USER. Anything that
+// could not be a username is dropped, never sent as a header.
+function pb_api_user() {
+  $user = $GLOBALS['pb_api_user'] ?? ($_SERVER['REMOTE_USER'] ?? '');
+  return preg_match('/^[A-Za-z0-9._@-]{1,100}$/', (string)$user) ? (string)$user : '';
+}
+
 function readapi($apicall) {
   $url = $GLOBALS['apiroot'] . $apicall;
   $curl = curl_init($url);
@@ -15,6 +27,7 @@ function readapi($apicall) {
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
   $headers = array(
     "Accept: application/json",
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   $resp = curl_exec($curl);
@@ -34,7 +47,7 @@ function readapi_internal($apicall) {
   $headers = array(
     "Accept: application/json",
     "X-PB-Internal-Token: " . $GLOBALS['pbinternaltoken'],
-    "X-Remote-User: " . ($_SERVER['REMOTE_USER'] ?? ''),
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   $resp = curl_exec($curl);
@@ -57,7 +70,7 @@ function postapi_internal($apicall, $data) {
     "Accept: application/json",
     "Content-Type: application/json",
     "X-PB-Internal-Token: " . $GLOBALS['pbinternaltoken'],
-    "X-Remote-User: " . ($_SERVER['REMOTE_USER'] ?? ''),
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($data));
@@ -75,7 +88,7 @@ function deleteapi_internal($apicall) {
   $headers = array(
     "Accept: application/json",
     "X-PB-Internal-Token: " . $GLOBALS['pbinternaltoken'],
-    "X-Remote-User: " . ($_SERVER['REMOTE_USER'] ?? ''),
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   $resp = curl_exec($curl);
@@ -140,6 +153,7 @@ function postapi($apicall, $data) {
   $headers = array(
     "Accept: application/json",
     "Content-Type: application/json",
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
 
@@ -157,6 +171,7 @@ function deleteapi($apicall) {
   curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
   $headers = array(
     "Accept: application/json",
+    "X-Remote-User: " . pb_api_user(),
   );
   curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
   $resp = curl_exec($curl);
@@ -265,6 +280,8 @@ function getauthenticatedsolver() {
   }
   
   $cached_solver = $result->solver;
+  // From here on, API calls made for this request carry this solver's name.
+  $GLOBALS['pb_api_user'] = $cached_solver->name;
   return $cached_solver;
 }
 
