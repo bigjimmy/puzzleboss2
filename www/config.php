@@ -85,6 +85,7 @@ $keyCategoryMap = [
 
   'BIGJIMMY_ABANDONED_STATUS' => 'bigjimmy',
   'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES' => 'bigjimmy',
+  'BIGJIMMY_ACTIVATION_RETRIES_PER_PASS' => 'bigjimmy',
   'BIGJIMMY_AUTOASSIGN' => 'bigjimmy',
   'BIGJIMMY_GOOGLE_API_QPM' => 'bigjimmy',
   'BIGJIMMY_QUOTAFAIL_DELAY' => 'bigjimmy',
@@ -99,6 +100,8 @@ $keyCategoryMap = [
   'SHEETS_TEMPLATE_ID' => 'google',
   'GOOGLE_APPS_SCRIPT_CODE' => 'google',
   'GOOGLE_APPS_SCRIPT_MANIFEST' => 'google',
+  'PUZZLE_SHEET_TEMPLATE_ID' => 'google',
+  'PUZZLE_SHEET_TEMPLATE_SCRIPT_ID' => 'google',
   'SKIP_PUZZCORD' => 'discord',
   'PUZZCORD_HOST' => 'discord',
   'PUZZCORD_PORT' => 'discord',
@@ -187,10 +190,11 @@ $keyDescriptions = [
   'DOMAINNAME' => 'Primary domain for the team',
   'LOGLEVEL' => 'Log verbosity: 0=emergency … 5=trace',
   'ALLOW_USERNAME_OVERRIDE' => 'Read from puzzleboss.yaml ONLY. This row is ignored by the API (a warning is logged if it is set here), so a runtime config write can never enable ?assumedid= impersonation. Change it in the deployed puzzleboss.yaml.',
-  'ADMIN_TOKEN_ENFORCE' => 'When true, admin API endpoints (config writes, rbac, deleteuser, deletepuzzle, migrate, newusers GET and DELETE, google/users, backups) require the internal token; when false/absent they only log a warning for tokenless calls (warn-only rollout mode)',
+  'ADMIN_TOKEN_ENFORCE' => 'When true, admin API endpoints (config writes, rbac, deleteuser, deletepuzzle, migrate, newusers GET and DELETE, google/users, google/sheet_template, backups) require the internal token; when false/absent they only log a warning for tokenless calls (warn-only rollout mode)',
   'BIGJIMMY_ABANDONED_STATUS' => 'Status to set when a puzzle is abandoned',
   'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES' => 'Minutes of inactivity before marking abandoned',
   'BIGJIMMY_AUTOASSIGN' => 'Auto-assign solvers to puzzles from sheets',
+  'BIGJIMMY_ACTIVATION_RETRIES_PER_PASS' => 'How many unsolved puzzles without the sheet tracker (sheetenabled=0) BigJimmy retries Apps Script activation on per pass (default 2, 0 = off). After a 429 from Google it pauses all retries for 5 minutes, doubling up to an hour.',
   'BIGJIMMY_GOOGLE_API_QPM' => 'Google API rate limit for BigJimmy, in queries per minute — a global limiter shared across all polling threads (default 55)',
   'BIGJIMMY_QUOTAFAIL_DELAY' => 'Seconds to wait after a Google quota failure',
   'BIGJIMMY_QUOTAFAIL_MAX_RETRIES' => 'Max retries after quota failures',
@@ -203,6 +207,8 @@ $keyDescriptions = [
   'SHEETS_TEMPLATE_ID' => 'Google Sheet ID used as template for new puzzles',
   'GOOGLE_APPS_SCRIPT_CODE' => 'Apps Script source deployed to each new puzzle sheet (e.g. the contents of scripts/puzzle_tools_addon_latest.gs). Empty = a built-in minimal onEdit activity tracker.',
   'GOOGLE_APPS_SCRIPT_MANIFEST' => 'appsscript.json manifest for the deployed add-on (must be valid JSON; falls back to the built-in default if empty or invalid)',
+  'PUZZLE_SHEET_TEMPLATE_ID' => 'Drive ID of the tracked template that new puzzle sheets are copied from. The copy already carries the Apps Script tracker, so no per-sheet Apps Script project is created (Google allows one user only about 25 of those an hour). Set by "Build / refresh tracked template" under GOOGLE_APPS_SCRIPT_CODE; empty = the old behaviour (SHEETS_TEMPLATE_ID or a blank sheet, then a per-sheet Apps Script project). Takes precedence over SHEETS_TEMPLATE_ID.',
+  'PUZZLE_SHEET_TEMPLATE_SCRIPT_ID' => 'Apps Script project bound to the tracked template (set with PUZZLE_SHEET_TEMPLATE_ID). "Build / refresh tracked template" pushes new GOOGLE_APPS_SCRIPT_CODE to it without creating a new project.',
   'SKIP_PUZZCORD' => 'Disable Discord integration',
   'PUZZCORD_HOST' => 'Hostname of the puzzcord daemon',
   'PUZZCORD_PORT' => 'Port of the puzzcord daemon',
@@ -244,7 +250,7 @@ $keyDescriptions = [
 $booleanKeys = ['ALLOW_USERNAME_OVERRIDE', 'BIGJIMMY_AUTOASSIGN', 'SKIP_GOOGLE_API', 'SKIP_PUZZCORD', 'REDIS_ENABLED'];
 
 // Known numeric keys
-$numericKeys = ['LOGLEVEL', 'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES', 'BIGJIMMY_GOOGLE_API_QPM',
+$numericKeys = ['LOGLEVEL', 'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES', 'BIGJIMMY_ACTIVATION_RETRIES_PER_PASS', 'BIGJIMMY_GOOGLE_API_QPM',
                 'BIGJIMMY_QUOTAFAIL_DELAY', 'BIGJIMMY_QUOTAFAIL_MAX_RETRIES', 'BIGJIMMY_THREADCOUNT',
                 'PUZZCORD_PORT', 'REDIS_PORT'];
 
@@ -499,6 +505,34 @@ $grouped = array_filter($grouped, function($items) { return count($items) > 0; }
                  <?= $isSecret ? 'checked' : '' ?> <?= $isNameEnforced ? 'disabled' : '' ?>
                  onchange="saveSecretFlag(this, '<?= htmlspecialchars($key, ENT_QUOTES) ?>')">🔒
         </label>
+      </div>
+    </div>
+    <?php endif; ?>
+
+    <?php if ($key === 'GOOGLE_APPS_SCRIPT_CODE'):
+      $templateId = (string) ($configArr['PUZZLE_SHEET_TEMPLATE_ID'] ?? '');
+    ?>
+    <!-- Tracked sheet template: built from the script code above -->
+    <div class="config-row" id="sheet-template-row">
+      <div class="config-key">
+        Tracked sheet template
+        <span class="key-description">New puzzle sheets are copied from this template, which already has the
+          tracker bound, so they need no per-sheet Apps Script project (Google allows one user only about 25 of
+          those an hour). After saving new script code above, press Build / refresh: it pushes the code to the
+          template's script, or builds a new template if there is none. Sheets copied earlier keep their old code.</span>
+      </div>
+      <div class="config-value">
+        <span id="sheet-template-current">
+          <?php if ($templateId !== ''): ?>
+            <a href="<?= htmlspecialchars('https://docs.google.com/spreadsheets/d/' . rawurlencode($templateId) . '/edit') ?>" target="_blank" rel="noopener"><?= htmlspecialchars($templateId) ?></a>
+          <?php else: ?>
+            Not built: new sheets get a per-sheet Apps Script project.
+          <?php endif; ?>
+        </span>
+      </div>
+      <div class="config-actions">
+        <button id="btn-sheet-template" onclick="buildSheetTemplate(this, false)">Build / refresh tracked template</button>
+        <button class="btn-secondary" onclick="buildSheetTemplate(this, true)">Rebuild from scratch</button>
       </div>
     </div>
     <?php endif; ?>
@@ -838,8 +872,42 @@ function revertMetricsEditor() {
   });
 }
 
+async function buildSheetTemplate(btn, rebuild) {
+  const statusArea = document.getElementById('status-area');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Working…';
+  try {
+    const resp = await fetch(apiProxy + '?apicall=sheettemplate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-PB-CSRF': getCsrfToken()},
+      body: JSON.stringify({rebuild: rebuild})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+    if (data.status !== 'ok') throw new Error('Unexpected response');
+    window.onFetchSuccess?.();
+    const what = data.action === 'refreshed'
+      ? 'Pushed the current script code to the tracked template'
+      : 'Built a new tracked template';
+    showStatus(statusArea, 'success', escapeHtml(what) + ' <strong>' + escapeHtml(data.template_id) +
+      '</strong>. New puzzle sheets are copied from it.', 8000);
+    const input = document.querySelector('.config-input[data-key="PUZZLE_SHEET_TEMPLATE_ID"]');
+    if (input) { input.value = data.template_id; input.dataset.orig = data.template_id; }
+    const scriptInput = document.querySelector('.config-input[data-key="PUZZLE_SHEET_TEMPLATE_SCRIPT_ID"]');
+    if (scriptInput) { scriptInput.value = data.script_id; scriptInput.dataset.orig = data.script_id; }
+    document.getElementById('sheet-template-current').textContent = data.template_id;
+  } catch (err) {
+    if (window.onFetchFailure?.()) return;
+    showStatus(statusArea, 'error', 'Tracked template: ' + escapeHtml(err.message));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
 // Expose to inline onclick handlers (module scope is not global)
-Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig,
+Object.assign(window, { dismissWarning, toggleCategory, setBool, saveConfig, buildSheetTemplate,
   revertConfig, addNewConfig, saveSecretFlag, filterConfig, addStatusRow,
   serializeStatusEditor, revertStatusEditor, addMetricRow,
   serializeMetricsEditor, revertMetricsEditor });
