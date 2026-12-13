@@ -2728,8 +2728,8 @@ def test_hint_queue():
         submit_btn.click()
         time.sleep(2)  # Wait for API call and data refresh
 
-        # Verify the hint queue section now appears
-        page.wait_for_selector(".hint-queue-section", timeout=PAGE_LOAD_TIMEOUT)
+        # The box is always there now, so wait for the queue table itself
+        page.wait_for_selector(".hint-table", timeout=PAGE_LOAD_TIMEOUT)
         assert page.locator(".hint-queue-section").is_visible(), \
             "Hint queue should be visible after submitting a hint"
         print("    ✓ Hint queue section appeared after submission")
@@ -2775,7 +2775,7 @@ def test_hint_queue():
 
         # Refresh page to pick up new hint
         page.reload()
-        page.wait_for_selector(".hint-queue-section", timeout=PAGE_LOAD_TIMEOUT)
+        page.wait_for_selector(".hint-table", timeout=PAGE_LOAD_TIMEOUT)
         time.sleep(2)
 
         hint_previews = page.locator(".hint-table .hint-preview")
@@ -2852,7 +2852,7 @@ def test_hint_queue():
 
         # Verify second hint auto-promoted to ready
         page.reload()
-        page.wait_for_selector(".hint-queue-section", timeout=PAGE_LOAD_TIMEOUT)
+        page.wait_for_selector(".hint-table", timeout=PAGE_LOAD_TIMEOUT)
         time.sleep(2)
         ready_status = page.locator(".hint-status-ready")
         assert ready_status.count() >= 1, "After answering submitted hint, next hint should auto-promote to 'Ready'"
@@ -2869,7 +2869,7 @@ def test_hint_queue():
         print("    ✓ Created third hint for demote testing")
 
         page.reload()
-        page.wait_for_selector(".hint-queue-section", timeout=PAGE_LOAD_TIMEOUT)
+        page.wait_for_selector(".hint-table", timeout=PAGE_LOAD_TIMEOUT)
         time.sleep(2)
 
         # Now demote the ready hint
