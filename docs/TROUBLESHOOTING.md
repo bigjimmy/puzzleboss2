@@ -128,7 +128,9 @@ The "Puzzle Tools" menu should appear when an admin opens a fresh puzzle sheet.
 - **API not enabled:** in GCP, ensure the Apps Script API (`script.googleapis.com`) is enabled.
 - **DWD scopes missing:** the service account needs `https://www.googleapis.com/auth/script.projects` in Workspace Admin DWD config. See [apps-script-deployment.md](apps-script-deployment.md#service-account-setup).
 - **Activation failed for one specific sheet:** look in API logs for "activate_puzzle_sheet_via_api" errors.
-- **Bulk-fix existing puzzles:** `POST /puzzles/activate_all` against the API. **\[Dev\]** `curl -X POST http://localhost:5000/puzzles/activate_all`. **\[Prod\]** call the same endpoint at your internal API URL, or shell into the app container and use `localhost:5000`.
+- **`RESOURCE_EXHAUSTED` / `EXHAUSTED retries creating script` in the logs:** Google's per-user limit on Apps Script project creation (about 25 an hour). Build the tracked template from `config.php` so new sheets need no project creation; bigjimmy retries the sheets that were missed, with backoff. See [apps-script-deployment.md](apps-script-deployment.md#deployment-fails-with-429-rate-limit).
+- **Template mode on but a new sheet has no menu:** look for `Could not copy tracked sheet template` in the API log (the template was deleted or is unreadable, so the sheet was made the old way). Press **Rebuild from scratch** under `GOOGLE_APPS_SCRIPT_CODE` on `config.php`.
+- **Bulk-fix existing puzzles:** `POST /puzzles/activate_all` against the API. It works for about 30 seconds and stops at the first 429, reporting the rest in `remaining`. **\[Dev\]** `curl -X POST http://localhost:5000/puzzles/activate_all`. **\[Prod\]** call the same endpoint at your internal API URL, or shell into the app container and use `localhost:5000`.
 - **`GOOGLE_APPS_SCRIPT_CODE` empty:** the config value must contain the add-on JS source. See [apps-script-deployment.md](apps-script-deployment.md).
 
 ### New puzzle creation fails
