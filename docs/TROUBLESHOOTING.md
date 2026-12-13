@@ -123,7 +123,7 @@ The bot is running but not detecting activity, or detecting it but not assigning
 
 ### Apps Script add-on not appearing on new puzzle sheets
 
-The "Puzzle Tools" menu should appear when an admin opens a fresh puzzle sheet.
+The "Puzzle Tools" menu should appear when an admin opens a fresh puzzle sheet. On first open it reads **❗️ Puzzle Tools (click me!)**: choose **Enable for this spreadsheet** to get the full **🧩 Puzzle Tools** menu. That is normal, per person, and not needed for edit tracking.
 
 - **API not enabled:** in GCP, ensure the Apps Script API (`script.googleapis.com`) is enabled.
 - **DWD scopes missing:** the service account needs `https://www.googleapis.com/auth/script.projects` in Workspace Admin DWD config. See [apps-script-deployment.md](apps-script-deployment.md#service-account-setup).
