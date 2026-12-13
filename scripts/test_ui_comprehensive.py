@@ -741,6 +741,41 @@ def test_rename_puzzle():
         print("✓ Puzzle rename completed successfully")
 
 
+def test_edit_puzzle_link():
+    """editpuzzle.php shows the puzzle's link and can change it (a puzzle
+    added with a wrong link used to need a curl against the API)."""
+    import time as _time
+    puzzle_name = f"LinkEdit{int(_time.time()) % 100000}"
+    new_link = "https://example.com/fixed-link"
+    rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    if not rounds:
+        requests.post(f"{API_URL}/rounds", json={"name": "LinkTestRound"})
+        rounds = requests.get(f"{API_URL}/rounds").json().get("rounds", [])
+    requests.post(f"{API_URL}/puzzles", json={"puzzle": {
+        "name": puzzle_name, "round_id": rounds[0]["id"],
+        "puzzle_uri": "https://example.com/wrong-link",
+    }})
+    puzzle_id = next((pz["id"] for pz in requests.get(f"{API_URL}/puzzles").json().get("puzzles", [])
+                      if pz["name"] == puzzle_name), None)
+    assert puzzle_id, "test puzzle was not created"
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(f"{BASE_URL}/editpuzzle.php?pid={puzzle_id}&assumedid=testuser", wait_until="networkidle")
+        assert page.locator("a[href='https://example.com/wrong-link']").count() == 1, "current link not shown"
+        form = page.locator("form:has(input[name='part'][value='puzzle_uri'])")
+        form.locator("input[name='value']").fill(new_link)
+        form.locator("input[type='submit']").click()
+        page.wait_for_load_state("networkidle")
+        assert "Updated" in page.content(), "no confirmation after updating the link"
+        browser.close()
+
+    stored = requests.get(f"{API_URL}/puzzles/{puzzle_id}").json()["puzzle"]["puzzle_uri"]
+    assert stored == new_link, f"link not updated: {stored}"
+    print(f"  ✓ Link changed on editpuzzle.php and stored: {stored}")
+
+
 # ──────────────────────────────────────────────────────────
 # Test 12: Tag Filtering
 # ──────────────────────────────────────────────────────────
@@ -3364,6 +3399,7 @@ def main():
         ('36', 'backupdl', test_backup_download_gates, 'Backup Download Gates'),
         ('37', 'puzzbotchat', test_puzzbot_conversation, 'PuzzBot Conversation History'),
         ('38', 'darkmode', test_dark_mode, 'Dark Mode'),
+        ('39', 'linkedit', test_edit_puzzle_link, 'Edit Puzzle Link'),
     ]
 
     handle_list_and_destructive(args, all_tests=all_tests)
