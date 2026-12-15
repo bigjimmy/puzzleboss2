@@ -130,6 +130,7 @@ $keyCategoryMap = [
   'wifi_qr' => 'puzzcord',
   'wrapped_icon' => 'puzzcord',
   'zoom_link' => 'puzzcord',
+  'DISCORD_ONBOARD_MESSAGE' => 'puzzcord',
 
   'REDIS_ENABLED' => 'redis',
   'REDIS_HOST' => 'redis',
@@ -187,6 +188,7 @@ $keyDescriptions = [
   'wifi_qr' => 'Puzzcord: URL of a WiFi QR-code image',
   'wrapped_icon' => 'Puzzcord: icon URL used in end-of-hunt "wrapped" summary embeds',
   'zoom_link' => 'Puzzcord: team Zoom/video call link',
+  'DISCORD_ONBOARD_MESSAGE' => 'Puzzcord: the direct message !onboard sends a new member (Discord markdown, 2000 characters at most). Placeholders: {team_name}, {team_domain}, {registration_username}, {registration_password}, {cb}. Empty = !onboard sends nothing. Run !reload in Discord after editing.',
   'TEAMNAME' => 'Display name for your team',
   'HUNT_FOLDER_NAME' => 'Google Drive folder name for the hunt',
   'DOMAINNAME' => 'Primary domain for the team',
@@ -258,7 +260,8 @@ $numericKeys = ['LOGLEVEL', 'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES', 'BIGJIMMY_ACTI
 
 // Keys with long/JSON values that need textareas
 $textareaKeys = ['GEMINI_SYSTEM_INSTRUCTION', 'bookmarklet_js', 'debugging_usernames',
-                 'GOOGLE_APPS_SCRIPT_CODE', 'GOOGLE_APPS_SCRIPT_MANIFEST'];
+                 'GOOGLE_APPS_SCRIPT_CODE', 'GOOGLE_APPS_SCRIPT_MANIFEST',
+                 'DISCORD_ONBOARD_MESSAGE'];
 
 // Keys with custom structured editors (handled separately in the rendering loop)
 $specialKeys = ['STATUS_METADATA', 'METRICS_METADATA', 'BIGJIMMY_ABANDONED_STATUS'];
