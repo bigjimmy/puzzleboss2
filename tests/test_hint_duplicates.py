@@ -20,7 +20,9 @@ def _db(existing):
 
 
 def _post(client, text="stuck"):
-    return client.post("/hints", json={"puzzle_id": 3, "solver": "someone", "request_text": text})
+    return client.post(
+        "/hints", json={"puzzle_id": 3, "solver": "someone", "request_text": text}
+    )
 
 
 def test_a_second_open_hint_for_a_puzzle_is_refused(pbrest, client):
@@ -35,7 +37,10 @@ def test_a_second_open_hint_for_a_puzzle_is_refused(pbrest, client):
 
 def test_the_first_hint_is_queued(pbrest, client):
     db, cur = _db(None)
-    with patch.object(pbrest, "mysql", db), patch.object(pbrest, "invalidate_cache_with_stats", lambda: None):
+    with (
+        patch.object(pbrest, "mysql", db),
+        patch.object(pbrest, "invalidate_cache_with_stats", lambda: None),
+    ):
         resp = _post(client)
     assert resp.status_code == 200 and resp.get_json()["hint"]["id"] == 42
     assert any("INSERT INTO hint" in c[0][0] for c in cur.execute.call_args_list)
@@ -43,7 +48,10 @@ def test_the_first_hint_is_queued(pbrest, client):
 
 def test_only_open_hints_block_and_the_puzzle_row_is_locked(pbrest, client):
     db, cur = _db(None)
-    with patch.object(pbrest, "mysql", db), patch.object(pbrest, "invalidate_cache_with_stats", lambda: None):
+    with (
+        patch.object(pbrest, "mysql", db),
+        patch.object(pbrest, "invalidate_cache_with_stats", lambda: None),
+    ):
         _post(client)
     sql = [c[0][0] for c in cur.execute.call_args_list]
     assert any("FROM puzzle WHERE id = %s FOR UPDATE" in q for q in sql)

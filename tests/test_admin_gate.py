@@ -31,11 +31,16 @@ GATED = [
 ]
 
 EXPECTED_TEMPLATES = {
-    ("POST", "/config"), ("POST", "/rbac/<priv>/<uid>"),
-    ("GET", "/deleteuser/<username>"), ("GET", "/newusers"),
-    ("DELETE", "/newusers/<int:new_user_id>"), ("GET", "/google/users"),
-    ("DELETE", "/deletepuzzle/<puzzlename>"), ("GET", "/backups"),
-    ("GET", "/backups/<timestamp>/<filename>"), ("POST", "/migrate/<name>"),
+    ("POST", "/config"),
+    ("POST", "/rbac/<priv>/<uid>"),
+    ("GET", "/deleteuser/<username>"),
+    ("GET", "/newusers"),
+    ("DELETE", "/newusers/<int:new_user_id>"),
+    ("GET", "/google/users"),
+    ("DELETE", "/deletepuzzle/<puzzlename>"),
+    ("GET", "/backups"),
+    ("GET", "/backups/<timestamp>/<filename>"),
+    ("POST", "/migrate/<name>"),
     ("POST", "/google/sheet_template"),
 }
 
@@ -67,21 +72,25 @@ def test_gated_set_is_complete():
         if line.strip() != "@admin_token_gated":
             continue
         for back in range(1, 5):
-            m = re.match(r'@app\.route\("([^"]+)".*methods=\[([^\]]+)\]', lines[i - back].strip())
+            m = re.match(
+                r'@app\.route\("([^"]+)".*methods=\[([^\]]+)\]', lines[i - back].strip()
+            )
             if m:
                 for meth in re.findall(r'"(\w+)"', m.group(2)):
                     found.add((meth, m.group(1)))
                 break
-    assert found == EXPECTED_TEMPLATES, (
-        "gated routes changed; update GATED/EXPECTED_TEMPLATES here and the list in CLAUDE.md"
-    )
+    assert (
+        found == EXPECTED_TEMPLATES
+    ), "gated routes changed; update GATED/EXPECTED_TEMPLATES here and the list in CLAUDE.md"
 
 
 @pytest.mark.parametrize("method,path", GATED)
 def test_enforced_rejects_without_touching_db(pbrest, client, method, path):
-    with patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}), \
-         patch.object(pbrest, "internal_token_valid", lambda _t: False), \
-         patch.object(pbrest, "mysql", MagicMock()) as db:
+    with (
+        patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}),
+        patch.object(pbrest, "internal_token_valid", lambda _t: False),
+        patch.object(pbrest, "mysql", MagicMock()) as db,
+    ):
         resp = _call(client, method, path)
     assert resp.status_code == 403
     assert resp.get_json() == {"error": "internal token required"}
@@ -91,20 +100,25 @@ def test_enforced_rejects_without_touching_db(pbrest, client, method, path):
 @pytest.mark.parametrize("method,path", GATED)
 def test_warn_only_mode_lets_request_through_and_logs(pbrest, client, method, path):
     logged = []
-    with patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "false"}), \
-         patch.object(pbrest, "internal_token_valid", lambda _t: False), \
-         patch.object(pbrest, "debug_log", lambda sev, msg: logged.append((sev, msg))), \
-         patch.object(pbrest, "mysql", _db()):
+    with (
+        patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "false"}),
+        patch.object(pbrest, "internal_token_valid", lambda _t: False),
+        patch.object(pbrest, "debug_log", lambda sev, msg: logged.append((sev, msg))),
+        patch.object(pbrest, "mysql", _db()),
+    ):
         resp = _call(client, method, path)
     assert resp.status_code != 403
-    assert any(sev == 2 and "allowed without token" in msg for sev, msg in logged), \
-        "warn-only mode must leave a SEV2 trail"
+    assert any(
+        sev == 2 and "allowed without token" in msg for sev, msg in logged
+    ), "warn-only mode must leave a SEV2 trail"
 
 
 @pytest.mark.parametrize("method,path", GATED)
 def test_valid_token_passes_gate(pbrest, client, method, path):
-    with patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}), \
-         patch.object(pbrest, "internal_token_valid", lambda _t: True), \
-         patch.object(pbrest, "mysql", _db()):
+    with (
+        patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}),
+        patch.object(pbrest, "internal_token_valid", lambda _t: True),
+        patch.object(pbrest, "mysql", _db()),
+    ):
         resp = _call(client, method, path)
     assert resp.status_code != 403

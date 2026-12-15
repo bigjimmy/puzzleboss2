@@ -93,7 +93,11 @@ def seed(scale):
         nsolvers = rng.randint(1, 8)
         sids = rng.sample(range(1, N_SOLVERS + 1), nsolvers)
         history = json.dumps({"solvers": [{"solver_id": s} for s in sids]})
-        current = json.dumps({"solvers": [{"solver_id": s} for s in sids[:2]]}) if not solved else None
+        current = (
+            json.dumps({"solvers": [{"solver_id": s} for s in sids[:2]]})
+            if not solved
+            else None
+        )
         puzzles.append(
             (
                 pid,
@@ -183,7 +187,9 @@ INNER JOIN (
 ORDER BY a.id DESC
 """
 
-LASTACT_SQL = "SELECT * FROM activity WHERE puzzle_id = %s ORDER BY time DESC, id DESC LIMIT 1"
+LASTACT_SQL = (
+    "SELECT * FROM activity WHERE puzzle_id = %s ORDER BY time DESC, id DESC LIMIT 1"
+)
 
 
 def bench(with_index):
@@ -198,7 +204,9 @@ def bench(with_index):
         if not cur.fetchall():
             print("Adding composite index (puzzle_id, time) ...")
             t0 = time.time()
-            cur.execute("ALTER TABLE activity ADD INDEX idx_puzzle_time (puzzle_id, time)")
+            cur.execute(
+                "ALTER TABLE activity ADD INDEX idx_puzzle_time (puzzle_id, time)"
+            )
             print(f"  index built in {time.time()-t0:.1f}s")
     else:
         cur.execute("SHOW INDEX FROM activity WHERE Key_name = 'idx_puzzle_time'")
@@ -210,20 +218,44 @@ def bench(with_index):
         "SELECT puzzle_id, COUNT(*) c, MAX(time) mt FROM activity GROUP BY puzzle_id ORDER BY c DESC LIMIT 1"
     )
     heavy_pid, heavy_n, _ = cur.fetchone()
-    cur.execute(
-        """SELECT puzzle_id, COUNT(*) c, MAX(time) mt FROM activity
-           GROUP BY puzzle_id HAVING c > 100 ORDER BY mt ASC LIMIT 1"""
-    )
+    cur.execute("""SELECT puzzle_id, COUNT(*) c, MAX(time) mt FROM activity
+           GROUP BY puzzle_id HAVING c > 100 ORDER BY mt ASC LIMIT 1""")
     old_pid, old_n, old_mt = cur.fetchone()
-    cur.execute("SELECT puzzle_id, COUNT(*) c FROM activity GROUP BY puzzle_id ORDER BY c ASC LIMIT 1")
+    cur.execute(
+        "SELECT puzzle_id, COUNT(*) c FROM activity GROUP BY puzzle_id ORDER BY c ASC LIMIT 1"
+    )
     light_pid, light_n = cur.fetchone()
 
-    print(f"\n=== bench: {nact} activity rows, index={'YES' if with_index else 'no'} ===")
-    timeq(cur, f"lastactcached GROUP BY join (the /all rebuild query)", LASTACTCACHED_SQL)
-    timeq(cur, f"lastact heavy puzzle {heavy_pid} ({heavy_n} acts)", LASTACT_SQL, (heavy_pid,))
-    timeq(cur, f"lastact heavy+old puzzle {old_pid} ({old_n} acts, last={old_mt})", LASTACT_SQL, (old_pid,))
-    timeq(cur, f"lastact light puzzle {light_pid} ({light_n} acts)", LASTACT_SQL, (light_pid,))
-    timeq(cur, "full /activity dump (SELECT * FROM activity)", "SELECT * FROM activity", n=3)
+    print(
+        f"\n=== bench: {nact} activity rows, index={'YES' if with_index else 'no'} ==="
+    )
+    timeq(
+        cur, f"lastactcached GROUP BY join (the /all rebuild query)", LASTACTCACHED_SQL
+    )
+    timeq(
+        cur,
+        f"lastact heavy puzzle {heavy_pid} ({heavy_n} acts)",
+        LASTACT_SQL,
+        (heavy_pid,),
+    )
+    timeq(
+        cur,
+        f"lastact heavy+old puzzle {old_pid} ({old_n} acts, last={old_mt})",
+        LASTACT_SQL,
+        (old_pid,),
+    )
+    timeq(
+        cur,
+        f"lastact light puzzle {light_pid} ({light_n} acts)",
+        LASTACT_SQL,
+        (light_pid,),
+    )
+    timeq(
+        cur,
+        "full /activity dump (SELECT * FROM activity)",
+        "SELECT * FROM activity",
+        n=3,
+    )
 
 
 if __name__ == "__main__":

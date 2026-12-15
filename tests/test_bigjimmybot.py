@@ -26,27 +26,27 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # pblib at runtime, so the mock is only needed during the import below.
 _saved_modules = {
     name: sys.modules.get(name)
-    for name in ('MySQLdb', 'MySQLdb.cursors', 'pbgooglelib', 'pblib')
+    for name in ("MySQLdb", "MySQLdb.cursors", "pbgooglelib", "pblib")
 }
 
-sys.modules['MySQLdb'] = MagicMock()
-sys.modules['MySQLdb.cursors'] = MagicMock()
-sys.modules['pbgooglelib'] = MagicMock()
+sys.modules["MySQLdb"] = MagicMock()
+sys.modules["MySQLdb.cursors"] = MagicMock()
+sys.modules["pbgooglelib"] = MagicMock()
 
 # Mock pblib module with minimal config
 pblib_mock = MagicMock()
 pblib_mock.config = {
-    'MYSQL': {
-        'HOST': 'localhost',
-        'USERNAME': 'test',
-        'PASSWORD': 'test',
-        'DATABASE': 'test',
+    "MYSQL": {
+        "HOST": "localhost",
+        "USERNAME": "test",
+        "PASSWORD": "test",
+        "DATABASE": "test",
     },
 }
-pblib_mock.configstruct = {'BIGJIMMY_AUTOASSIGN': 'true'}
+pblib_mock.configstruct = {"BIGJIMMY_AUTOASSIGN": "true"}
 pblib_mock.debug_log = lambda level, msg: None  # Suppress debug logs in tests
 pblib_mock.create_db_connection.return_value = MagicMock()
-sys.modules['pblib'] = pblib_mock
+sys.modules["pblib"] = pblib_mock
 
 # Now we can import bigjimmybot
 from bigjimmybot import (
@@ -109,12 +109,12 @@ class TestTimestampParsing:
 class TestSolverLookup:
     """Test solver lookup with mocked database."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_by_name_found(self, mock_get_solver, mock_conn):
         """Test successful solver lookup by name."""
         # Mock database response (solver dict directly, no API envelope)
-        solver_data = load_fixture('solver_benoc.json')
+        solver_data = load_fixture("solver_benoc.json")
         mock_get_solver.return_value = solver_data
 
         # Test
@@ -126,12 +126,12 @@ class TestSolverLookup:
         # Verify username was lowercased
         assert mock_get_solver.call_args[0][0] == "benoc"
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_by_email_found(self, mock_get_solver, mock_conn):
         """Test successful solver lookup by email (extracts username)."""
         # Mock database response
-        solver_data = load_fixture('solver_benoc.json')
+        solver_data = load_fixture("solver_benoc.json")
         mock_get_solver.return_value = solver_data
 
         # Test with full email
@@ -141,8 +141,8 @@ class TestSolverLookup:
         assert result == 456
         assert mock_get_solver.call_args[0][0] == "benoc"
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_not_found(self, mock_get_solver, mock_conn):
         """Test solver lookup when solver doesn't exist."""
         # Mock database returning None (not found)
@@ -154,8 +154,8 @@ class TestSolverLookup:
         # Verify returns 0 for not found
         assert result == 0
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_db_error(self, mock_get_solver, mock_conn):
         """Test solver lookup when database raises exception."""
         # Mock database exception
@@ -167,8 +167,8 @@ class TestSolverLookup:
         # Verify returns 0 for error
         assert result == 0
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_connection_failure(self, mock_get_solver, mock_conn):
         """Test solver lookup when DB connection fails."""
         # Mock connection failure
@@ -180,12 +180,12 @@ class TestSolverLookup:
         # Verify returns 0 for connection error
         assert result == 0
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_name_from_db')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_name_from_db")
     def test_get_solver_id_case_insensitive(self, mock_get_solver, mock_conn):
         """Test solver lookup is case-insensitive."""
         # Mock database response
-        solver_data = load_fixture('solver_benoc.json')
+        solver_data = load_fixture("solver_benoc.json")
         mock_get_solver.return_value = solver_data
 
         # Test with different cases
@@ -203,14 +203,19 @@ class TestSolverLookup:
 class TestActivityProcessing:
     """Test activity record processing logic."""
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._assign_solver_to_puzzle')
-    @patch('bigjimmybot._record_solver_activity')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_id_from_db')
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._assign_solver_to_puzzle")
+    @patch("bigjimmybot._record_solver_activity")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_id_from_db")
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_assigns_new_solver(
-        self, mock_get_solver, mock_get_solver_by_id, mock_conn, mock_record, mock_assign
+        self,
+        mock_get_solver,
+        mock_get_solver_by_id,
+        mock_conn,
+        mock_record,
+        mock_assign,
     ):
         """Test that new activity triggers solver assignment."""
         # Setup mocks
@@ -218,20 +223,25 @@ class TestActivityProcessing:
 
         # Mock solver info from DB - on different puzzle, with old lastact
         solver_info = _make_solver_with_lastact(
-            'solver_benoc.json',
+            "solver_benoc.json",
             lastact_time=datetime(2026, 2, 11, 23, 19, 43),
         )
         mock_get_solver_by_id.return_value = solver_info
 
         # Test data - edit timestamp is VERY NEW (way newer than solver's last activity)
-        puzzle = load_fixture('puzzle_data.json')
+        puzzle = load_fixture("puzzle_data.json")
         records = [
-            {"solvername": "benoc", "timestamp": 1900000000}  # Future timestamp (year ~2030)
+            {
+                "solvername": "benoc",
+                "timestamp": 1900000000,
+            }  # Future timestamp (year ~2030)
         ]
         last_sheet_act_ts = 0  # No previous activity
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify activity was recorded with the actual edit timestamp
         mock_record.assert_called_once_with(123, 456, "test-thread", edit_ts=1900000000)
@@ -239,14 +249,19 @@ class TestActivityProcessing:
         # Verify solver was assigned
         mock_assign.assert_called_once_with(123, 456, "test-thread")
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._assign_solver_to_puzzle')
-    @patch('bigjimmybot._record_solver_activity')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_id_from_db')
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._assign_solver_to_puzzle")
+    @patch("bigjimmybot._record_solver_activity")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_id_from_db")
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_records_after_assign(
-        self, mock_get_solver, mock_get_solver_by_id, mock_conn, mock_record, mock_assign
+        self,
+        mock_get_solver,
+        mock_get_solver_by_id,
+        mock_conn,
+        mock_record,
+        mock_assign,
     ):
         """Test that activity is recorded AFTER assignment decision (not before).
 
@@ -257,34 +272,37 @@ class TestActivityProcessing:
         """
         # Track call order
         call_order = []
-        mock_assign.side_effect = lambda *a, **kw: call_order.append('assign')
-        mock_record.side_effect = lambda *a, **kw: call_order.append('record')
+        mock_assign.side_effect = lambda *a, **kw: call_order.append("assign")
+        mock_record.side_effect = lambda *a, **kw: call_order.append("record")
 
         mock_get_solver.return_value = 456
         solver_info = _make_solver_with_lastact(
-            'solver_benoc.json',
+            "solver_benoc.json",
             lastact_time=datetime(2026, 2, 11, 23, 19, 43),
         )
         mock_get_solver_by_id.return_value = solver_info
 
-        puzzle = load_fixture('puzzle_data.json')
-        records = [
-            {"solvername": "benoc", "timestamp": 1900000000}
-        ]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [{"solvername": "benoc", "timestamp": 1900000000}]
 
         _process_activity_records(records, puzzle, 0, "test-thread", True)
 
         # Verify assignment happens BEFORE activity recording
-        assert call_order == ['assign', 'record']
+        assert call_order == ["assign", "record"]
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._assign_solver_to_puzzle')
-    @patch('bigjimmybot._record_solver_activity')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_id_from_db')
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._assign_solver_to_puzzle")
+    @patch("bigjimmybot._record_solver_activity")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_id_from_db")
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_skips_already_assigned(
-        self, mock_get_solver, mock_get_solver_by_id, mock_conn, mock_record, mock_assign
+        self,
+        mock_get_solver,
+        mock_get_solver_by_id,
+        mock_conn,
+        mock_record,
+        mock_assign,
     ):
         """Test that already-assigned solver is skipped for assignment."""
         # Setup mocks
@@ -292,20 +310,20 @@ class TestActivityProcessing:
 
         # Mock solver already on this puzzle
         solver_info = _make_solver_with_lastact(
-            'solver_already_assigned.json',
+            "solver_already_assigned.json",
             lastact_time=datetime(2026, 2, 11, 23, 19, 43),
         )
         mock_get_solver_by_id.return_value = solver_info
 
         # Test data
         puzzle = {"id": 123, "name": "TestPuzzle"}
-        records = [
-            {"solvername": "benoc", "timestamp": 1770860446}
-        ]
+        records = [{"solvername": "benoc", "timestamp": 1770860446}]
         last_sheet_act_ts = 0
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify activity was recorded
         mock_record.assert_called_once()
@@ -313,14 +331,19 @@ class TestActivityProcessing:
         # Verify solver was NOT assigned (already on this puzzle)
         mock_assign.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'false'})
-    @patch('bigjimmybot._assign_solver_to_puzzle')
-    @patch('bigjimmybot._record_solver_activity')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_id_from_db')
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "false"})
+    @patch("bigjimmybot._assign_solver_to_puzzle")
+    @patch("bigjimmybot._record_solver_activity")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_id_from_db")
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_respects_autoassign_disabled(
-        self, mock_get_solver, mock_get_solver_by_id, mock_conn, mock_record, mock_assign
+        self,
+        mock_get_solver,
+        mock_get_solver_by_id,
+        mock_conn,
+        mock_record,
+        mock_assign,
     ):
         """Test that auto-assign is skipped when disabled."""
         # Setup mocks
@@ -328,20 +351,20 @@ class TestActivityProcessing:
 
         # Mock solver info
         solver_info = _make_solver_with_lastact(
-            'solver_benoc.json',
+            "solver_benoc.json",
             lastact_time=datetime(2026, 2, 11, 23, 19, 43),
         )
         mock_get_solver_by_id.return_value = solver_info
 
         # Test data
-        puzzle = load_fixture('puzzle_data.json')
-        records = [
-            {"solvername": "benoc", "timestamp": 1770860446}
-        ]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [{"solvername": "benoc", "timestamp": 1770860446}]
         last_sheet_act_ts = 0
 
         # Test with BIGJIMMY_AUTOASSIGN = false
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify activity was recorded
         mock_record.assert_called_once()
@@ -349,14 +372,19 @@ class TestActivityProcessing:
         # Verify solver was NOT assigned (feature disabled)
         mock_assign.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._assign_solver_to_puzzle')
-    @patch('bigjimmybot._record_solver_activity')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_solver_by_id_from_db')
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._assign_solver_to_puzzle")
+    @patch("bigjimmybot._record_solver_activity")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_solver_by_id_from_db")
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_skips_old_edit(
-        self, mock_get_solver, mock_get_solver_by_id, mock_conn, mock_record, mock_assign
+        self,
+        mock_get_solver,
+        mock_get_solver_by_id,
+        mock_conn,
+        mock_record,
+        mock_assign,
     ):
         """Test that edit older than solver's last activity is skipped."""
         # Setup mocks
@@ -364,20 +392,22 @@ class TestActivityProcessing:
 
         # Mock solver with recent activity (lastact time is NEWER than edit)
         solver_info = _make_solver_with_lastact(
-            'solver_benoc.json',
+            "solver_benoc.json",
             lastact_time=datetime(2026, 2, 11, 23, 19, 43),
         )
         mock_get_solver_by_id.return_value = solver_info
 
         # Test data - edit is OLDER than solver's last activity
-        puzzle = load_fixture('puzzle_data.json')
+        puzzle = load_fixture("puzzle_data.json")
         records = [
             {"solvername": "benoc", "timestamp": 1770850000}  # Earlier than lastact
         ]
         last_sheet_act_ts = 0
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify activity was recorded
         mock_record.assert_called_once()
@@ -385,74 +415,76 @@ class TestActivityProcessing:
         # Verify solver was NOT assigned (edit too old)
         mock_assign.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_skips_bigjimmy(self, mock_get_solver):
         """Test that bot's own activity is skipped."""
         # Setup - should NOT call get_solver_id for bot activity
         mock_get_solver.return_value = 0
 
         # Test data with bot's activity
-        puzzle = load_fixture('puzzle_data.json')
-        records = [
-            {"solvername": "bigjimmy", "timestamp": 1770860520}
-        ]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [{"solvername": "bigjimmy", "timestamp": 1770860520}]
         last_sheet_act_ts = 0
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify we never looked up the bot's solver ID
         mock_get_solver.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_skips_unknown_solver(self, mock_get_solver):
         """Test that unknown solvers are skipped."""
         # Setup - solver not found
         mock_get_solver.return_value = 0
 
         # Test data
-        puzzle = load_fixture('puzzle_data.json')
-        records = [
-            {"solvername": "unknownuser", "timestamp": 1770860446}
-        ]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [{"solvername": "unknownuser", "timestamp": 1770860446}]
         last_sheet_act_ts = 0
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify solver lookup was attempted
         mock_get_solver.assert_called_once_with("unknownuser", "name")
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._get_solver_id")
     def test_process_activity_skips_old_sheet_activity(self, mock_get_solver):
         """Test that edits older than last sheet activity are skipped."""
         # Test data - edits are older than last_sheet_act_ts
-        puzzle = load_fixture('puzzle_data.json')
-        records = [
-            {"solvername": "benoc", "timestamp": 1770860446}
-        ]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [{"solvername": "benoc", "timestamp": 1770860446}]
         last_sheet_act_ts = 1770860500  # Newer than edit!
 
         # Test
-        _process_activity_records(records, puzzle, last_sheet_act_ts, "test-thread", True)
+        _process_activity_records(
+            records, puzzle, last_sheet_act_ts, "test-thread", True
+        )
 
         # Verify we never looked up solver (edit was too old)
         mock_get_solver.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {'BIGJIMMY_AUTOASSIGN': 'true'})
-    @patch('bigjimmybot._get_solver_id')
+    @patch("bigjimmybot.configstruct", {"BIGJIMMY_AUTOASSIGN": "true"})
+    @patch("bigjimmybot._get_solver_id")
     def test_revision_already_recorded_is_not_reinserted(self, mock_get_solver):
         """Legacy Revisions path: a sub-second revision whose row is already
         stored (activity.time drops the fraction) must not count as new on
         the next poll, or it is re-inserted forever."""
-        puzzle = load_fixture('puzzle_data.json')
-        records = [{
-            "lastModifyingUser": {"emailAddress": "benoc@example.com"},
-            "modifiedTime": "2026-02-12T01:40:46.400Z",
-        }]
+        puzzle = load_fixture("puzzle_data.json")
+        records = [
+            {
+                "lastModifyingUser": {"emailAddress": "benoc@example.com"},
+                "modifiedTime": "2026-02-12T01:40:46.400Z",
+            }
+        ]
         # What the DB hands back after storing that edit: the whole second
         stored = datetime(2026, 2, 12, 1, 40, 46).timestamp()
 
@@ -466,27 +498,27 @@ class TestFixtureValidity:
 
     def test_solver_fixtures_valid(self):
         """Test that solver fixtures are valid and have required fields."""
-        solver_benoc = load_fixture('solver_benoc.json')
-        assert solver_benoc['id'] == 456
-        assert solver_benoc['name'] == 'benoc'
-        assert solver_benoc['puzz'] == 'DifferentPuzzle'
+        solver_benoc = load_fixture("solver_benoc.json")
+        assert solver_benoc["id"] == 456
+        assert solver_benoc["name"] == "benoc"
+        assert solver_benoc["puzz"] == "DifferentPuzzle"
 
-        solver_assigned = load_fixture('solver_already_assigned.json')
-        assert solver_assigned['puzz'] == 'TestPuzzle'
+        solver_assigned = load_fixture("solver_already_assigned.json")
+        assert solver_assigned["puzz"] == "TestPuzzle"
 
     def test_puzzle_fixture_valid(self):
         """Test that puzzle fixture is valid and has required fields."""
-        puzzle = load_fixture('puzzle_data.json')
-        assert puzzle['id'] == 123
-        assert puzzle['name'] == 'FearlessThedeathdefyingJonnyGomes'
-        assert 'sheetenabled' in puzzle
-        assert 'sheetcount' in puzzle
+        puzzle = load_fixture("puzzle_data.json")
+        assert puzzle["id"] == 123
+        assert puzzle["name"] == "FearlessThedeathdefyingJonnyGomes"
+        assert "sheetenabled" in puzzle
+        assert "sheetcount" in puzzle
 
     def test_sheet_activity_fixture_valid(self):
         """Test that sheet activity fixture is valid."""
-        activity = load_fixture('sheet_activity_hidden.json')
-        assert 'editors' in activity
-        assert len(activity['editors']) == 3
-        assert activity['editors'][0]['solvername'] == 'benoc'
-        assert 'timestamp' in activity['editors'][0]
-        assert activity['revision_count'] == 47
+        activity = load_fixture("sheet_activity_hidden.json")
+        assert "editors" in activity
+        assert len(activity["editors"]) == 3
+        assert activity["editors"][0]["solvername"] == "benoc"
+        assert "timestamp" in activity["editors"][0]
+        assert activity["revision_count"] == 47

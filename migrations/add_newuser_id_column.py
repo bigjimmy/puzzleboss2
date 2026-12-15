@@ -26,25 +26,21 @@ def run(conn):
     """Add id column/PK swap if not already done. Returns (success, message)."""
     cursor = conn.cursor()
 
-    cursor.execute(
-        """
+    cursor.execute("""
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE()
           AND TABLE_NAME = 'newuser'
           AND COLUMN_NAME = 'id'
-        """
-    )
+        """)
     if cursor.fetchone():
         return True, "Column newuser.id already exists, nothing to do"
 
-    cursor.execute(
-        """
+    cursor.execute("""
         ALTER TABLE newuser
           ADD COLUMN id INT NOT NULL AUTO_INCREMENT FIRST,
           DROP PRIMARY KEY,
           ADD PRIMARY KEY (id),
           ADD UNIQUE KEY code_UNIQUE (code)
-        """
-    )
+        """)
     conn.commit()
     return True, "Added newuser.id (primary key); code is now a unique key"

@@ -19,13 +19,21 @@ from typing import Optional, Dict, Any, List
 
 # Explicit imports instead of wildcard
 from pblib import (
-    debug_log, config, configstruct, refresh_config,
+    debug_log,
+    config,
+    configstruct,
+    refresh_config,
     create_db_connection,
-    get_solver_by_name_from_db, get_solver_by_id_from_db,
-    get_last_sheet_activity_for_puzzle, get_last_activity_for_puzzle,
-    log_activity, assign_solver_to_puzzle, update_puzzle_field,
+    get_solver_by_name_from_db,
+    get_solver_by_id_from_db,
+    get_last_sheet_activity_for_puzzle,
+    get_last_activity_for_puzzle,
+    log_activity,
+    assign_solver_to_puzzle,
+    update_puzzle_field,
     SOLVER_WORK_ACTIVITY_TYPES,
-    update_botstat, get_all_rounds_with_puzzles,
+    update_botstat,
+    get_all_rounds_with_puzzles,
     record_sheet_activation_stats,
 )
 from pbgooglelib import (
@@ -55,10 +63,12 @@ LOOP_ITERATIONS_TOTAL = 0
 # so a Google outage can't trigger a tab rebuild across the whole hunt.
 _sheet_failure_counts: Dict[str, int] = {}
 _sheet_skip_until: Dict[str, float] = {}  # drive_id -> time.monotonic() deadline
-_REPAIR_AFTER_FAILURES = 3      # Attempt repair after this many consecutive failures
-_SKIP_AFTER_FAILURES = 6        # Then back off: skip the sheet for a cooldown
-_SKIP_COOLDOWN_SECONDS = 1800   # before trying it again
-_GOOGLE_HEALTHY_WINDOW_SECONDS = 300  # "other sheets are reading fine" = a success this recent
+_REPAIR_AFTER_FAILURES = 3  # Attempt repair after this many consecutive failures
+_SKIP_AFTER_FAILURES = 6  # Then back off: skip the sheet for a cooldown
+_SKIP_COOLDOWN_SECONDS = 1800  # before trying it again
+_GOOGLE_HEALTHY_WINDOW_SECONDS = (
+    300  # "other sheets are reading fine" = a success this recent
+)
 # time.monotonic() of the last successful _pb_activity read, None until one
 # succeeds. Not 0.0: monotonic() counts from boot, so 0.0 looks recent for the
 # first few minutes after a task starts.
@@ -70,15 +80,19 @@ _last_activity_read_ok: Optional[float] = None
 # projects.create) is left on the quota-heavy Revisions API with
 # sheetenabled=0; bigjimmy retries a few per pass, backing off hard after a
 # 429 so it never hammers a quota that is already refusing.
-_ACTIVATION_RETRIES_PER_PASS_DEFAULT = 2   # config BIGJIMMY_ACTIVATION_RETRIES_PER_PASS; 0 = off
-_ACTIVATION_RATE_LIMIT_BACKOFF_BASE = 300     # first pause after a 429 (5 min) ...
-_ACTIVATION_RATE_LIMIT_BACKOFF_MAX = 3600     # ... doubling up to an hour
-_ACTIVATION_PUZZLE_BACKOFF_BASE = 600         # a sheet that fails for another reason: 10 min ...
-_ACTIVATION_PUZZLE_BACKOFF_MAX = 6 * 3600     # ... doubling up to 6 hours
-_activation_backoff_until: float = 0.0        # time.monotonic() before which no retries start
-_activation_backoff_seconds: float = 0.0      # current global backoff step (0 = none)
+_ACTIVATION_RETRIES_PER_PASS_DEFAULT = (
+    2  # config BIGJIMMY_ACTIVATION_RETRIES_PER_PASS; 0 = off
+)
+_ACTIVATION_RATE_LIMIT_BACKOFF_BASE = 300  # first pause after a 429 (5 min) ...
+_ACTIVATION_RATE_LIMIT_BACKOFF_MAX = 3600  # ... doubling up to an hour
+_ACTIVATION_PUZZLE_BACKOFF_BASE = (
+    600  # a sheet that fails for another reason: 10 min ...
+)
+_ACTIVATION_PUZZLE_BACKOFF_MAX = 6 * 3600  # ... doubling up to 6 hours
+_activation_backoff_until: float = 0.0  # time.monotonic() before which no retries start
+_activation_backoff_seconds: float = 0.0  # current global backoff step (0 = none)
 _activation_puzzle_retry_after: Dict[int, float] = {}  # puzzle id -> monotonic deadline
-_activation_puzzle_failures: Dict[int, int] = {}       # puzzle id -> consecutive failures
+_activation_puzzle_failures: Dict[int, int] = {}  # puzzle id -> consecutive failures
 
 
 # ── Database Connection ───────────────────────────────────────────────
@@ -94,7 +108,7 @@ def _get_db_connection():
     connection, cached in thread-local storage. Uses pblib.create_db_connection()
     for consistent connection parameters across the codebase.
     """
-    conn = getattr(_thread_local, 'db_conn', None)
+    conn = getattr(_thread_local, "db_conn", None)
     if conn is not None:
         try:
             conn.ping()  # Check if connection is alive (no args — avoids deprecated MYSQL_OPT_RECONNECT)
@@ -131,7 +145,9 @@ def _get_solver_id(identifier: str, match_type: str = "name") -> int:
     else:
         username = identifier.lower()
 
-    debug_log(4, f"Looking up solver by {match_type}: {identifier} (username: {username})")
+    debug_log(
+        4, f"Looking up solver by {match_type}: {identifier} (username: {username})"
+    )
 
     try:
         conn = _get_db_connection()
@@ -191,7 +207,9 @@ def _record_solver_activity(
     """
     try:
         conn = _get_db_connection()
-        log_activity(puzzle_id, "revise", solver_id, "bigjimmybot", conn, timestamp=edit_ts)
+        log_activity(
+            puzzle_id, "revise", solver_id, "bigjimmybot", conn, timestamp=edit_ts
+        )
         debug_log(
             4,
             f"[Thread: {threadname}] Recorded activity for puzzle {puzzle_id}, solver {solver_id}"
@@ -199,15 +217,11 @@ def _record_solver_activity(
         )
         return True
     except Exception as e:
-        debug_log(
-            2, f"[Thread: {threadname}] Failed to record activity: {e}"
-        )
+        debug_log(2, f"[Thread: {threadname}] Failed to record activity: {e}")
         return False
 
 
-def _assign_solver_to_puzzle(
-    puzzle_id: int, solver_id: int, threadname: str
-) -> bool:
+def _assign_solver_to_puzzle(puzzle_id: int, solver_id: int, threadname: str) -> bool:
     """
     Assign a solver to a puzzle via direct database update.
 
@@ -330,30 +344,30 @@ def _process_activity_records(
         if solver_info["puzz"] == puzzle["name"]:
             debug_log(
                 4,
-                f"[Thread: {threadname}] Solver {solver_info['name']} already assigned to {puzzle['name']}, skipping auto-assign"
+                f"[Thread: {threadname}] Solver {solver_info['name']} already assigned to {puzzle['name']}, skipping auto-assign",
             )
         else:
             debug_log(
                 4,
                 f"[Thread: {threadname}] Puzzle {puzzle['name']}: Edit at {datetime.datetime.fromtimestamp(edit_ts)}, "
-                f"solver {solver_info['name']} last activity at {datetime.datetime.fromtimestamp(last_solver_act_ts) if last_solver_act_ts else 'never'}"
+                f"solver {solver_info['name']} last activity at {datetime.datetime.fromtimestamp(last_solver_act_ts) if last_solver_act_ts else 'never'}",
             )
 
             # Auto-assign if enabled and edit is newer than solver's last activity
             if configstruct["BIGJIMMY_AUTOASSIGN"] != "true":
                 debug_log(
                     4,
-                    f"[Thread: {threadname}] Puzzle {puzzle['name']}: Auto-assign disabled (BIGJIMMY_AUTOASSIGN={configstruct.get('BIGJIMMY_AUTOASSIGN', 'not set')})"
+                    f"[Thread: {threadname}] Puzzle {puzzle['name']}: Auto-assign disabled (BIGJIMMY_AUTOASSIGN={configstruct.get('BIGJIMMY_AUTOASSIGN', 'not set')})",
                 )
             elif edit_ts <= last_solver_act_ts:
                 debug_log(
                     4,
-                    f"[Thread: {threadname}] Puzzle {puzzle['name']}: Edit timestamp {edit_ts} <= solver's last activity {last_solver_act_ts}, not auto-assigning"
+                    f"[Thread: {threadname}] Puzzle {puzzle['name']}: Edit timestamp {edit_ts} <= solver's last activity {last_solver_act_ts}, not auto-assigning",
                 )
             else:
                 debug_log(
                     4,
-                    f"[Thread: {threadname}] Auto-assigning solver {solver_id} ({solver_info['name']}) to puzzle {puzzle['id']} ({puzzle['name']})"
+                    f"[Thread: {threadname}] Auto-assigning solver {solver_id} ({solver_info['name']}) to puzzle {puzzle['id']} ({puzzle['name']})",
                 )
                 _assign_solver_to_puzzle(puzzle["id"], solver_id, threadname)
 
@@ -408,7 +422,8 @@ def _fetch_sheet_info(
         if sheet_info.get("error"):
             google_healthy = (
                 _last_activity_read_ok is not None
-                and time.monotonic() - _last_activity_read_ok < _GOOGLE_HEALTHY_WINDOW_SECONDS
+                and time.monotonic() - _last_activity_read_ok
+                < _GOOGLE_HEALTHY_WINDOW_SECONDS
             )
             if sheet_info.get("error_transient") and not google_healthy:
                 # Nothing has read successfully lately: Google (or our
@@ -483,7 +498,9 @@ def _fetch_sheet_info(
 
     sheet_info = get_puzzle_sheet_info_activity(puzzle["drive_id"], puzzle["name"])
 
-    if not sheet_info.get("error") and (sheet_info.get("editors") or sheet_info.get("sheetcount") is not None):
+    if not sheet_info.get("error") and (
+        sheet_info.get("editors") or sheet_info.get("sheetcount") is not None
+    ):
         # Hidden sheet exists and returned data — promote to sheetenabled=1
         debug_log(
             3,
@@ -520,9 +537,8 @@ def _update_sheet_count(
         sheet_info: Sheet info from Google API
         threadname: Name of worker thread (for logging)
     """
-    if (
-        sheet_info["sheetcount"] is not None
-        and sheet_info["sheetcount"] != puzzle.get("sheetcount")
+    if sheet_info["sheetcount"] is not None and sheet_info["sheetcount"] != puzzle.get(
+        "sheetcount"
     ):
         debug_log(
             4,
@@ -531,7 +547,9 @@ def _update_sheet_count(
         )
         try:
             conn = _get_db_connection()
-            update_puzzle_field(puzzle["id"], "sheetcount", sheet_info["sheetcount"], conn)
+            update_puzzle_field(
+                puzzle["id"], "sheetcount", sheet_info["sheetcount"], conn
+            )
         except Exception as e:
             debug_log(
                 1,
@@ -558,7 +576,7 @@ def _fetch_last_sheet_activity(
         lastsheetact = get_last_sheet_activity_for_puzzle(puzzle["id"], conn)
         debug_log(
             5,
-            f"[Thread: {threadname}] Fetched lastsheetact for {puzzle['name']}: {lastsheetact}"
+            f"[Thread: {threadname}] Fetched lastsheetact for {puzzle['name']}: {lastsheetact}",
         )
         return lastsheetact
     except Exception as e:
@@ -570,7 +588,10 @@ def _fetch_last_sheet_activity(
 
 
 def _process_sheet_activity(
-    puzzle: Dict[str, Any], sheet_info: Dict[str, Any], sheetenabled: int, threadname: str
+    puzzle: Dict[str, Any],
+    sheet_info: Dict[str, Any],
+    sheetenabled: int,
+    threadname: str,
 ) -> None:
     """
     Process sheet activity and update solver assignments.
@@ -595,7 +616,7 @@ def _process_sheet_activity(
 
     debug_log(
         5,
-        f"[Thread: {threadname}] {puzzle['name']}: last_sheet_act_ts = {last_sheet_act_ts}"
+        f"[Thread: {threadname}] {puzzle['name']}: last_sheet_act_ts = {last_sheet_act_ts}",
     )
 
     # Process activity records using unified function
@@ -604,7 +625,7 @@ def _process_sheet_activity(
         records = sheet_info.get("editors", [])
         debug_log(
             4,
-            f"[Thread: {threadname}] Processing {len(records)} editor records from hidden sheet for {puzzle['name']}"
+            f"[Thread: {threadname}] Processing {len(records)} editor records from hidden sheet for {puzzle['name']}",
         )
         _process_activity_records(records, puzzle, last_sheet_act_ts, threadname, True)
     else:
@@ -612,7 +633,7 @@ def _process_sheet_activity(
         records = sheet_info.get("revisions", [])
         debug_log(
             4,
-            f"[Thread: {threadname}] Processing {len(records)} revision records from Revisions API for {puzzle['name']}"
+            f"[Thread: {threadname}] Processing {len(records)} revision records from Revisions API for {puzzle['name']}",
         )
         _process_activity_records(records, puzzle, last_sheet_act_ts, threadname, False)
 
@@ -678,7 +699,9 @@ def _check_abandoned_puzzle(puzzle: Dict[str, Any], threadname: str) -> None:
 
             try:
                 conn = _get_db_connection()
-                update_puzzle_field(puzzle["id"], "status", abandoned_status, conn, source="bigjimmybot")
+                update_puzzle_field(
+                    puzzle["id"], "status", abandoned_status, conn, source="bigjimmybot"
+                )
                 debug_log(
                     3,
                     f"[Thread: {threadname}] Set puzzle {puzzle['name']} status to '{abandoned_status}'",
@@ -696,6 +719,7 @@ def _check_abandoned_puzzle(puzzle: Dict[str, Any], threadname: str) -> None:
 
 
 # ── Puzzle Processing ──────────────────────────────────────────────────
+
 
 def _process_puzzle(puzzle: Dict[str, Any], threadname: str) -> None:
     """
@@ -729,6 +753,7 @@ def _process_puzzle(puzzle: Dict[str, Any], threadname: str) -> None:
 
 
 # ── Worker Thread ──────────────────────────────────────────────────────
+
 
 def _check_puzzle_from_queue(threadname: str, q: queue.Queue) -> int:
     """
@@ -791,6 +816,7 @@ class PuzzleThread(threading.Thread):
 
 # ── Self-healing tracker activation ─────────────────────────────────────
 
+
 def _needs_activation(puzzle: Dict[str, Any]) -> bool:
     """An unsolved puzzle with a real sheet that has no tracker yet."""
     drive_id = puzzle.get("drive_id") or ""
@@ -813,8 +839,10 @@ def _select_activation_candidates(
     if limit <= 0 or now < _activation_backoff_until:
         return []
     eligible = [
-        p for p in puzzles
-        if _needs_activation(p) and now >= _activation_puzzle_retry_after.get(int(p["id"]), 0.0)
+        p
+        for p in puzzles
+        if _needs_activation(p)
+        and now >= _activation_puzzle_retry_after.get(int(p["id"]), 0.0)
     ]
     eligible.sort(key=lambda p: int(p["id"]), reverse=True)
     return eligible[:limit]
@@ -826,7 +854,9 @@ def _note_activation_rate_limited(now: float) -> None:
     if _activation_backoff_seconds <= 0:
         _activation_backoff_seconds = _ACTIVATION_RATE_LIMIT_BACKOFF_BASE
     else:
-        _activation_backoff_seconds = min(_activation_backoff_seconds * 2, _ACTIVATION_RATE_LIMIT_BACKOFF_MAX)
+        _activation_backoff_seconds = min(
+            _activation_backoff_seconds * 2, _ACTIVATION_RATE_LIMIT_BACKOFF_MAX
+        )
     _activation_backoff_until = now + _activation_backoff_seconds
 
 
@@ -841,7 +871,10 @@ def _note_activation_failed(puzzle_id: int, now: float) -> float:
     """Back off one puzzle after a non-quota failure. Returns the delay."""
     failures = _activation_puzzle_failures.get(puzzle_id, 0) + 1
     _activation_puzzle_failures[puzzle_id] = failures
-    delay = min(_ACTIVATION_PUZZLE_BACKOFF_BASE * (2 ** (failures - 1)), _ACTIVATION_PUZZLE_BACKOFF_MAX)
+    delay = min(
+        _ACTIVATION_PUZZLE_BACKOFF_BASE * (2 ** (failures - 1)),
+        _ACTIVATION_PUZZLE_BACKOFF_MAX,
+    )
     _activation_puzzle_retry_after[puzzle_id] = now + delay
     return delay
 
@@ -859,7 +892,9 @@ def _still_unactivated(puzzle_id: int, conn) -> bool:
     return not value
 
 
-def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float] = None) -> Dict[str, int]:
+def _retry_sheet_activations(
+    puzzles: List[Dict[str, Any]], now: Optional[float] = None
+) -> Dict[str, int]:
     """Retry Apps Script activation for unsolved puzzles with sheetenabled=0.
 
     At most BIGJIMMY_ACTIVATION_RETRIES_PER_PASS (default 2, 0 disables) per
@@ -875,7 +910,12 @@ def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float]
     if now is None:
         now = time.monotonic()
     try:
-        limit = int(configstruct.get("BIGJIMMY_ACTIVATION_RETRIES_PER_PASS", _ACTIVATION_RETRIES_PER_PASS_DEFAULT))
+        limit = int(
+            configstruct.get(
+                "BIGJIMMY_ACTIVATION_RETRIES_PER_PASS",
+                _ACTIVATION_RETRIES_PER_PASS_DEFAULT,
+            )
+        )
     except (TypeError, ValueError):
         limit = _ACTIVATION_RETRIES_PER_PASS_DEFAULT
 
@@ -890,11 +930,16 @@ def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float]
             if not _still_unactivated(puzzle_id, conn):
                 continue
         except Exception as e:
-            debug_log(2, f"Activation retry: could not re-read sheetenabled for {puzzle['name']}: {e}")
+            debug_log(
+                2,
+                f"Activation retry: could not re-read sheetenabled for {puzzle['name']}: {e}",
+            )
             continue
 
         summary["attempted"] += 1
-        result = try_activate_puzzle_sheet(puzzle["drive_id"], puzzle["name"], max_retries=1)
+        result = try_activate_puzzle_sheet(
+            puzzle["drive_id"], puzzle["name"], max_retries=1
+        )
         record_sheet_activation_stats(result, conn)
 
         if result["status"] == ACTIVATION_ACTIVATED:
@@ -904,9 +949,15 @@ def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float]
             _activation_puzzle_retry_after.pop(puzzle_id, None)
             try:
                 update_puzzle_field(puzzle_id, "sheetenabled", 1, conn)
-                debug_log(3, f"Activation retry: sheet tracking now enabled for {puzzle['name']}")
+                debug_log(
+                    3,
+                    f"Activation retry: sheet tracking now enabled for {puzzle['name']}",
+                )
             except Exception as e:
-                debug_log(2, f"Activation retry: activated {puzzle['name']} but could not set sheetenabled: {e}")
+                debug_log(
+                    2,
+                    f"Activation retry: activated {puzzle['name']} but could not set sheetenabled: {e}",
+                )
         elif result["status"] == ACTIVATION_RATE_LIMITED:
             summary["rate_limited"] += 1
             _note_activation_rate_limited(now)
@@ -929,8 +980,12 @@ def _retry_sheet_activations(puzzles: List[Dict[str, Any]], now: Optional[float]
 
 # ── Metrics & Stats ─────────────────────────────────────────────────────
 
+
 def _post_botstats_metrics(
-    loop_elapsed: float, setup_elapsed: float, processing_elapsed: float, puzzle_count: int
+    loop_elapsed: float,
+    setup_elapsed: float,
+    processing_elapsed: float,
+    puzzle_count: int,
 ) -> None:
     """
     Post timing statistics to database for Prometheus metrics.
@@ -945,7 +1000,9 @@ def _post_botstats_metrics(
         conn = _get_db_connection()
         update_botstat("bigjimmy_loop_time_seconds", f"{loop_elapsed:.2f}", conn)
         update_botstat("bigjimmy_loop_setup_seconds", f"{setup_elapsed:.2f}", conn)
-        update_botstat("bigjimmy_loop_processing_seconds", f"{processing_elapsed:.2f}", conn)
+        update_botstat(
+            "bigjimmy_loop_processing_seconds", f"{processing_elapsed:.2f}", conn
+        )
         update_botstat("bigjimmy_loop_puzzle_count", str(puzzle_count), conn)
         if puzzle_count > 0:
             update_botstat(
@@ -960,6 +1017,7 @@ def _post_botstats_metrics(
 
 
 # ── Main Bot Loop ───────────────────────────────────────────────────────
+
 
 def main():
     """Main bot loop: fetch puzzles, spawn workers, wait for completion."""
@@ -995,7 +1053,9 @@ def main():
         LOOP_ITERATIONS_TOTAL += 1
         try:
             conn = _get_db_connection()
-            update_botstat("bigjimmy_loop_iterations_total", str(LOOP_ITERATIONS_TOTAL), conn)
+            update_botstat(
+                "bigjimmy_loop_iterations_total", str(LOOP_ITERATIONS_TOTAL), conn
+            )
         except Exception as e:
             debug_log(2, f"Failed to post loop iteration counter: {e}")
 
@@ -1088,7 +1148,9 @@ def main():
             debug_log(1, f"Activation retry pass failed: {e}")
 
         # Post timing stats to database for Prometheus metrics
-        _post_botstats_metrics(loop_elapsed, setup_elapsed, processing_elapsed, len(puzzles))
+        _post_botstats_metrics(
+            loop_elapsed, setup_elapsed, processing_elapsed, len(puzzles)
+        )
 
         # Write health check timestamp (used by ECS container health check)
         try:
@@ -1106,7 +1168,10 @@ def main():
         rss_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         # macOS reports bytes, Linux reports KB
         rss_mb = rss_kb / 1024 if sys.platform == "linux" else rss_kb / (1024 * 1024)
-        debug_log(3, f"Memory: RSS={rss_mb:.1f} MB after gc.collect() (iteration {LOOP_ITERATIONS_TOTAL})")
+        debug_log(
+            3,
+            f"Memory: RSS={rss_mb:.1f} MB after gc.collect() (iteration {LOOP_ITERATIONS_TOTAL})",
+        )
 
 
 if __name__ == "__main__":

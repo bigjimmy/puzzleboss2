@@ -1,4 +1,5 @@
 """GEMINI_EMBEDDING_MODEL handling: normalization and default (pblib)."""
+
 import unittest
 
 import pblib

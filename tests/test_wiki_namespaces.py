@@ -4,6 +4,7 @@ MediaWiki's allpages API returns one namespace per request and defaults to the
 main namespace, so User: pages (where people describe what they like to solve)
 were never indexed. The indexer now walks WIKI_NAMESPACES, default main + User.
 """
+
 import importlib.util
 import os
 import sys
@@ -24,16 +25,19 @@ def wi(monkeypatch):
     return mod
 
 
-@pytest.mark.parametrize("value,expected", [
-    (None, (0, 2)),
-    ("", (0, 2)),
-    ("  ", (0, 2)),
-    ("0", (0,)),
-    ("0,2,4", (0, 2, 4)),
-    (" 2 , 0 ,2", (2, 0)),
-    ("0,User,-1", (0,)),
-    ("nonsense", (0, 2)),
-])
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        (None, (0, 2)),
+        ("", (0, 2)),
+        ("  ", (0, 2)),
+        ("0", (0,)),
+        ("0,2,4", (0, 2, 4)),
+        (" 2 , 0 ,2", (2, 0)),
+        ("0,User,-1", (0,)),
+        ("nonsense", (0, 2)),
+    ],
+)
 def test_parse_wiki_namespaces(wi, value, expected):
     assert wi.parse_wiki_namespaces(value) == expected
 
@@ -46,8 +50,12 @@ def _fake_wiki(pages_by_namespace):
         calls.append(dict(params))
         titles = pages_by_namespace.get(params["apnamespace"], [])
         start = int(params.get("apcontinue", 0))
-        batch = titles[start:start + 2]
-        data = {"query": {"allpages": [{"pageid": hash(t) % 10000, "title": t} for t in batch]}}
+        batch = titles[start : start + 2]
+        data = {
+            "query": {
+                "allpages": [{"pageid": hash(t) % 10000, "title": t} for t in batch]
+            }
+        }
         if start + 2 < len(titles):
             data["continue"] = {"apcontinue": str(start + 2)}
         return MagicMock(json=lambda: data)
@@ -56,16 +64,23 @@ def _fake_wiki(pages_by_namespace):
 
 
 def test_lists_every_configured_namespace_and_follows_continuation(wi):
-    get, calls = _fake_wiki({
-        "0": ["Main Page", "Team Info", "Cryptics"],
-        "2": ["User:Dannybd", "User:Benoc"],
-    })
+    get, calls = _fake_wiki(
+        {
+            "0": ["Main Page", "Team Info", "Cryptics"],
+            "2": ["User:Dannybd", "User:Benoc"],
+        }
+    )
     wi.requests.get = get
 
     pages = wi.get_all_wiki_pages("http://wiki/", namespaces=(0, 2))
 
     assert [p["title"] for p in pages] == [
-        "Main Page", "Team Info", "Cryptics", "User:Dannybd", "User:Benoc"]
+        "Main Page",
+        "Team Info",
+        "Cryptics",
+        "User:Dannybd",
+        "User:Benoc",
+    ]
     assert [c["apnamespace"] for c in calls] == ["0", "0", "2"]
 
 

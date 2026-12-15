@@ -73,7 +73,11 @@ class TestStructuralAllowlist:
     def test_allowlist_membership(self):
         # Pin the exact set so an accidental add/remove is caught.
         assert pblib.STRUCTURAL_PUZZLE_FIELDS == {
-            "status", "name", "round_id", "answer", "ismeta"
+            "status",
+            "name",
+            "round_id",
+            "answer",
+            "ismeta",
         }
 
 
@@ -86,22 +90,29 @@ class TestWriteThrough:
         # write-through — only the INSERT. This guards the "zero extra cost
         # when caching is off" claim (prod before cutover, every bot revise).
         conn, cursor = _conn()
-        with patch("pbcachelib.rc", None), patch(
-            "pbcachelib.ensure_cache_initialized"
-        ), patch("pblib.get_last_activity_for_puzzle") as glap:
+        with (
+            patch("pbcachelib.rc", None),
+            patch("pbcachelib.ensure_cache_initialized"),
+            patch("pblib.get_last_activity_for_puzzle") as glap,
+        ):
             ok = pblib.log_activity(287, "revise", 101, "bigjimmybot", conn)
         assert ok is True
         glap.assert_not_called()  # no re-query when Redis is down
 
     def test_writes_through_when_redis_live(self):
         conn, cursor = _conn()
-        row = {"id": 9, "puzzle_id": 287, "type": "revise",
-               "time": datetime.datetime(2026, 1, 1, 12, 0, 0)}
-        with patch("pbcachelib.rc", MagicMock()), patch(
-            "pbcachelib.ensure_cache_initialized"
-        ), patch(
-            "pblib.get_last_activity_for_puzzle", return_value=row
-        ), patch("pbcachelib.lastact_set") as lset:
+        row = {
+            "id": 9,
+            "puzzle_id": 287,
+            "type": "revise",
+            "time": datetime.datetime(2026, 1, 1, 12, 0, 0),
+        }
+        with (
+            patch("pbcachelib.rc", MagicMock()),
+            patch("pbcachelib.ensure_cache_initialized"),
+            patch("pblib.get_last_activity_for_puzzle", return_value=row),
+            patch("pbcachelib.lastact_set") as lset,
+        ):
             pblib.log_activity(287, "revise", 101, "bigjimmybot", conn)
         lset.assert_called_once()
         pid_arg, row_arg = lset.call_args[0]
@@ -112,10 +123,13 @@ class TestWriteThrough:
     def test_writethrough_failure_does_not_break_logging(self):
         # A cache error during write-through must not fail the activity log.
         conn, cursor = _conn()
-        with patch("pbcachelib.rc", MagicMock()), patch(
-            "pbcachelib.ensure_cache_initialized"
-        ), patch(
-            "pblib.get_last_activity_for_puzzle", side_effect=RuntimeError("redis gone")
+        with (
+            patch("pbcachelib.rc", MagicMock()),
+            patch("pbcachelib.ensure_cache_initialized"),
+            patch(
+                "pblib.get_last_activity_for_puzzle",
+                side_effect=RuntimeError("redis gone"),
+            ),
         ):
             ok = pblib.log_activity(287, "revise", 101, "bigjimmybot", conn)
         assert ok is True  # INSERT committed; write-through error swallowed

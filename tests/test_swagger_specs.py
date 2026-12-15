@@ -54,7 +54,9 @@ def test_every_dict_key_is_a_string(spec):
                 walk(v, f"{where}[{i}]")
 
     walk(spec, "")
-    assert not bad, "non-string keys (usually a mis-indented response code):\n" + "\n".join(bad)
+    assert (
+        not bad
+    ), "non-string keys (usually a mis-indented response code):\n" + "\n".join(bad)
 
 
 def test_no_response_nested_inside_another(spec):
@@ -83,6 +85,12 @@ def test_every_operation_documents_success_and_failure(spec):
 
 def test_error_schemas_include_status(spec):
     """handle_error always emits status; every documented 500 must say so."""
-    bad = [name for name, op in _operations(spec)
-           if "status" not in ((op["responses"].get("500") or {}).get("schema") or {}).get("properties", {})]
+    bad = [
+        name
+        for name, op in _operations(spec)
+        if "status"
+        not in ((op["responses"].get("500") or {}).get("schema") or {}).get(
+            "properties", {}
+        )
+    ]
     assert not bad, "500 schema missing 'status':\n" + "\n".join(bad)

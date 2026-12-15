@@ -20,10 +20,18 @@ import pytest
 
 
 def _puzzle(status="Solved", answer="INTRUSION", ismeta=0):
-    return {"status": "ok", "puzzle": {
-        "id": 3, "name": "BuildYourOwnSudoku", "status": status, "answer": answer,
-        "ismeta": ismeta, "round_id": 1, "chat_channel_id": "123",
-    }}
+    return {
+        "status": "ok",
+        "puzzle": {
+            "id": 3,
+            "name": "BuildYourOwnSudoku",
+            "status": status,
+            "answer": answer,
+            "ismeta": ismeta,
+            "round_id": 1,
+            "chat_channel_id": "123",
+        },
+    }
 
 
 class World:
@@ -31,19 +39,42 @@ class World:
 
     def __init__(self, pbrest, client, puzzle):
         self.pbrest, self.client = pbrest, client
-        self.writes, self.said, self.solve_announcements, self.rounds_checked = [], [], [], []
+        self.writes, self.said, self.solve_announcements, self.rounds_checked = (
+            [],
+            [],
+            [],
+            [],
+        )
         self.patches = [
             # No token anywhere: this must work for puzzcord, which has none.
             patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}),
             patch.object(pbrest, "internal_token_valid", lambda _t: False),
             patch.object(pbrest, "mysql", MagicMock()),
             patch.object(pbrest, "get_one_puzzle", lambda _id: puzzle),
-            patch.object(pbrest, "update_puzzle_part_in_db", lambda id, part, value, source="puzzleboss": self.writes.append((part, value))),
-            patch.object(pbrest, "chat_say_something", lambda channel, text: self.said.append(text)),
-            patch.object(pbrest, "chat_announce_solved", lambda name: self.solve_announcements.append(name)),
+            patch.object(
+                pbrest,
+                "update_puzzle_part_in_db",
+                lambda id, part, value, source="puzzleboss": self.writes.append(
+                    (part, value)
+                ),
+            ),
+            patch.object(
+                pbrest,
+                "chat_say_something",
+                lambda channel, text: self.said.append(text),
+            ),
+            patch.object(
+                pbrest,
+                "chat_announce_solved",
+                lambda name: self.solve_announcements.append(name),
+            ),
             patch.object(pbrest, "chat_announce_attention", lambda name: None),
             patch.object(pbrest, "clear_puzzle_solvers", lambda *a, **k: None),
-            patch.object(pbrest, "check_round_completion", lambda round_id, conn: self.rounds_checked.append(round_id)),
+            patch.object(
+                pbrest,
+                "check_round_completion",
+                lambda round_id, conn: self.rounds_checked.append(round_id),
+            ),
             patch.object(pbrest.pblib, "log_activity", lambda *a, **k: None),
         ]
 
@@ -60,12 +91,17 @@ class World:
         return self.client.post(f"/puzzles/3/{part}", json={part: value})
 
 
-@pytest.mark.parametrize("status", ["Under control", "Being worked", "Needs eyes", "New", "Unnecessary"])
+@pytest.mark.parametrize(
+    "status", ["Under control", "Being worked", "Needs eyes", "New", "Unnecessary"]
+)
 def test_a_solved_puzzle_refuses_a_new_status(pbrest, client, status):
     with World(pbrest, client, _puzzle()) as w:
         resp = w.post("status", status)
     assert resp.status_code == 409
-    assert "is solved" in resp.get_json()["error"] and "clear its answer" in resp.get_json()["error"]
+    assert (
+        "is solved" in resp.get_json()["error"]
+        and "clear its answer" in resp.get_json()["error"]
+    )
     assert w.writes == [] and w.said == []
 
 
@@ -137,13 +173,26 @@ def test_the_web_tier_lets_only_puzztech_clear_an_answer():
     """apicall.php and editpuzzle.php refuse an answer-clearing write from a
     user without puzztech, before anything reaches the API."""
     import os
+
     www = os.path.join(os.path.dirname(__file__), "..", "www")
     proxy = open(os.path.join(www, "apicall.php")).read()
-    case = proxy[proxy.index('case "puzzle":'):proxy.index('case "round":')]
-    assert "$clears_answer && !checkpriv(\"puzztech\", getauthenticateduser())" in case
+    case = proxy[proxy.index('case "puzzle":') : proxy.index('case "round":')]
+    assert '$clears_answer && !checkpriv("puzztech", getauthenticateduser())' in case
     assert case.index("http_response_code(403)") < case.index("respond(postapi(")
-    assert "postapi_internal" not in case          # no token involved: the API stays open to puzzcord
+    assert (
+        "postapi_internal" not in case
+    )  # no token involved: the API stays open to puzzcord
     edit = open(os.path.join(www, "editpuzzle.php")).read()
-    assert "$part === 'answer' && trim((string)$value) === '' && !checkpriv(\"puzztech\", getauthenticateduser())" in edit
+    assert (
+        "$part === 'answer' && trim((string)$value) === '' && !checkpriv(\"puzztech\", getauthenticateduser())"
+        in edit
+    )
     modal = open(os.path.join(www, "add-generic.js")).read()
-    assert "apiparam2=answer" in modal[modal.index("async function unsolvePuzzle"):modal.index("function updateTags")]
+    assert (
+        "apiparam2=answer"
+        in modal[
+            modal.index("async function unsolvePuzzle") : modal.index(
+                "function updateTags"
+            )
+        ]
+    )

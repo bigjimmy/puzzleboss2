@@ -21,20 +21,16 @@ def run(conn):
     """Add idx_solver_time index if it doesn't exist. Returns (success, message)."""
     cursor = conn.cursor()
 
-    cursor.execute(
-        """
+    cursor.execute("""
         SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
         WHERE TABLE_SCHEMA = DATABASE()
           AND TABLE_NAME = 'activity'
           AND INDEX_NAME = 'idx_solver_time'
-        """
-    )
+        """)
     if cursor.fetchone():
         return True, "Index idx_solver_time already exists, nothing to do"
 
     # Online DDL: INPLACE with no table copy on MySQL 8; does not block reads/writes.
-    cursor.execute(
-        "ALTER TABLE activity ADD INDEX idx_solver_time (solver_id, time)"
-    )
+    cursor.execute("ALTER TABLE activity ADD INDEX idx_solver_time (solver_id, time)")
     conn.commit()
     return True, "Added idx_solver_time (solver_id, time) index to activity"

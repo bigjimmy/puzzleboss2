@@ -1,4 +1,5 @@
 """Wiki search scoring: relevance decides inclusion, recency/priority only reorder."""
+
 import sys
 import types
 import unittest
@@ -30,7 +31,9 @@ class TestWikiScoring(unittest.TestCase):
         self.assertGreater(s, 0.25)
 
     def test_unrelated_hit_is_dropped_regardless_of_recency(self):
-        s, keep = score(0.97, {"last_modified": "2026-09-19T00:00:00Z", "is_priority": True}, NOW)
+        s, keep = score(
+            0.97, {"last_modified": "2026-09-19T00:00:00Z", "is_priority": True}, NOW
+        )
         self.assertFalse(keep)
 
     def test_recency_reorders_but_never_excludes(self):
@@ -42,7 +45,9 @@ class TestWikiScoring(unittest.TestCase):
 
     def test_priority_boost(self):
         plain, _ = score(0.60, {"last_modified": "2020-01-01T00:00:00Z"}, NOW)
-        prio, _ = score(0.60, {"last_modified": "2020-01-01T00:00:00Z", "is_priority": True}, NOW)
+        prio, _ = score(
+            0.60, {"last_modified": "2020-01-01T00:00:00Z", "is_priority": True}, NOW
+        )
         self.assertAlmostEqual(prio - plain, 0.15)
 
     def test_missing_or_bad_date_is_neutral(self):

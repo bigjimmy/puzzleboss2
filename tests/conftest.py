@@ -27,7 +27,7 @@ from unittest.mock import MagicMock
 # Make the project root importable (pblib, pbcachelib, etc.).
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-if 'MySQLdb' not in sys.modules:
+if "MySQLdb" not in sys.modules:
     _mock_mysqldb = MagicMock()
     _mock_cursor = MagicMock()
     # refresh_config() reads (key, val) rows from the config table.
@@ -38,8 +38,8 @@ if 'MySQLdb' not in sys.modules:
     _mock_conn.cursor.return_value = _mock_cursor
     _mock_mysqldb.connect.return_value = _mock_conn
     _mock_mysqldb.cursors = MagicMock()
-    sys.modules['MySQLdb'] = _mock_mysqldb
-    sys.modules['MySQLdb.cursors'] = _mock_mysqldb.cursors
+    sys.modules["MySQLdb"] = _mock_mysqldb
+    sys.modules["MySQLdb.cursors"] = _mock_mysqldb.cursors
 
 
 # puzzleboss.yaml is gitignored and absent from the CI checkout, but pblib's
@@ -62,7 +62,7 @@ if not os.path.exists(_YAML_PATH):
 
 def load_fixture(filename):
     """Load a JSON fixture file."""
-    fixture_path = os.path.join(os.path.dirname(__file__), 'fixtures', filename)
+    fixture_path = os.path.join(os.path.dirname(__file__), "fixtures", filename)
     with open(fixture_path) as f:
         return json.load(f)
 
@@ -80,10 +80,17 @@ from unittest.mock import patch
 import pytest
 
 _PBREST_STUBS = (
-    "googleapiclient", "googleapiclient.discovery", "googleapiclient.errors",
-    "google.auth", "google.auth.transport", "google.auth.transport.requests",
-    "google.oauth2", "google.oauth2.service_account", "google_auth_httplib2",
-    "httplib2", "boto3",
+    "googleapiclient",
+    "googleapiclient.discovery",
+    "googleapiclient.errors",
+    "google.auth",
+    "google.auth.transport",
+    "google.auth.transport.requests",
+    "google.oauth2",
+    "google.oauth2.service_account",
+    "google_auth_httplib2",
+    "httplib2",
+    "boto3",
 )
 
 

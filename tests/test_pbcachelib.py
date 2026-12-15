@@ -84,8 +84,9 @@ class TestEnsureCacheInitialized:
         def fake_init(cfg):
             pbcachelib.rc = MagicMock()  # simulate a successful connect
 
-        with patch.object(pbcachelib, "rc", None), patch(
-            "pbcachelib.init_cache", side_effect=fake_init
+        with (
+            patch.object(pbcachelib, "rc", None),
+            patch("pbcachelib.init_cache", side_effect=fake_init),
         ):
             try:
                 pbcachelib.ensure_cache_initialized(conn)
@@ -98,11 +99,12 @@ class TestEnsureCacheInitialized:
         self._reset()
         conn = MagicMock()
         conn.cursor.return_value.fetchall.return_value = self._config_rows("false")
-        with patch.object(pbcachelib, "rc", None), patch(
-            "pbcachelib.init_cache"
-        ) as init:
-            pbcachelib.ensure_cache_initialized(conn)   # attempt 1 runs
-            pbcachelib.ensure_cache_initialized(conn)   # within interval → skipped
+        with (
+            patch.object(pbcachelib, "rc", None),
+            patch("pbcachelib.init_cache") as init,
+        ):
+            pbcachelib.ensure_cache_initialized(conn)  # attempt 1 runs
+            pbcachelib.ensure_cache_initialized(conn)  # within interval → skipped
             assert init.call_count == 1
         self._reset()
 
@@ -231,7 +233,12 @@ class TestCacheBlobOps:
 
 class TestLastactHash:
     def test_set_encodes_json_with_string_int_key(self, mock_rc):
-        row = {"id": 9, "puzzle_id": 42, "type": "revise", "time": "2026-01-01T00:00:00"}
+        row = {
+            "id": 9,
+            "puzzle_id": 42,
+            "type": "revise",
+            "time": "2026-01-01T00:00:00",
+        }
         pbcachelib.lastact_set(42, row)
         mock_rc.hset.assert_called_once()
         args = mock_rc.hset.call_args[0]
@@ -250,7 +257,10 @@ class TestLastactHash:
             "42": json.dumps({"id": 9, "type": "revise"}),
         }
         result = pbcachelib.lastact_get_all()
-        assert result == {1: {"id": 5, "type": "create"}, 42: {"id": 9, "type": "revise"}}
+        assert result == {
+            1: {"id": 5, "type": "create"},
+            42: {"id": 9, "type": "revise"},
+        }
         # Keys are ints, not strings (so callers can match puzzle["id"]).
         assert all(isinstance(k, int) for k in result)
 
@@ -284,7 +294,10 @@ class TestLastactHash:
             "3": json.dumps({"id": 9, "type": "revise"}),
         }
         result = pbcachelib.lastact_get_all()
-        assert result == {1: {"id": 5, "type": "create"}, 3: {"id": 9, "type": "revise"}}
+        assert result == {
+            1: {"id": 5, "type": "create"},
+            3: {"id": 9, "type": "revise"},
+        }
         assert 2 not in result  # corrupt entry skipped, not fatal
 
     def test_get_single_decodes(self, mock_rc):
@@ -340,16 +353,18 @@ class TestRebuildLock:
 class TestInvalidateAllCache:
     def test_deletes_blob_and_counts(self, mock_rc):
         conn = MagicMock()
-        with patch("pbcachelib.increment_botstat") as inc, patch(
-            "pbcachelib.ensure_cache_initialized"
+        with (
+            patch("pbcachelib.increment_botstat") as inc,
+            patch("pbcachelib.ensure_cache_initialized"),
         ):
             pbcachelib.invalidate_all_cache(conn)
         mock_rc.delete.assert_called_once_with(pbcachelib.CACHE_KEY)
         inc.assert_called_once_with("cache_invalidations_total", conn)
 
     def test_bumps_the_generation_before_deleting(self, mock_rc):
-        with patch("pbcachelib.increment_botstat"), patch(
-            "pbcachelib.ensure_cache_initialized"
+        with (
+            patch("pbcachelib.increment_botstat"),
+            patch("pbcachelib.ensure_cache_initialized"),
         ):
             pbcachelib.invalidate_all_cache(MagicMock())
         names = [c[0] for c in mock_rc.method_calls if c[0] in ("incr", "delete")]
@@ -361,9 +376,12 @@ class TestInvalidateAllCache:
         # invalidation. increment_botstat already swallows internally; here we
         # assert the delete still happens even if it were to raise.
         conn = MagicMock()
-        with patch(
-            "pbcachelib.increment_botstat", side_effect=RuntimeError("stats down")
-        ), patch("pbcachelib.ensure_cache_initialized"):
+        with (
+            patch(
+                "pbcachelib.increment_botstat", side_effect=RuntimeError("stats down")
+            ),
+            patch("pbcachelib.ensure_cache_initialized"),
+        ):
             try:
                 pbcachelib.invalidate_all_cache(conn)
             except RuntimeError:
@@ -384,8 +402,8 @@ class TestObservability:
         pbcachelib._redis_healthy = True
         mock_rc.get.side_effect = RuntimeError("down")
         with patch("pbcachelib.debug_log") as log:
-            pbcachelib.cache_get("k")   # first failure
-            pbcachelib.cache_get("k")   # second failure
+            pbcachelib.cache_get("k")  # first failure
+            pbcachelib.cache_get("k")  # second failure
         sevs = [c.args[0] for c in log.call_args_list]
         assert 2 in sevs  # warned on transition
         assert sevs.count(2) == 1  # only once
@@ -453,9 +471,11 @@ class FakeRedis:
 @pytest.fixture
 def fake_rc():
     client = FakeRedis()
-    with patch.object(pbcachelib, "rc", client), patch(
-        "pbcachelib.increment_botstat"
-    ), patch("pbcachelib.ensure_cache_initialized"):
+    with (
+        patch.object(pbcachelib, "rc", client),
+        patch("pbcachelib.increment_botstat"),
+        patch("pbcachelib.ensure_cache_initialized"),
+    ):
         yield client
 
 
@@ -471,10 +491,10 @@ class TestStaleRebuild:
         """The race: read DB (old data) -> writer commits and invalidates ->
         rebuild tries to store. Without the check the old data would be
         served for the whole TTL."""
-        generation = pbcachelib.blob_generation()     # rebuild starts, reads the DB
+        generation = pbcachelib.blob_generation()  # rebuild starts, reads the DB
         pbcachelib.invalidate_all_cache(MagicMock())  # a write lands meanwhile
         assert pbcachelib.cache_set_if_current(self.KEY, "stale", generation) is False
-        assert fake_rc.get(self.KEY) is None          # next request rebuilds fresh
+        assert fake_rc.get(self.KEY) is None  # next request rebuilds fresh
 
         generation = pbcachelib.blob_generation()
         assert pbcachelib.cache_set_if_current(self.KEY, "fresh", generation) is True

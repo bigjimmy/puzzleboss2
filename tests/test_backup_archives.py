@@ -45,14 +45,16 @@ def _s3_listing(keys_and_sizes):
 
 class TestListBackups:
     def test_lists_only_the_two_csvs(self, pbrest, client, open_gate):
-        s3 = _s3_listing([
-            ("db/20260215_031500/activity.csv.gz", 253126),
-            ("db/20260215_031500/puzzle_view.csv.gz", 35230),
-            # All of these must be filtered out.
-            ("db/20260215_031500/full_database_backup.sql.gz", 279038),
-            ("db/20260215_031500/config.sql.gz", 12596),
-            ("db/20260215_031500/solver.sql.gz", 9092),
-        ])
+        s3 = _s3_listing(
+            [
+                ("db/20260215_031500/activity.csv.gz", 253126),
+                ("db/20260215_031500/puzzle_view.csv.gz", 35230),
+                # All of these must be filtered out.
+                ("db/20260215_031500/full_database_backup.sql.gz", 279038),
+                ("db/20260215_031500/config.sql.gz", 12596),
+                ("db/20260215_031500/solver.sql.gz", 9092),
+            ]
+        )
         with patch.object(pbrest, "_s3_client", lambda: s3):
             resp = client.get("/backups")
 
@@ -64,16 +66,20 @@ class TestListBackups:
         assert names == ["activity.csv", "puzzle_view.csv"]
 
     def test_newest_set_first(self, pbrest, client, open_gate):
-        s3 = _s3_listing([
-            ("db/20250101_000000/activity.csv.gz", 1),
-            ("db/20260215_031500/activity.csv.gz", 1),
-            ("db/20250615_120000/activity.csv.gz", 1),
-        ])
+        s3 = _s3_listing(
+            [
+                ("db/20250101_000000/activity.csv.gz", 1),
+                ("db/20260215_031500/activity.csv.gz", 1),
+                ("db/20250615_120000/activity.csv.gz", 1),
+            ]
+        )
         with patch.object(pbrest, "_s3_client", lambda: s3):
             body = client.get("/backups").get_json()
 
         assert [b["timestamp"] for b in body["backups"]] == [
-            "20260215_031500", "20250615_120000", "20250101_000000",
+            "20260215_031500",
+            "20250615_120000",
+            "20250101_000000",
         ]
 
     def test_unexpected_csv_name_is_not_listed(self, pbrest, client, open_gate):
@@ -112,12 +118,15 @@ class TestDownloadBackup:
             "db/20260215_031500/activity.csv.gz"
         )
 
-    @pytest.mark.parametrize("filename", [
-        "full_database_backup.sql",
-        "full_database_backup.sql.gz",
-        "config.sql",
-        "solver.sql",
-    ])
+    @pytest.mark.parametrize(
+        "filename",
+        [
+            "full_database_backup.sql",
+            "full_database_backup.sql.gz",
+            "config.sql",
+            "solver.sql",
+        ],
+    )
     def test_sql_dumps_are_never_served(self, pbrest, client, open_gate, filename):
         """The whole point: these carry SERVICE_ACCOUNT_JSON."""
         s3 = MagicMock()
@@ -127,9 +136,15 @@ class TestDownloadBackup:
         assert resp.status_code == 404
         s3.get_object.assert_not_called()
 
-    @pytest.mark.parametrize("timestamp", [
-        "../../etc", "20260215 031500", "ts/with/slashes", "a" * 65,
-    ])
+    @pytest.mark.parametrize(
+        "timestamp",
+        [
+            "../../etc",
+            "20260215 031500",
+            "ts/with/slashes",
+            "a" * 65,
+        ],
+    )
     def test_malformed_timestamps_rejected(self, pbrest, client, open_gate, timestamp):
         s3 = MagicMock()
         with patch.object(pbrest, "_s3_client", lambda: s3):
@@ -148,11 +163,16 @@ class TestDownloadBackup:
 
 
 class TestGateIsApplied:
-    def test_both_endpoints_require_the_internal_token_when_enforcing(self, pbrest, client):
+    def test_both_endpoints_require_the_internal_token_when_enforcing(
+        self, pbrest, client
+    ):
         """admin_token_gated is wired up, and enforcement actually blocks."""
-        with patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}, clear=False):
+        with patch.dict(
+            pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "true"}, clear=False
+        ):
             with patch.object(pbrest, "internal_token_valid", lambda _t: False):
                 assert client.get("/backups").status_code == 403
-                assert client.get(
-                    "/backups/20260215_031500/activity.csv"
-                ).status_code == 403
+                assert (
+                    client.get("/backups/20260215_031500/activity.csv").status_code
+                    == 403
+                )

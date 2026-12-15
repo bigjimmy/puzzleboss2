@@ -33,8 +33,21 @@ REPO_COLLECTION = "repo_files"
 # Text file types worth indexing. Anything else (images, fonts, archives,
 # binaries) is ignored.
 INDEXED_EXTENSIONS = {
-    ".py", ".php", ".js", ".css", ".md", ".sql", ".sh", ".gs", ".yaml", ".yml",
-    ".conf", ".txt", ".tf", ".json-template", ".in",
+    ".py",
+    ".php",
+    ".js",
+    ".css",
+    ".md",
+    ".sql",
+    ".sh",
+    ".gs",
+    ".yaml",
+    ".yml",
+    ".conf",
+    ".txt",
+    ".tf",
+    ".json-template",
+    ".in",
 }
 # Files with no useful extension, matched by name.
 INDEXED_NAMES = ("Dockerfile*", "README*", "LICENSE")
@@ -43,15 +56,36 @@ INDEXED_NAMES = ("Dockerfile*", "README*", "LICENSE")
 # (puzzleboss.yaml, which is written into the app directory at container start
 # with the database password and internal API token, is handled in is_servable.)
 EXCLUDED_NAMES = (
-    "*.pem", "*.key", "*.p12", "service-account*", "oidc-secrets*",
-    ".env*", "*.tfvars", "*.tfstate*", "config.json", "LocalSettings*.php",
-    "credentials.json", "token.json", "admintoken.json",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "service-account*",
+    "oidc-secrets*",
+    ".env*",
+    "*.tfvars",
+    "*.tfstate*",
+    "config.json",
+    "LocalSettings*.php",
+    "credentials.json",
+    "token.json",
+    "admintoken.json",
     # Noise rather than secrets: generated or vendored files.
-    "requirements.txt", "*.min.js", "*.min.css", "*.lock", "vue.*.prod.js",
+    "requirements.txt",
+    "*.min.js",
+    "*.min.css",
+    "*.lock",
+    "vue.*.prod.js",
 )
 EXCLUDED_DIRS = {
-    ".git", "__pycache__", "node_modules", "backups", "logs", "venv", ".venv",
-    ".pytest_cache", ".terraform",
+    ".git",
+    "__pycache__",
+    "node_modules",
+    "backups",
+    "logs",
+    "venv",
+    ".venv",
+    ".pytest_cache",
+    ".terraform",
     # CI checks the private infrastructure repository out to this name inside
     # the app's workspace. Dockerfile.prod.dockerignore keeps it out of the
     # image; this keeps it out of PuzzBot even if that ever fails again.
@@ -65,10 +99,10 @@ EXCLUDED_DIRS = {
 # checked-in sample.
 _CONFIG_SAMPLE = "puzzleboss-SAMPLE.yaml"
 
-MAX_FILE_BYTES = 400_000      # larger files are skipped by the indexer and reader
-CHUNK_CHARS = 1500            # target size of one indexed chunk
-READ_MAX_LINES = 400          # most lines read_file returns in one call
-READ_MAX_CHARS = 24_000       # and most characters
+MAX_FILE_BYTES = 400_000  # larger files are skipped by the indexer and reader
+CHUNK_CHARS = 1500  # target size of one indexed chunk
+READ_MAX_LINES = 400  # most lines read_file returns in one call
+READ_MAX_CHARS = 24_000  # and most characters
 
 
 @dataclass(frozen=True)
@@ -84,7 +118,8 @@ class Source:
 def visible_sources(sources, allow_restricted=False):
     """The sources this caller may search and read, that exist on disk."""
     return [
-        s for s in sources
+        s
+        for s in sources
         if os.path.isdir(s.root) and (allow_restricted or not s.restricted)
     ]
 
@@ -117,7 +152,8 @@ def list_files(root):
         # own .git is some other checkout that happens to sit inside this one,
         # and is never part of this source.
         dirnames[:] = sorted(
-            d for d in dirnames
+            d
+            for d in dirnames
             if d not in EXCLUDED_DIRS and not _is_nested_repo(os.path.join(dirpath, d))
         )
         for filename in filenames:
@@ -170,18 +206,22 @@ def chunk_file(relpath, text, max_chars=CHUNK_CHARS):
     while start < len(lines):
         size = 0
         end = start
-        while end < len(lines) and (end == start or size + len(lines[end]) + 1 <= max_chars):
+        while end < len(lines) and (
+            end == start or size + len(lines[end]) + 1 <= max_chars
+        ):
             size += len(lines[end]) + 1
             end += 1
         content = "\n".join(lines[start:end]).strip("\n")
         if content.strip():
-            chunks.append({
-                "path": relpath,
-                "start_line": start + 1,
-                "end_line": end,
-                # A single very long line (minified data) is cut, not dropped.
-                "content": content[: max_chars * 2],
-            })
+            chunks.append(
+                {
+                    "path": relpath,
+                    "start_line": start + 1,
+                    "end_line": end,
+                    # A single very long line (minified data) is cut, not dropped.
+                    "content": content[: max_chars * 2],
+                }
+            )
         start = end
     return chunks
 
@@ -232,7 +272,9 @@ def collect_chunks(sources):
         files = list_files(source.root)
         for rel in files:
             try:
-                with open(os.path.join(source.root, rel), encoding="utf-8", errors="replace") as fh:
+                with open(
+                    os.path.join(source.root, rel), encoding="utf-8", errors="replace"
+                ) as fh:
                     text = fh.read()
             except OSError as e:
                 debug_log(2, f"repo index: cannot read {source.name}/{rel}: {e}")
@@ -271,8 +313,9 @@ def build_index(client, sources, embed_fn, embedding_model, batch_size=20):
     fingerprint = digest.hexdigest()
     try:
         existing = client.get_collection(REPO_COLLECTION)
-        if (existing.metadata or {}).get("fingerprint") == fingerprint \
-                and existing.count() == len(chunks):
+        if (existing.metadata or {}).get(
+            "fingerprint"
+        ) == fingerprint and existing.count() == len(chunks):
             debug_log(3, f"repo index: unchanged ({len(chunks)} chunks), keeping it")
             return len(chunks)
     except Exception:
@@ -292,7 +335,7 @@ def build_index(client, sources, embed_fn, embedding_model, batch_size=20):
     )
     added = 0
     for offset in range(0, len(chunks), batch_size):
-        batch = chunks[offset:offset + batch_size]
+        batch = chunks[offset : offset + batch_size]
         try:
             vectors = embed_fn([_embedding_text(c) for c in batch])
         except Exception as e:
@@ -303,8 +346,12 @@ def build_index(client, sources, embed_fn, embedding_model, batch_size=20):
             embeddings=vectors,
             documents=[c["content"] for c in batch],
             metadatas=[
-                {"repo": c["repo"], "path": c["path"],
-                 "start_line": c["start_line"], "end_line": c["end_line"]}
+                {
+                    "repo": c["repo"],
+                    "path": c["path"],
+                    "start_line": c["start_line"],
+                    "end_line": c["end_line"],
+                }
                 for c in batch
             ],
         )
@@ -343,14 +390,16 @@ def search(collection, embed_fn, query, sources, repo=None, n_results=6):
         # may not see, whatever the store's filter did.
         if meta.get("repo") not in names:
             continue
-        results.append({
-            "repo": meta.get("repo"),
-            "path": meta.get("path"),
-            "start_line": meta.get("start_line"),
-            "end_line": meta.get("end_line"),
-            "relevance": round(1.0 - float(distance), 3),
-            "content": doc,
-        })
+        results.append(
+            {
+                "repo": meta.get("repo"),
+                "path": meta.get("path"),
+                "start_line": meta.get("start_line"),
+                "end_line": meta.get("end_line"),
+                "relevance": round(1.0 - float(distance), 3),
+                "content": doc,
+            }
+        )
     return {"query": query, "count": len(results), "results": results}
 
 

@@ -24,6 +24,7 @@ if not prometheus_multiproc_dir:
 # If not available, child_exit will gracefully handle it
 try:
     from prometheus_client import multiprocess
+
     PROMETHEUS_AVAILABLE = True
 except ImportError:
     PROMETHEUS_AVAILABLE = False
@@ -67,4 +68,6 @@ def child_exit(server, worker):
             multiprocess.mark_process_dead(worker.pid)
         except Exception as e:
             # Don't let prometheus cleanup failures crash gunicorn
-            print(f"Warning: Failed to mark prometheus process {worker.pid} as dead: {e}")
+            print(
+                f"Warning: Failed to mark prometheus process {worker.pid} as dead: {e}"
+            )

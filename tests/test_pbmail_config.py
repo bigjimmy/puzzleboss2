@@ -49,7 +49,11 @@ def _ok_response(config):
 
 def test_reads_pblib_keys_and_sends_the_token(pbmail, yaml_file, monkeypatch):
     monkeypatch.delenv("INTERNAL_TOKEN", raising=False)
-    with patch.object(pbmail.requests, "get", return_value=_ok_response({"DISCORD_EMAIL_WEBHOOK": "https://d"})) as get:
+    with patch.object(
+        pbmail.requests,
+        "get",
+        return_value=_ok_response({"DISCORD_EMAIL_WEBHOOK": "https://d"}),
+    ) as get:
         cfg = pbmail.load_config(yaml_file)
     assert cfg["DISCORD_EMAIL_WEBHOOK"] == "https://d"
     assert get.call_args.args[0] == "http://api.test:5000/config"
@@ -85,16 +89,30 @@ def test_missing_apiuri_is_an_error_not_a_default(pbmail, tmp_path, monkeypatch)
 
 def test_check_config_reports_redaction(pbmail, yaml_file, monkeypatch, capsys):
     monkeypatch.delenv("INTERNAL_TOKEN", raising=False)
-    with patch.object(pbmail.requests, "get", return_value=_ok_response({
-        "DISCORD_EMAIL_WEBHOOK": "********", "SLACK_EMAIL_WEBHOOK": "",
-    })):
+    with patch.object(
+        pbmail.requests,
+        "get",
+        return_value=_ok_response(
+            {
+                "DISCORD_EMAIL_WEBHOOK": "********",
+                "SLACK_EMAIL_WEBHOOK": "",
+            }
+        ),
+    ):
         assert pbmail.check_config(yaml_file) == 1
     out = capsys.readouterr().out
     assert "REDACTED" in out and "not set" in out
 
 
 def test_check_config_passes_with_one_usable_webhook(pbmail, yaml_file, monkeypatch):
-    with patch.object(pbmail.requests, "get", return_value=_ok_response({
-        "DISCORD_EMAIL_WEBHOOK": "", "SLACK_EMAIL_WEBHOOK": "https://hooks.slack/x",
-    })):
+    with patch.object(
+        pbmail.requests,
+        "get",
+        return_value=_ok_response(
+            {
+                "DISCORD_EMAIL_WEBHOOK": "",
+                "SLACK_EMAIL_WEBHOOK": "https://hooks.slack/x",
+            }
+        ),
+    ):
         assert pbmail.check_config(yaml_file) == 0

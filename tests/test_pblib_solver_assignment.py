@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # When running in pytest, pblib may already be loaded (as a MagicMock from
 # bigjimmybot tests, or as the real module if running standalone). Handle both.
 
-if 'MySQLdb' not in sys.modules or isinstance(sys.modules.get('MySQLdb'), MagicMock):
+if "MySQLdb" not in sys.modules or isinstance(sys.modules.get("MySQLdb"), MagicMock):
     mock_mysqldb = MagicMock()
     # Make cursor.fetchall() return config rows as tuples (key, value)
     mock_cursor = MagicMock()
@@ -40,12 +40,12 @@ if 'MySQLdb' not in sys.modules or isinstance(sys.modules.get('MySQLdb'), MagicM
     mock_conn.cursor.return_value = mock_cursor
     mock_mysqldb.connect.return_value = mock_conn
     mock_mysqldb.cursors = MagicMock()
-    sys.modules['MySQLdb'] = mock_mysqldb
-    sys.modules['MySQLdb.cursors'] = mock_mysqldb.cursors
+    sys.modules["MySQLdb"] = mock_mysqldb
+    sys.modules["MySQLdb.cursors"] = mock_mysqldb.cursors
 
 # If pblib was loaded as a MagicMock by bigjimmybot tests, remove it
-if 'pblib' in sys.modules and isinstance(sys.modules['pblib'], MagicMock):
-    del sys.modules['pblib']
+if "pblib" in sys.modules and isinstance(sys.modules["pblib"], MagicMock):
+    del sys.modules["pblib"]
 
 # Create a minimal YAML config file mock for pblib's refresh_config
 _yaml_config = """
@@ -57,11 +57,11 @@ MYSQL:
 """
 
 # Import pblib with mocked YAML file
-if 'pblib' not in sys.modules:
-    with patch('builtins.open', mock_open(read_data=_yaml_config)):
+if "pblib" not in sys.modules:
+    with patch("builtins.open", mock_open(read_data=_yaml_config)):
         import pblib
 else:
-    pblib = sys.modules['pblib']
+    pblib = sys.modules["pblib"]
 
 # Ensure configstruct has LOGLEVEL so debug_log doesn't crash
 pblib.configstruct.setdefault("LOGLEVEL", "0")
@@ -69,8 +69,12 @@ pblib.configstruct.setdefault("LOGLEVEL", "0")
 from pblib import assign_solver_to_puzzle, unassign_solver_from_puzzle
 
 
-def _make_mock_conn(current_solvers_json=None, solver_history_json=None,
-                    puzzle_status="Being worked", old_puzzles=()):
+def _make_mock_conn(
+    current_solvers_json=None,
+    solver_history_json=None,
+    puzzle_status="Being worked",
+    old_puzzles=(),
+):
     """Create a mock DB connection that simulates puzzle JSON columns.
 
     The mock cursor returns appropriate values for the SELECT queries
@@ -106,10 +110,18 @@ def _make_mock_conn(current_solvers_json=None, solver_history_json=None,
 
     def _puzzle_row(pid):
         if pid in old_puzzles:
-            return {"id": pid, "status": "Being worked", "solver_history": None,
-                    "current_solvers": json.dumps({"solvers": [{"solver_id": 101}]})}
-        return {"id": pid, "status": puzzle_status, "solver_history": solver_history_json,
-                "current_solvers": current_solvers_json}
+            return {
+                "id": pid,
+                "status": "Being worked",
+                "solver_history": None,
+                "current_solvers": json.dumps({"solvers": [{"solver_id": 101}]}),
+            }
+        return {
+            "id": pid,
+            "status": puzzle_status,
+            "solver_history": solver_history_json,
+            "current_solvers": current_solvers_json,
+        }
 
     def mock_fetchone():
         sql, _ = _last_call()
@@ -119,8 +131,14 @@ def _make_mock_conn(current_solvers_json=None, solver_history_json=None,
             return {"current_solvers": current_solvers_json}  # unassign
         if "FROM activity" in sql or "from activity" in sql:
             # lastact write-through re-query (only runs when Redis enabled)
-            return {"id": 1, "puzzle_id": 287, "solver_id": 101,
-                    "source": "puzzleboss", "type": "assignment", "time": None}
+            return {
+                "id": 1,
+                "puzzle_id": 287,
+                "solver_id": 101,
+                "source": "puzzleboss",
+                "type": "assignment",
+                "time": None,
+            }
         return None
 
     def mock_fetchall():
@@ -148,7 +166,7 @@ class TestAssignSolverTypeNormalization:
     data in the database uses integer solver_ids.
     """
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_solver_id_stored_as_int(self, mock_log):
         """String solver_id from Flask route should be stored as int in JSON."""
         conn, cursor = _make_mock_conn()
@@ -157,18 +175,19 @@ class TestAssignSolverTypeNormalization:
 
         # Find the UPDATE current_solvers call
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) >= 1, "Expected UPDATE current_solvers call"
 
         # Extract the JSON that was written
-        stored_json = update_calls[0][0][1][0]  # First positional arg tuple, first element
+        stored_json = update_calls[0][0][1][
+            0
+        ]  # First positional arg tuple, first element
         stored = json.loads(stored_json)
         assert stored["solvers"][0]["solver_id"] == 101
         assert isinstance(stored["solvers"][0]["solver_id"], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_solver_id_stored_as_int(self, mock_log):
         """Int solver_id from bigjimmybot should be stored as int in JSON."""
         conn, cursor = _make_mock_conn()
@@ -176,8 +195,7 @@ class TestAssignSolverTypeNormalization:
         assign_solver_to_puzzle(287, 101, conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) >= 1
         stored_json = update_calls[0][0][1][0]
@@ -185,7 +203,7 @@ class TestAssignSolverTypeNormalization:
         assert stored["solvers"][0]["solver_id"] == 101
         assert isinstance(stored["solvers"][0]["solver_id"], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_no_duplicate_when_already_present(self, mock_log):
         """Assigning solver already in current_solvers should not duplicate."""
         existing = json.dumps({"solvers": [{"solver_id": 101}]})
@@ -194,8 +212,7 @@ class TestAssignSolverTypeNormalization:
         assign_solver_to_puzzle(287, 101, conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) == 0, "Should not duplicate solver in current_solvers"
 
@@ -207,7 +224,7 @@ class TestUnassignSolverTypeNormalization:
     Both int and string caller input must be normalized to int to match.
     """
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_id_removes_int_entry(self, mock_log):
         """String solver_id "101" from Flask should remove int entry 101."""
         existing = json.dumps({"solvers": [{"solver_id": 101}]})
@@ -218,15 +235,14 @@ class TestUnassignSolverTypeNormalization:
         unassign_solver_from_puzzle("287", "101", conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) == 1
         stored_json = update_calls[0][0][1][0]
         stored = json.loads(stored_json)
         assert len(stored["solvers"]) == 0, "Solver should have been removed"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_id_removes_int_entry(self, mock_log):
         """Int solver_id 101 from bigjimmybot should remove int entry 101."""
         existing = json.dumps({"solvers": [{"solver_id": 101}]})
@@ -237,22 +253,25 @@ class TestUnassignSolverTypeNormalization:
         unassign_solver_from_puzzle(287, 101, conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) == 1
         stored_json = update_calls[0][0][1][0]
         stored = json.loads(stored_json)
         assert len(stored["solvers"]) == 0, "Solver should have been removed"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_unassign_preserves_other_solvers(self, mock_log):
         """Unassigning one solver should not affect others."""
-        existing = json.dumps({"solvers": [
-            {"solver_id": 101},
-            {"solver_id": 202},
-            {"solver_id": 303},
-        ]})
+        existing = json.dumps(
+            {
+                "solvers": [
+                    {"solver_id": 101},
+                    {"solver_id": 202},
+                    {"solver_id": 303},
+                ]
+            }
+        )
         conn, cursor = _make_mock_conn(current_solvers_json=existing)
 
         cursor.fetchone = lambda: {"current_solvers": existing}
@@ -260,8 +279,7 @@ class TestUnassignSolverTypeNormalization:
         unassign_solver_from_puzzle(287, 202, conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         stored_json = update_calls[0][0][1][0]
         stored = json.loads(stored_json)
@@ -272,7 +290,7 @@ class TestUnassignSolverTypeNormalization:
 class TestAssignUnassignsFromOldPuzzle:
     """Test that assigning to a new puzzle unassigns from old puzzles."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_unassign_from_old_puzzle(self, mock_log):
         """Assigning solver should remove it from its old puzzle."""
         conn, cursor = _make_mock_conn(old_puzzles=(284,))
@@ -280,14 +298,15 @@ class TestAssignUnassignsFromOldPuzzle:
         assign_solver_to_puzzle(287, 101, conn)
 
         unassign_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c) and c[0][1][1] == 284
+            c
+            for c in cursor.execute.call_args_list
+            if "SET current_solvers" in str(c) and c[0][1][1] == 284
         ]
         assert len(unassign_calls) == 1, "Should unassign from old puzzle 284"
         stored = json.loads(unassign_calls[0][0][1][0])
         assert len(stored["solvers"]) == 0, "Old puzzle should have no solvers"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_unassign_from_multiple_old_puzzles(self, mock_log):
         """Solver on multiple puzzles (stale data) should be unassigned from all."""
         conn, cursor = _make_mock_conn(old_puzzles=(284, 285))
@@ -295,8 +314,9 @@ class TestAssignUnassignsFromOldPuzzle:
         assign_solver_to_puzzle(287, 101, conn)
 
         updated = [
-            c[0][1][1] for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c[0][1][1]
+            for c in cursor.execute.call_args_list
+            if "SET current_solvers" in str(c)
         ]
         assert sorted(updated) == [284, 285, 287]
 
@@ -308,7 +328,7 @@ class TestAssignLocking:
     locks two concurrent assignments can overwrite each other.
     """
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_locks_solver_then_puzzles_in_id_order(self, mock_log):
         conn, cursor = _make_mock_conn(old_puzzles=(300, 284))
 
@@ -321,10 +341,12 @@ class TestAssignLocking:
         assert "FROM puzzle" in sqls[locks[1]] and "ORDER BY id" in sqls[locks[1]]
         assert cursor.execute.call_args_list[locks[1]][0][1] == (284, 287, 300)
         # every read-modify-write happens after both locks
-        first_update = min(i for i, q in enumerate(sqls) if q.startswith("UPDATE puzzle"))
+        first_update = min(
+            i for i, q in enumerate(sqls) if q.startswith("UPDATE puzzle")
+        )
         assert first_update > locks[1]
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_commits_before_locking(self, mock_log):
         """A fresh transaction, so the solver search reads after the lock."""
         conn, cursor = _make_mock_conn()
@@ -337,7 +359,7 @@ class TestAssignLocking:
         first_lock = next(i for i, e in enumerate(events) if "FOR UPDATE" in e)
         assert "commit" in events[:first_lock]
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_rejected_assignment_leaves_old_puzzle_alone(self, mock_log):
         conn, cursor = _make_mock_conn(puzzle_status="Solved", old_puzzles=(284,))
 
@@ -345,11 +367,11 @@ class TestAssignLocking:
             assign_solver_to_puzzle(287, 101, conn)
 
         assert not any(
-            'SET current_solvers' in str(c) for c in cursor.execute.call_args_list
+            "SET current_solvers" in str(c) for c in cursor.execute.call_args_list
         )
         conn.rollback.assert_called()
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_unassign_locks_row(self, mock_log):
         conn, cursor = _make_mock_conn(
             current_solvers_json=json.dumps({"solvers": [{"solver_id": 101}]})
@@ -362,7 +384,7 @@ class TestAssignLocking:
 class TestAssignSolverHistoryType:
     """Test that solver_history also stores solver_id as int."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_history_stores_int_from_string(self, mock_log):
         """String solver_id should be stored as int in solver_history."""
         conn, cursor = _make_mock_conn()
@@ -370,8 +392,7 @@ class TestAssignSolverHistoryType:
         assign_solver_to_puzzle("287", "101", conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET solver_history' in str(c)
+            c for c in cursor.execute.call_args_list if "SET solver_history" in str(c)
         ]
         assert len(update_calls) >= 1
         stored_json = update_calls[0][0][1][0]
@@ -379,7 +400,7 @@ class TestAssignSolverHistoryType:
         assert stored["solvers"][0]["solver_id"] == 101
         assert isinstance(stored["solvers"][0]["solver_id"], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_history_no_duplicate_when_already_present(self, mock_log):
         """Solver already in history should not be added again."""
         existing_history = json.dumps({"solvers": [{"solver_id": 101}]})
@@ -388,10 +409,11 @@ class TestAssignSolverHistoryType:
         assign_solver_to_puzzle("287", "101", conn)
 
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET solver_history' in str(c)
+            c for c in cursor.execute.call_args_list if "SET solver_history" in str(c)
         ]
-        assert len(update_calls) == 0, "Should not write to history when solver already present"
+        assert (
+            len(update_calls) == 0
+        ), "Should not write to history when solver already present"
 
 
 class TestAssignStatusTransition:
@@ -403,7 +425,7 @@ class TestAssignStatusTransition:
     the web UI (via pbrest.py) or bigjimmybot's auto-assign.
     """
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_new_puzzle_transitions_to_being_worked(self, mock_log):
         """Puzzle with status 'New' should become 'Being worked' on assignment."""
         conn, cursor = _make_mock_conn(puzzle_status="New")
@@ -411,13 +433,12 @@ class TestAssignStatusTransition:
         assign_solver_to_puzzle(287, 101, conn)
 
         status_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET status' in str(c)
+            c for c in cursor.execute.call_args_list if "SET status" in str(c)
         ]
         assert len(status_calls) == 1, "Expected one status UPDATE"
         assert status_calls[0][0][1] == ("Being worked", 287)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_abandoned_puzzle_transitions_to_being_worked(self, mock_log):
         """Puzzle with status 'Abandoned' should become 'Being worked' on assignment."""
         conn, cursor = _make_mock_conn(puzzle_status="Abandoned")
@@ -425,13 +446,12 @@ class TestAssignStatusTransition:
         assign_solver_to_puzzle(287, 101, conn)
 
         status_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET status' in str(c)
+            c for c in cursor.execute.call_args_list if "SET status" in str(c)
         ]
         assert len(status_calls) == 1, "Expected one status UPDATE"
         assert status_calls[0][0][1] == ("Being worked", 287)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_being_worked_puzzle_no_status_change(self, mock_log):
         """Puzzle already 'Being worked' should not get a redundant status UPDATE."""
         conn, cursor = _make_mock_conn(puzzle_status="Being worked")
@@ -439,12 +459,13 @@ class TestAssignStatusTransition:
         assign_solver_to_puzzle(287, 101, conn)
 
         status_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET status' in str(c)
+            c for c in cursor.execute.call_args_list if "SET status" in str(c)
         ]
-        assert len(status_calls) == 0, "Should not update status when already 'Being worked'"
+        assert (
+            len(status_calls) == 0
+        ), "Should not update status when already 'Being worked'"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_solved_puzzle_raises_error(self, mock_log):
         """Puzzle with status 'Solved' should raise ValueError (cannot assign)."""
         conn, cursor = _make_mock_conn(puzzle_status="Solved")

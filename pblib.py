@@ -224,12 +224,24 @@ def refresh_config():
                 old_value = configstruct.get(key)
                 if old_value != value:
                     if old_value is None:
-                        display_val = value if len(str(value)) <= 80 else f"{str(value)[:77]}..."
+                        display_val = (
+                            value if len(str(value)) <= 80 else f"{str(value)[:77]}..."
+                        )
                         debug_log(3, f"Config added: {key} = {display_val}")
                     else:
-                        display_old = str(old_value) if len(str(old_value)) <= 40 else f"{str(old_value)[:37]}..."
-                        display_new = str(value) if len(str(value)) <= 40 else f"{str(value)[:37]}..."
-                        debug_log(3, f"Config changed: {key}: {display_old} -> {display_new}")
+                        display_old = (
+                            str(old_value)
+                            if len(str(old_value)) <= 40
+                            else f"{str(old_value)[:37]}..."
+                        )
+                        display_new = (
+                            str(value)
+                            if len(str(value)) <= 40
+                            else f"{str(value)[:37]}..."
+                        )
+                        debug_log(
+                            3, f"Config changed: {key}: {display_old} -> {display_new}"
+                        )
                     changes_found = True
 
             # Check for removed keys
@@ -298,7 +310,14 @@ _SECRET_CONFIG_EXACT = {"SERVICE_ACCOUNT_JSON"}
 
 # Case-insensitive substring patterns. Deliberately "API_KEY" and not "KEY":
 # RECAPTCHA_SITE_KEY is public by design and the frontend needs it.
-_SECRET_CONFIG_PATTERNS = ("API_KEY", "SECRET", "PASSWORD", "TOKEN", "WEBHOOK", "COOKIE")
+_SECRET_CONFIG_PATTERNS = (
+    "API_KEY",
+    "SECRET",
+    "PASSWORD",
+    "TOKEN",
+    "WEBHOOK",
+    "COOKIE",
+)
 
 
 def is_secret_config_key(key):
@@ -328,9 +347,7 @@ def secret_config_keys(config_dict, flagged=None):
     """Sorted list of the keys in config_dict classified as secret
     (flag OR heuristic). Exposed to clients as the response's secret_keys
     field so display logic shares the server's classification."""
-    return sorted(
-        key for key in config_dict if is_secret_config_entry(key, flagged)
-    )
+    return sorted(key for key in config_dict if is_secret_config_entry(key, flagged))
 
 
 def redact_config(config_dict, flagged=None):
@@ -504,6 +521,7 @@ This is an automated message from {team_name} registration system.
 
 # Business logic functions for solver assignment and round completion
 
+
 def check_round_completion(round_id, conn):
     """Check if all meta puzzles in a round are solved and update round status accordingly."""
     round_id = int(round_id)
@@ -531,16 +549,20 @@ def check_round_completion(round_id, conn):
         elif result["total"] > 0 and result["total"] != result["solved"]:
             # Not all meta puzzles are solved, ensure round is not marked as solved
             cursor.execute(
-                "UPDATE round SET status = 'New' WHERE id = %s AND status = 'Solved'", (round_id,)
+                "UPDATE round SET status = 'New' WHERE id = %s AND status = 'Solved'",
+                (round_id,),
             )
             if cursor.rowcount > 0:
                 conn.commit()
                 _invalidate_cache(conn)
                 debug_log(
-                    3, f"Round {round_id} unmarked as solved - not all meta puzzles completed"
+                    3,
+                    f"Round {round_id} unmarked as solved - not all meta puzzles completed",
                 )
     except Exception as e:
-        debug_log(1, f"Error checking round completion status for round {round_id}: {e}")
+        debug_log(
+            1, f"Error checking round completion status for round {round_id}: {e}"
+        )
 
 
 def assign_solver_to_puzzle(puzzle_id, solver_id, conn, source="system"):
@@ -621,14 +643,18 @@ def assign_solver_to_puzzle(puzzle_id, solver_id, conn, source="system"):
         raise ValueError(f"Puzzle {puzzle_id} does not exist")
     if row["status"] == "Solved":
         conn.rollback()
-        raise ValueError(f"Cannot assign solver to puzzle {puzzle_id} - puzzle is already solved")
+        raise ValueError(
+            f"Cannot assign solver to puzzle {puzzle_id} - puzzle is already solved"
+        )
 
     # Unassign from the other puzzles
     for other_id, other in rows.items():
         if other_id == puzzle_id:
             continue
         others = json.loads(other["current_solvers"] or '{"solvers": []}')
-        others["solvers"] = [s for s in others["solvers"] if s["solver_id"] != solver_id]
+        others["solvers"] = [
+            s for s in others["solvers"] if s["solver_id"] != solver_id
+        ]
         cursor.execute(
             "UPDATE puzzle SET current_solvers = %s WHERE id = %s",
             (json.dumps(others), other_id),
@@ -646,7 +672,9 @@ def assign_solver_to_puzzle(puzzle_id, solver_id, conn, source="system"):
     history = json.loads(row["solver_history"] or '{"solvers": []}')
     if not any(s["solver_id"] == solver_id for s in history["solvers"]):
         history["solvers"].append({"solver_id": solver_id})
-        debug_log(5, f"Storing solver_history for puzzle {puzzle_id}: {json.dumps(history)}")
+        debug_log(
+            5, f"Storing solver_history for puzzle {puzzle_id}: {json.dumps(history)}"
+        )
         cursor.execute(
             "UPDATE puzzle SET solver_history = %s WHERE id = %s",
             (json.dumps(history), puzzle_id),
@@ -658,7 +686,10 @@ def assign_solver_to_puzzle(puzzle_id, solver_id, conn, source="system"):
     # Use update_puzzle_field so the status-change activity logging invariant
     # fires. After the commit: it commits on its own.
     if row["status"] in ("New", "Abandoned"):
-        debug_log(3, f"Auto-transitioning puzzle {puzzle_id} from '{row['status']}' to 'Being worked'")
+        debug_log(
+            3,
+            f"Auto-transitioning puzzle {puzzle_id} from '{row['status']}' to 'Being worked'",
+        )
         update_puzzle_field(puzzle_id, "status", "Being worked", conn, source)
 
     # Invariant: all assignments are logged as "assignment" activity.
@@ -692,9 +723,7 @@ def unassign_solver_from_puzzle(puzzle_id, solver_id, conn, source="system"):
         conn.rollback()
         raise ValueError(f"Puzzle {puzzle_id} does not exist")
 
-    current_solvers_str = row["current_solvers"] or json.dumps(
-        {"solvers": []}
-    )
+    current_solvers_str = row["current_solvers"] or json.dumps({"solvers": []})
     current_solvers = json.loads(current_solvers_str)
 
     current_solvers["solvers"] = [
@@ -782,7 +811,10 @@ def log_activity(puzzle_id, activity_type, solver_id, source, conn, timestamp=No
         _write_through_lastact(puzzle_id, conn)
         return True
     except Exception as e:
-        debug_log(1, f"CRITICAL: Failed to log activity (puzzle={puzzle_id}, type={activity_type}, solver={solver_id}, source={source}): {e}")
+        debug_log(
+            1,
+            f"CRITICAL: Failed to log activity (puzzle={puzzle_id}, type={activity_type}, solver={solver_id}, source={source}): {e}",
+        )
         return False
 
 
@@ -886,10 +918,23 @@ STRUCTURAL_PUZZLE_FIELDS = {"status", "name", "round_id", "answer", "ismeta"}
 # `id` is deliberately excluded.
 PUZZLE_UPDATABLE_COLUMNS = frozenset(
     {
-        "name", "puzzle_uri", "drive_uri", "chat_channel_id",
-        "chat_channel_link", "comments", "status", "answer", "round_id",
-        "drive_id", "xyzloc", "chat_channel_name", "ismeta",
-        "current_solvers", "solver_history", "sheetcount", "sheetenabled",
+        "name",
+        "puzzle_uri",
+        "drive_uri",
+        "chat_channel_id",
+        "chat_channel_link",
+        "comments",
+        "status",
+        "answer",
+        "round_id",
+        "drive_id",
+        "xyzloc",
+        "chat_channel_name",
+        "ismeta",
+        "current_solvers",
+        "solver_history",
+        "sheetcount",
+        "sheetenabled",
         "tags",
     }
 )
@@ -903,6 +948,7 @@ def _invalidate_cache(conn):
     """
     try:
         from pbcachelib import invalidate_all_cache
+
         invalidate_all_cache(conn)
     except ImportError:
         pass  # pbcachelib/redis not installed — no cache to invalidate
@@ -910,7 +956,9 @@ def _invalidate_cache(conn):
         debug_log(3, f"Cache invalidation failed: {e}")
 
 
-def update_puzzle_field(puzzle_id, field, value, conn, source="system", solver_id=SYSTEM_SOLVER_ID):
+def update_puzzle_field(
+    puzzle_id, field, value, conn, source="system", solver_id=SYSTEM_SOLVER_ID
+):
     """
     Update a single puzzle field in the database.
 
@@ -946,7 +994,9 @@ def update_puzzle_field(puzzle_id, field, value, conn, source="system", solver_i
         if field not in PUZZLE_UPDATABLE_COLUMNS:
             raise ValueError(f"Invalid puzzle field: {field}")
         cursor = conn.cursor()
-        cursor.execute(f"UPDATE puzzle SET {field} = %s WHERE id = %s", (value, puzzle_id))
+        cursor.execute(
+            f"UPDATE puzzle SET {field} = %s WHERE id = %s", (value, puzzle_id)
+        )
         conn.commit()
 
         # Invariant: all non-Solved status changes are logged as "status" activity.
@@ -981,7 +1031,9 @@ def get_solver_by_id_from_db(solver_id, conn, lastact_types=None):
     solver = cursor.fetchone()
     if solver is None:
         return None
-    solver["lastact"] = get_last_activity_for_solver(solver_id, conn, types=lastact_types)
+    solver["lastact"] = get_last_activity_for_solver(
+        solver_id, conn, types=lastact_types
+    )
     return solver
 
 

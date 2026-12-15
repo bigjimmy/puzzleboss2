@@ -44,9 +44,11 @@ class _FakeCursor:
 def _post_config(pbrest, client, body, cursor):
     logged = []
     conn = MagicMock()
-    with patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "false"}), \
-         patch.object(pbrest, "_cursor", lambda: (conn, cursor)), \
-         patch.object(pbrest, "debug_log", lambda sev, msg: logged.append(msg)):
+    with (
+        patch.dict(pbrest.configstruct, {"ADMIN_TOKEN_ENFORCE": "false"}),
+        patch.object(pbrest, "_cursor", lambda: (conn, cursor)),
+        patch.object(pbrest, "debug_log", lambda sev, msg: logged.append(msg)),
+    ):
         resp = client.post("/config", json=body)
     assert resp.status_code == 200, resp.get_json()
     return "\n".join(logged)
@@ -58,7 +60,8 @@ class TestConfigWriteLogging:
     def test_value_only_write_to_flagged_key_is_redacted(self, pbrest, client):
         # Name matches no heuristic pattern; only the stored flag marks it
         log = _post_config(
-            pbrest, client,
+            pbrest,
+            client,
             {"cfgkey": "HUNT_PORTAL_CREDS", "cfgval": self.VALUE},
             _FakeCursor({"HUNT_PORTAL_CREDS": 1}),
         )
@@ -67,7 +70,8 @@ class TestConfigWriteLogging:
 
     def test_value_only_write_to_heuristic_key_is_redacted(self, pbrest, client):
         log = _post_config(
-            pbrest, client,
+            pbrest,
+            client,
             {"cfgkey": "GEMINI_API_KEY", "cfgval": self.VALUE},
             _FakeCursor({"GEMINI_API_KEY": 0}),
         )
@@ -75,7 +79,8 @@ class TestConfigWriteLogging:
 
     def test_explicit_secret_write_is_redacted(self, pbrest, client):
         log = _post_config(
-            pbrest, client,
+            pbrest,
+            client,
             {"cfgkey": "NEW_KEY", "cfgval": self.VALUE, "secret": True},
             _FakeCursor({}),
         )
@@ -83,7 +88,8 @@ class TestConfigWriteLogging:
 
     def test_ordinary_key_value_is_still_logged(self, pbrest, client):
         log = _post_config(
-            pbrest, client,
+            pbrest,
+            client,
             {"cfgkey": "LOGLEVEL", "cfgval": "4"},
             _FakeCursor({"LOGLEVEL": 0}),
         )
@@ -119,10 +125,12 @@ class TestGoogleHttpTimeout:
         import pbgooglelib
 
         http_cls = MagicMock()
-        with patch.object(pbgooglelib, "httplib2", MagicMock(Http=http_cls)), \
-             patch.object(pbgooglelib, "google_auth_httplib2", MagicMock()), \
-             patch.object(pbgooglelib, "creds", MagicMock()), \
-             patch.object(pbgooglelib, "_thread_local", threading.local()):
+        with (
+            patch.object(pbgooglelib, "httplib2", MagicMock(Http=http_cls)),
+            patch.object(pbgooglelib, "google_auth_httplib2", MagicMock()),
+            patch.object(pbgooglelib, "creds", MagicMock()),
+            patch.object(pbgooglelib, "_thread_local", threading.local()),
+        ):
             pbgooglelib._get_thread_http()
         http_cls.assert_called_once()
         timeout = http_cls.call_args.kwargs.get("timeout")
@@ -130,10 +138,13 @@ class TestGoogleHttpTimeout:
 
 
 class TestPuzzleUpdateNotFound:
-    @pytest.mark.parametrize("path,body", [
-        ("/puzzles/999999/xyzloc", {"xyzloc": "here"}),
-        ("/puzzles/999999", {"xyzloc": "here"}),
-    ])
+    @pytest.mark.parametrize(
+        "path,body",
+        [
+            ("/puzzles/999999/xyzloc", {"xyzloc": "here"}),
+            ("/puzzles/999999", {"xyzloc": "here"}),
+        ],
+    )
     def test_update_of_missing_puzzle_is_404(self, pbrest, client, path, body):
         cursor = MagicMock()
         cursor.fetchone.return_value = None
@@ -171,12 +182,17 @@ class TestTagUpdateLocking:
     def _add(self, pbrest, client, cursor, events):
         conn = MagicMock()
         conn.commit.side_effect = lambda: events.append("COMMIT")
-        with patch.object(pbrest, "_cursor", lambda: (conn, cursor)), \
-             patch.object(pbrest, "get_one_puzzle",
-                          lambda _id: {"status": "ok", "puzzle": {"id": 5, "name": "P"}}), \
-             patch.object(pbrest, "increment_botstat", lambda *a: None), \
-             patch.object(pbrest, "invalidate_cache_with_stats", lambda: None), \
-             patch.object(pbrest.pblib, "log_activity", lambda *a, **k: True):
+        with (
+            patch.object(pbrest, "_cursor", lambda: (conn, cursor)),
+            patch.object(
+                pbrest,
+                "get_one_puzzle",
+                lambda _id: {"status": "ok", "puzzle": {"id": 5, "name": "P"}},
+            ),
+            patch.object(pbrest, "increment_botstat", lambda *a: None),
+            patch.object(pbrest, "invalidate_cache_with_stats", lambda: None),
+            patch.object(pbrest.pblib, "log_activity", lambda *a, **k: True),
+        ):
             resp = client.post("/puzzles/5/tags", json={"tags": {"add": "newtag"}})
         assert resp.status_code == 200, resp.get_json()
 
@@ -184,21 +200,33 @@ class TestTagUpdateLocking:
         events = []
         self._add(pbrest, client, _TagCursor(events, puzzle_tags="[3]"), events)
 
-        read = next(i for i, e in enumerate(events) if e.startswith("SELECT tags FROM puzzle"))
+        read = next(
+            i for i, e in enumerate(events) if e.startswith("SELECT tags FROM puzzle")
+        )
         assert "FOR UPDATE" in events[read]
-        create = next(i for i, e in enumerate(events) if e.startswith("INSERT INTO tag"))
+        create = next(
+            i for i, e in enumerate(events) if e.startswith("INSERT INTO tag")
+        )
         # the tag-creation commit comes before the lock, not between it and the write
         assert "COMMIT" in events[create:read]
-        write = next(i for i, e in enumerate(events) if e.startswith("UPDATE puzzle SET tags"))
+        write = next(
+            i for i, e in enumerate(events) if e.startswith("UPDATE puzzle SET tags")
+        )
         assert read < write
         assert "COMMIT" not in events[read:write]
         assert "COMMIT" in events[write:]
 
     def test_noop_add_still_releases_lock(self, pbrest, client):
         events = []
-        self._add(pbrest, client,
-                  _TagCursor(events, existing_tag_id=3, puzzle_tags="[3]"), events)
-        read = next(i for i, e in enumerate(events) if e.startswith("SELECT tags FROM puzzle"))
+        self._add(
+            pbrest,
+            client,
+            _TagCursor(events, existing_tag_id=3, puzzle_tags="[3]"),
+            events,
+        )
+        read = next(
+            i for i, e in enumerate(events) if e.startswith("SELECT tags FROM puzzle")
+        )
         assert not any(e.startswith("UPDATE puzzle SET tags") for e in events)
         assert "COMMIT" in events[read:]
 
@@ -222,35 +250,50 @@ class TestActivityReadErrorClassification:
         values.get.return_value.execute.side_effect = exc
         sheets = MagicMock()
         sheets.spreadsheets.return_value.values.return_value = values
-        with patch.object(pbgooglelib, "sheetsservice", sheets), \
-             patch.object(pbgooglelib.googleapiclient.errors, "HttpError", _HttpError), \
-             patch.object(pbgooglelib, "_get_thread_http", lambda: None), \
-             patch.object(pbgooglelib, "_rate_limiter", MagicMock()), \
-             patch.object(pbgooglelib, "debug_log", lambda *a: None), \
-             patch.object(pbgooglelib.time, "sleep", lambda s: None), \
-             patch.dict(pbgooglelib.configstruct, {
-                 "SKIP_GOOGLE_API": "false",
-                 "BIGJIMMY_QUOTAFAIL_MAX_RETRIES": "2",
-                 "BIGJIMMY_QUOTAFAIL_DELAY": "0",
-             }):
+        with (
+            patch.object(pbgooglelib, "sheetsservice", sheets),
+            patch.object(pbgooglelib.googleapiclient.errors, "HttpError", _HttpError),
+            patch.object(pbgooglelib, "_get_thread_http", lambda: None),
+            patch.object(pbgooglelib, "_rate_limiter", MagicMock()),
+            patch.object(pbgooglelib, "debug_log", lambda *a: None),
+            patch.object(pbgooglelib.time, "sleep", lambda s: None),
+            patch.dict(
+                pbgooglelib.configstruct,
+                {
+                    "SKIP_GOOGLE_API": "false",
+                    "BIGJIMMY_QUOTAFAIL_MAX_RETRIES": "2",
+                    "BIGJIMMY_QUOTAFAIL_DELAY": "0",
+                },
+            ),
+        ):
             return pbgooglelib.get_puzzle_sheet_info_activity("fileid", "P")
 
-    @pytest.mark.parametrize("exc", [
-        _HttpError(500), _HttpError(503), _HttpError(408),
-        ConnectionResetError("reset"), TimeoutError("timed out"),
-        _HttpError(429, "RATE_LIMIT_EXCEEDED"),  # retries exhausted
-    ])
+    @pytest.mark.parametrize(
+        "exc",
+        [
+            _HttpError(500),
+            _HttpError(503),
+            _HttpError(408),
+            ConnectionResetError("reset"),
+            TimeoutError("timed out"),
+            _HttpError(429, "RATE_LIMIT_EXCEEDED"),  # retries exhausted
+        ],
+    )
     def test_transient(self, pbrest, exc):
         result = self._read(pbrest, exc)
         assert result["error"] is True
         assert result["error_transient"] is True
 
-    @pytest.mark.parametrize("exc", [_HttpError(400, "bad request"), _HttpError(403), _HttpError(404)])
+    @pytest.mark.parametrize(
+        "exc", [_HttpError(400, "bad request"), _HttpError(403), _HttpError(404)]
+    )
     def test_sheet_specific(self, pbrest, exc):
         result = self._read(pbrest, exc)
         assert result["error"] is True
         assert result["error_transient"] is False
 
     def test_missing_tab_is_not_an_error(self, pbrest):
-        result = self._read(pbrest, _HttpError(400, "Unable to parse range: _pb_activity!A:C"))
+        result = self._read(
+            pbrest, _HttpError(400, "Unable to parse range: _pb_activity!A:C")
+        )
         assert result["error"] is False

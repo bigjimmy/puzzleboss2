@@ -194,12 +194,17 @@ def cache_set_if_current(key, value, generation, ttl=CACHE_TTL):
     if rc is None or generation is None:
         return False
     try:
-        stored = bool(rc.eval(_SET_IF_GENERATION, 2, key, GENERATION_KEY, value, ttl, generation))
+        stored = bool(
+            rc.eval(_SET_IF_GENERATION, 2, key, GENERATION_KEY, value, ttl, generation)
+        )
         _note_redis_ok()
         if stored:
             debug_log(5, f"cache_set_if_current: stored {key}")
         else:
-            debug_log(3, f"cache_set_if_current: {key} was invalidated during the rebuild; not caching stale data")
+            debug_log(
+                3,
+                f"cache_set_if_current: {key} was invalidated during the rebuild; not caching stale data",
+            )
         return stored
     except Exception as e:
         _note_redis_error("cache_set_if_current", e)
@@ -271,7 +276,9 @@ def lastact_get_all():
         try:
             result[int(pid)] = json.loads(val)
         except (ValueError, TypeError) as e:
-            debug_log(2, f"lastact_get_all: skipping corrupt entry for pid {pid!r}: {e}")
+            debug_log(
+                2, f"lastact_get_all: skipping corrupt entry for pid {pid!r}: {e}"
+            )
     return result
 
 
@@ -327,7 +334,9 @@ def lastact_set_many(rows_by_pid):
     try:
         rc.hset(
             LASTACT_KEY,
-            mapping={str(int(pid)): json.dumps(row) for pid, row in rows_by_pid.items()},
+            mapping={
+                str(int(pid)): json.dumps(row) for pid, row in rows_by_pid.items()
+            },
         )
         debug_log(3, f"lastact cold-start backfill: {len(rows_by_pid)} puzzles from DB")
         _note_redis_ok()
@@ -414,8 +423,12 @@ def ensure_cache_initialized(conn):
         return
 
     import time
+
     now = time.time()
-    if _last_init_attempt is not None and (now - _last_init_attempt) < _INIT_RETRY_INTERVAL:
+    if (
+        _last_init_attempt is not None
+        and (now - _last_init_attempt) < _INIT_RETRY_INTERVAL
+    ):
         return
     _last_init_attempt = now
 

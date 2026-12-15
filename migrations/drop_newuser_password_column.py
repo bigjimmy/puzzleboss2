@@ -24,14 +24,12 @@ def run(conn):
     """Drop the password column if present. Returns (success, message)."""
     cursor = conn.cursor()
 
-    cursor.execute(
-        """
+    cursor.execute("""
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE()
           AND TABLE_NAME = 'newuser'
           AND COLUMN_NAME = 'password'
-        """
-    )
+        """)
     if not cursor.fetchone():
         return True, "Column newuser.password already absent, nothing to do"
 

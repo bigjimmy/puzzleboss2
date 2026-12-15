@@ -46,5 +46,12 @@ def test_verify_without_a_ca_is_an_error():
 
 def test_client_certificate_passes_through_in_both_modes():
     ssl = {"CA": "/ca.pem", "CERT": "/c.pem", "KEY": "/k.pem"}
-    assert opts(ssl) == {"ssl_mode": "REQUIRED", "ssl": {"cert": "/c.pem", "key": "/k.pem"}}
-    assert opts({**ssl, "VERIFY": True})["ssl"] == {"cert": "/c.pem", "key": "/k.pem", "ca": "/ca.pem"}
+    assert opts(ssl) == {
+        "ssl_mode": "REQUIRED",
+        "ssl": {"cert": "/c.pem", "key": "/k.pem"},
+    }
+    assert opts({**ssl, "VERIFY": True})["ssl"] == {
+        "cert": "/c.pem",
+        "key": "/k.pem",
+        "ca": "/ca.pem",
+    }

@@ -23,11 +23,17 @@ def _never_interpolated(db, part):
     cur = db.connection.cursor.return_value
     for call in cur.execute.call_args_list:
         assert part not in str(call.args[0]), f"{part!r} was interpolated into SQL"
-SQL = open(os.path.join(os.path.dirname(__file__), "..", "scripts", "puzzleboss.sql")).read()
+
+
+SQL = open(
+    os.path.join(os.path.dirname(__file__), "..", "scripts", "puzzleboss.sql")
+).read()
 
 
 def _table_columns(table):
-    block = re.search(r"CREATE TABLE `%s` \((.*?)\n\) ENGINE" % table, SQL, re.S).group(1)
+    block = re.search(r"CREATE TABLE `%s` \((.*?)\n\) ENGINE" % table, SQL, re.S).group(
+        1
+    )
     return {m.group(1) for m in re.finditer(r"^\s+`(\w+)`", block, re.M)}
 
 
@@ -65,8 +71,10 @@ def test_round_part_rejected(pbrest, client, part):
 
 @pytest.mark.parametrize("priv", BAD_PARTS)
 def test_rbac_priv_rejected(pbrest, client, priv):
-    with patch.object(pbrest, "internal_token_valid", lambda _t: True), \
-         patch.object(pbrest, "mysql", MagicMock()) as db:
+    with (
+        patch.object(pbrest, "internal_token_valid", lambda _t: True),
+        patch.object(pbrest, "mysql", MagicMock()) as db,
+    ):
         resp = client.post(f"/rbac/{priv}/1", json={"val": "YES"})
     assert resp.status_code == 400
     _never_interpolated(db, priv)
@@ -77,17 +85,22 @@ class TestAllowlistsTrackSchema:
     column missing from the list is a feature nobody can use."""
 
     def test_puzzle_view_columns_exist(self, pbrest):
-        assert pbrest.PUZZLE_VIEW_COLUMNS <= _puzzle_view_columns(), \
+        assert pbrest.PUZZLE_VIEW_COLUMNS <= _puzzle_view_columns(), (
             pbrest.PUZZLE_VIEW_COLUMNS - _puzzle_view_columns()
+        )
 
     def test_round_updatable_are_round_columns(self, pbrest):
         cols = _table_columns("round")
-        assert pbrest.ROUND_UPDATABLE_COLUMNS <= cols, pbrest.ROUND_UPDATABLE_COLUMNS - cols
+        assert pbrest.ROUND_UPDATABLE_COLUMNS <= cols, (
+            pbrest.ROUND_UPDATABLE_COLUMNS - cols
+        )
         assert "id" not in pbrest.ROUND_UPDATABLE_COLUMNS
 
     def test_solver_updatable_are_solver_columns(self, pbrest):
         cols = _table_columns("solver")
-        assert pbrest.SOLVER_UPDATABLE_COLUMNS <= cols, pbrest.SOLVER_UPDATABLE_COLUMNS - cols
+        assert pbrest.SOLVER_UPDATABLE_COLUMNS <= cols, (
+            pbrest.SOLVER_UPDATABLE_COLUMNS - cols
+        )
         assert "id" not in pbrest.SOLVER_UPDATABLE_COLUMNS
 
     def test_priv_columns_are_privs_columns(self, pbrest):

@@ -128,14 +128,16 @@ class MetricsCollector:
                 "module": self.name,
                 "total_requests": self.request_count,
                 "error_count": self.error_count,
-                "error_rate": (self.error_count / self.request_count * 100)
-                if self.request_count > 0
-                else 0,
+                "error_rate": (
+                    (self.error_count / self.request_count * 100)
+                    if self.request_count > 0
+                    else 0
+                ),
                 "requests_per_second": self.request_count / duration,
                 "avg_latency": statistics.mean(self.latencies) if self.latencies else 0,
-                "p50_latency": statistics.median(self.latencies)
-                if self.latencies
-                else 0,
+                "p50_latency": (
+                    statistics.median(self.latencies) if self.latencies else 0
+                ),
                 "p95_latency": (
                     sorted(self.latencies)[int(len(self.latencies) * 0.95)]
                     if len(self.latencies) > 20
