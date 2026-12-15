@@ -8,8 +8,8 @@ ADMIN_TOKEN_ENFORCE off and never sends a token.
 Run with: pytest tests/test_admin_gate.py -v
 """
 
+import ast
 import os
-import re
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -64,21 +64,21 @@ def _call(client, method, path):
 
 
 def test_gated_set_is_complete():
-    """Scan the source for @admin_token_gated and compare to EXPECTED."""
+    """Find every @admin_token_gated route in pbrest.py and compare to EXPECTED."""
     src = open(os.path.join(os.path.dirname(__file__), "..", "pbrest.py")).read()
     found = set()
-    lines = src.split("\n")
-    for i, line in enumerate(lines):
-        if line.strip() != "@admin_token_gated":
+    # Parsed, not matched line by line: a decorator may span several lines.
+    for node in ast.walk(ast.parse(src)):
+        if not isinstance(node, ast.FunctionDef):
             continue
-        for back in range(1, 5):
-            m = re.match(
-                r'@app\.route\("([^"]+)".*methods=\[([^\]]+)\]', lines[i - back].strip()
-            )
-            if m:
-                for meth in re.findall(r'"(\w+)"', m.group(2)):
-                    found.add((meth, m.group(1)))
-                break
+        names = [ast.unparse(getattr(d, "func", d)) for d in node.decorator_list]
+        if "admin_token_gated" not in names:
+            continue
+        for d in node.decorator_list:
+            if isinstance(d, ast.Call) and ast.unparse(d.func) == "app.route":
+                methods = next(k.value for k in d.keywords if k.arg == "methods")
+                for meth in ast.literal_eval(methods):
+                    found.add((meth, d.args[0].value))
     assert (
         found == EXPECTED_TEMPLATES
     ), "gated routes changed; update GATED/EXPECTED_TEMPLATES here and the list in CLAUDE.md"
