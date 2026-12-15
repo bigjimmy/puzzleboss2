@@ -11,4 +11,6 @@ responses>=0.26.3
 
 # Code quality
 flake8>=7.5.0
-black>=26.12.0
+# Pinned exactly: a new black release can change the output, and CI fails on
+# any file black would reformat. Bump it together with the reformat.
+black==26.12.0

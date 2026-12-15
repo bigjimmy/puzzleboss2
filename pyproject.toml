@@ -1,0 +1,8 @@
+# Tool configuration only: this is not an installable package.
+# Dependencies live in requirements.in / requirements.txt (see CLAUDE.md).
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+# Agent worktrees under .claude/ are separate checkouts of this repository.
+extend-exclude = '/\.claude/'

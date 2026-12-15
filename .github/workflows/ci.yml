@@ -36,6 +36,13 @@ jobs:
       - name: Install test dependencies
         run: pip install pytest pyyaml flask flask_restful flasgger
 
+      # Formatting is black's, configured in pyproject.toml. To fix a failure:
+      #   pip install -r requirements-dev.txt && black .
+      - name: Check formatting (black)
+        run: |
+          pip install "$(grep '^black==' requirements-dev.txt)"
+          black --check --diff .
+
       - name: Run unit tests
         run: pytest tests/ -v
 
