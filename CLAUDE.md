@@ -217,6 +217,10 @@ Use `debug_log(severity, message)` from `pblib.py`. Severity: 0=emergency, 1=err
 
 `requirements.in` lists the direct dependencies; `requirements.txt` is the generated lock that pins every package (direct and transitive) and is what both images install. Never hand-edit `requirements.txt`: change `requirements.in` and regenerate with the command in the lock's header. Dependabot opens the routine bump PRs.
 
+### Python formatting
+
+Python is formatted with [black](https://black.readthedocs.io/) at its default line length of 88, configured in `pyproject.toml`; the version is pinned in `requirements-dev.txt`. The CI unit-test job fails on any file black would change, so run `black .` before committing. A commit that only reformats goes in `.git-blame-ignore-revs`.
+
 ### File naming
 
 | Type | Convention |
