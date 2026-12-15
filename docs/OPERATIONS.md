@@ -109,7 +109,7 @@ Then in the **Configuration Management** UI (`/config.php`):
 - Update `HUNT_FOLDER_NAME` to the new Drive folder (e.g. `Hunt 2027`). It takes effect for the next round created, with no restart; rounds that already exist stay in the folder they were made in.
 - Update `hunt_domain` to the new hunt site domain.
 - Rewrite `bookmarklet_js` to match the new hunt site's DOM — see the per-hunt config table above. This almost always needs to change. Test it against the new hunt site as soon as the site is up.
-- Update the **Puzzcord Bot Settings** keys (`hunt_begins`, `hunt_ends`, `timezone`, `hq_room`, `scrape_url`, `scrape_cookie`, the `wifi_*` keys). The reset preserves them, so they otherwise carry last year's values; restart `puzzcord-bot` afterwards, since it reads them at startup.
+- Update the **Puzzcord Bot Settings** keys (`hunt_begins`, `hunt_ends`, `timezone`, `hq_room`, `scrape_url`, `scrape_cookie`, the `wifi_*` keys). The reset preserves them, so they otherwise carry last year's values; restart `puzzcord-bot` afterwards, since it reads them at startup. The same category holds `DISCORD_ONBOARD_MESSAGE`, the text `!onboard` sends a new member: puzzcord has no built-in copy, so check it reads correctly for this hunt (`!reload` in Discord picks up an edit).
 
 ### Add an admin
 
