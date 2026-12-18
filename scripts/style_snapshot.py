@@ -39,25 +39,81 @@ USER = "testuser"
 # Computed properties worth comparing. Sizes that depend on content (width,
 # height) are left out: timestamps and counters change between runs.
 PROPS = [
-    "color", "background-color", "background-image",
-    "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
-    "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
-    "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
-    "border-top-left-radius", "border-top-right-radius",
-    "border-bottom-left-radius", "border-bottom-right-radius", "border-collapse",
-    "outline-color", "outline-style", "outline-width", "box-shadow", "opacity",
-    "font-family", "font-size", "font-weight", "font-style", "line-height",
-    "letter-spacing", "text-transform", "text-decoration-line", "text-decoration-style",
-    "text-align", "vertical-align", "white-space", "word-break", "text-overflow",
-    "padding-top", "padding-right", "padding-bottom", "padding-left",
-    "margin-top", "margin-right", "margin-bottom", "margin-left",
-    "display", "position", "box-sizing", "z-index",
-    "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis",
-    "align-items", "align-self", "justify-content", "justify-items",
-    "row-gap", "column-gap", "grid-template-columns",
-    "min-width", "max-width", "min-height", "max-height",
-    "overflow-x", "overflow-y", "cursor", "user-select", "resize",
-    "transform", "animation-name", "content",
+    "color",
+    "background-color",
+    "background-image",
+    "border-top-color",
+    "border-right-color",
+    "border-bottom-color",
+    "border-left-color",
+    "border-top-width",
+    "border-right-width",
+    "border-bottom-width",
+    "border-left-width",
+    "border-top-style",
+    "border-right-style",
+    "border-bottom-style",
+    "border-left-style",
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-left-radius",
+    "border-bottom-right-radius",
+    "border-collapse",
+    "outline-color",
+    "outline-style",
+    "outline-width",
+    "box-shadow",
+    "opacity",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "font-style",
+    "line-height",
+    "letter-spacing",
+    "text-transform",
+    "text-decoration-line",
+    "text-decoration-style",
+    "text-align",
+    "vertical-align",
+    "white-space",
+    "word-break",
+    "text-overflow",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "margin-top",
+    "margin-right",
+    "margin-bottom",
+    "margin-left",
+    "display",
+    "position",
+    "box-sizing",
+    "z-index",
+    "flex-direction",
+    "flex-wrap",
+    "flex-grow",
+    "flex-shrink",
+    "flex-basis",
+    "align-items",
+    "align-self",
+    "justify-content",
+    "justify-items",
+    "row-gap",
+    "column-gap",
+    "grid-template-columns",
+    "min-width",
+    "max-width",
+    "min-height",
+    "max-height",
+    "overflow-x",
+    "overflow-y",
+    "cursor",
+    "user-select",
+    "resize",
+    "transform",
+    "animation-name",
+    "content",
 ]
 
 DUMP_JS = """
@@ -116,8 +172,11 @@ def seed():
     rounds = {r["name"]: r["id"] for r in api("GET", "/rounds").get("rounds", [])}
 
     def puzzle(name, round_name, **extra):
-        body = {"name": name, "round_id": rounds[round_name],
-                "puzzle_uri": f"https://example.com/{name.lower()}"}
+        body = {
+            "name": name,
+            "round_id": rounds[round_name],
+            "puzzle_uri": f"https://example.com/{name.lower()}",
+        }
         body.update(extra)
         api("POST", "/puzzles", json={"puzzle": body})
 
@@ -142,9 +201,14 @@ def seed():
         elif status != "New":
             api("POST", f"/puzzles/{pid}/status", json={"status": status})
 
-    api("POST", f"/puzzles/{by_name['Commented']}/comments",
-        json={"comments": "needs a fresh pair of eyes on the grid"})
-    api("POST", f"/puzzles/{by_name['Commented']}/xyzloc", json={"xyzloc": "Room 4-237"})
+    api(
+        "POST",
+        f"/puzzles/{by_name['Commented']}/comments",
+        json={"comments": "needs a fresh pair of eyes on the grid"},
+    )
+    api(
+        "POST", f"/puzzles/{by_name['Commented']}/xyzloc", json={"xyzloc": "Room 4-237"}
+    )
     for tag in ("cryptic", "logic"):
         api("POST", "/tags", json={"name": tag})
         api("POST", f"/puzzles/{by_name['Tagged']}/tags", json={"tags": {"add": tag}})
@@ -157,10 +221,24 @@ def seed():
     if solver.get("id"):
         api("POST", f"/solvers/{solver['id']}/puzz", json={"puzz": by_name["Mine"]})
 
-    api("POST", "/hints", json={"puzzle_id": by_name["Commented"], "solver": USER,
-                                "request_text": "We have the grid filled but cannot find the extraction."})
-    api("POST", "/hints", json={"puzzle_id": by_name["Tagged"], "solver": USER,
-                                "request_text": "Second request, waits behind the first."})
+    api(
+        "POST",
+        "/hints",
+        json={
+            "puzzle_id": by_name["Commented"],
+            "solver": USER,
+            "request_text": "We have the grid filled but cannot find the extraction.",
+        },
+    )
+    api(
+        "POST",
+        "/hints",
+        json={
+            "puzzle_id": by_name["Tagged"],
+            "solver": USER,
+            "request_text": "Second request, waits behind the first.",
+        },
+    )
     hints = api("GET", "/hints").get("hints", [])
     if hints:
         api("POST", f"/hints/{hints[0]['id']}/submit", json={})
@@ -201,7 +279,9 @@ def probe(page, out, name, selectors):
             page.wait_for_timeout(700)  # let transitions finish
             result[f"{kind} {sel}"] = loc.evaluate(
                 "(el, props) => { const cs = getComputedStyle(el); const o = {};"
-                " for (const p of props) o[p] = cs.getPropertyValue(p); return o; }", PROPS)
+                " for (const p of props) o[p] = cs.getPropertyValue(p); return o; }",
+                PROPS,
+            )
         except Exception as e:  # a probe that cannot be reached is recorded, not fatal
             result[f"{kind} {sel}"] = f"failed: {type(e).__name__}"
     page.mouse.move(0, 0)
@@ -216,7 +296,9 @@ def run(out, scheme):
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(viewport={"width": 1400, "height": 900}, color_scheme=scheme)
+        ctx = browser.new_context(
+            viewport={"width": 1400, "height": 900}, color_scheme=scheme
+        )
         # The app's theme is the user's stored choice (see www/theme.js), not
         # the browser's colour-scheme preference, so pin it explicitly.
         ctx.add_init_script(
@@ -237,25 +319,44 @@ def run(out, scheme):
         # --- main board
         go("index.php", ".puzzle")
         capture(page, out, "index")
-        probe(page, out, "index", [
-            ("hover", ".round-header"), ("hover", ".round-header.solved"),
-            ("hover", ".puzzle-icon"), ("hover", ".nav-links a:not(.current)"),
-            ("hover", ".toggle-row.pills label"), ("hover", ".round-header button"),
-            ("hover", ".answer.done"),
-        ])
+        probe(
+            page,
+            out,
+            "index",
+            [
+                ("hover", ".round-header"),
+                ("hover", ".round-header.solved"),
+                ("hover", ".puzzle-icon"),
+                ("hover", ".nav-links a:not(.current)"),
+                ("hover", ".toggle-row.pills label"),
+                ("hover", ".round-header button"),
+                ("hover", ".answer.done"),
+            ],
+        )
         # Advanced controls open, everything shown.
         try:
-            page.locator(".toggle-row.pills label", has_text="Advanced").first.click(timeout=3000)
+            page.locator(".toggle-row.pills label", has_text="Advanced").first.click(
+                timeout=3000
+            )
         except Exception:
             print("  WARNING: no Advanced toggle found")
         capture(page, out, "index-controls")
-        probe(page, out, "index-controls", [
-            ("hover", ".filter"), ("hover", ".filter.active"), ("hover", ".filter.filter-action"),
-            ("focus", "#tag-search input"),
-        ])
+        probe(
+            page,
+            out,
+            "index-controls",
+            [
+                ("hover", ".filter"),
+                ("hover", ".filter.active"),
+                ("hover", ".filter.filter-action"),
+                ("focus", "#tag-search input"),
+            ],
+        )
         # A puzzle dialog (the status icon opens the editor).
         try:
-            page.locator(".puzzle").nth(1).locator(".puzzle-icon").first.click(timeout=3000)
+            page.locator(".puzzle").nth(1).locator(".puzzle-icon").first.click(
+                timeout=3000
+            )
             page.wait_for_selector("dialog[open]", timeout=5000)
         except Exception:
             print("  WARNING: no puzzle dialog opened")
@@ -264,12 +365,23 @@ def run(out, scheme):
         # --- status dashboard
         go("status.php", ".puzzle-table")
         capture(page, out, "status")
-        probe(page, out, "status", [
-            ("hover", "#app th"), ("hover", "#app tbody tr"), ("hover", "button"),
-            ("hover", ".btn-hint-request"), ("hover", ".hint-preview"), ("hover", ".gear-icon"),
-            ("focus", "#app input[type=text]"), ("focus", "#app select"),
-            ("hover", ".nav-links a:not(.current)"), ("hover", ".info-box-header"),
-        ])
+        probe(
+            page,
+            out,
+            "status",
+            [
+                ("hover", "#app th"),
+                ("hover", "#app tbody tr"),
+                ("hover", "button"),
+                ("hover", ".btn-hint-request"),
+                ("hover", ".hint-preview"),
+                ("hover", ".gear-icon"),
+                ("focus", "#app input[type=text]"),
+                ("focus", "#app select"),
+                ("hover", ".nav-links a:not(.current)"),
+                ("hover", ".info-box-header"),
+            ],
+        )
         try:
             page.locator(".btn-hint-request").first.click(timeout=3000)
             page.wait_for_selector("dialog[open]", timeout=5000)
@@ -288,19 +400,38 @@ def run(out, scheme):
         except Exception:
             print("  WARNING: config.php: editor never appeared")
         capture(page, out, "config")
-        probe(page, out, "config", [
-            ("hover", ".config-row"), ("hover", ".category-header"), ("hover", ".bool-toggle span"),
-            ("focus", ".config-value input[type=text]"), ("focus", ".config-value textarea"),
-            ("focus", ".filter-input"), ("hover", ".btn-save"), ("hover", ".btn-add-row"),
-            ("hover", ".btn-remove-row"), ("focus", ".meta-editor input"),
-        ])
+        probe(
+            page,
+            out,
+            "config",
+            [
+                ("hover", ".config-row"),
+                ("hover", ".category-header"),
+                ("hover", ".bool-toggle span"),
+                ("focus", ".config-value input[type=text]"),
+                ("focus", ".config-value textarea"),
+                ("focus", ".filter-input"),
+                ("hover", ".btn-save"),
+                ("hover", ".btn-add-row"),
+                ("hover", ".btn-remove-row"),
+                ("focus", ".meta-editor input"),
+            ],
+        )
         go("accounts.php", "#accounts-table tbody tr")
         capture(page, out, "accounts")
-        probe(page, out, "accounts", [
-            ("hover", "#accounts-table th"), ("hover", "#accounts-table tbody tr"),
-            ("hover", "#accounts-table .col-priv"), ("hover", "button.btn-danger"),
-            ("hover", "button.btn-secondary"), ("focus", ".filter-input"),
-        ])
+        probe(
+            page,
+            out,
+            "accounts",
+            [
+                ("hover", "#accounts-table th"),
+                ("hover", "#accounts-table tbody tr"),
+                ("hover", "#accounts-table .col-priv"),
+                ("hover", "button.btn-danger"),
+                ("hover", "button.btn-secondary"),
+                ("focus", ".filter-input"),
+            ],
+        )
         try:
             page.locator("#accounts-table button.btn-danger").first.click(timeout=3000)
             page.wait_for_selector(".modal-overlay.active", timeout=5000)
@@ -316,7 +447,11 @@ def run(out, scheme):
             ("addpuzzle", "addpuzzle.php", None),
             ("addround", "addround.php", None),
             ("editpuzzle", f"editpuzzle.php?pid={by_name['Commented']}", None),
-            ("editpuzzle-solved", f"editpuzzle.php?pid={by_name['CatacombsOne']}", None),
+            (
+                "editpuzzle-solved",
+                f"editpuzzle.php?pid={by_name['CatacombsOne']}",
+                None,
+            ),
             ("editround", f"editround.php?rid={rounds['Atrium']}", None),
             ("editsolver", "editsolver.php", None),
             ("search", "search.php?tag=cryptic", None),
@@ -331,22 +466,39 @@ def run(out, scheme):
             capture(page, out, name)
 
         go("puzzbot.php")
-        probe(page, out, "puzzbot", [
-            ("hover", ".example-chip"), ("focus", "#query-input"), ("hover", "#btn-send"),
-        ])
+        probe(
+            page,
+            out,
+            "puzzbot",
+            [
+                ("hover", ".example-chip"),
+                ("focus", "#query-input"),
+                ("hover", "#btn-send"),
+            ],
+        )
         go("pbtools.php")
-        probe(page, out, "pbtools", [("hover", "input[type=submit]"), ("focus", "input[type=text]")])
+        probe(
+            page,
+            out,
+            "pbtools",
+            [("hover", "input[type=submit]"), ("focus", "input[type=text]")],
+        )
 
         browser.close()
     print(f"Snapshot written to {out}")
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--out", default="/tmp/style-snapshot")
     ap.add_argument("--scheme", choices=["light", "dark"], default="light")
-    ap.add_argument("--allow-destructive", action="store_true",
-                    help="required: the snapshot resets the hunt database first")
+    ap.add_argument(
+        "--allow-destructive",
+        action="store_true",
+        help="required: the snapshot resets the hunt database first",
+    )
     args = ap.parse_args()
     if not args.allow_destructive:
         sys.exit("This resets the hunt database. Pass --allow-destructive to confirm.")

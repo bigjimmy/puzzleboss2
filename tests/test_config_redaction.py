@@ -63,7 +63,12 @@ class TestFlagAuthority:
 
     def test_flag_only_key_is_secret(self):
         # Innocuous name, explicitly flagged → secret
-        assert is_secret_config_entry("SHEETS_ADDON_COOKIES", flagged={"SHEETS_ADDON_COOKIES"}) is True
+        assert (
+            is_secret_config_entry(
+                "SHEETS_ADDON_COOKIES", flagged={"SHEETS_ADDON_COOKIES"}
+            )
+            is True
+        )
 
     def test_heuristic_only_key_is_secret(self):
         # Name matches pattern, not flagged → still secret (fallback fails closed)
@@ -89,16 +94,21 @@ class TestFlagAuthority:
 
     def test_secret_config_keys_combines_and_sorts(self):
         cfg = {
-            "ZZ_FLAGGED": "x",        # flag only
-            "AA_API_KEY": "x",        # heuristic only
-            "DOMAINNAME": "x",        # neither
+            "ZZ_FLAGGED": "x",  # flag only
+            "AA_API_KEY": "x",  # heuristic only
+            "DOMAINNAME": "x",  # neither
         }
-        assert secret_config_keys(cfg, flagged={"ZZ_FLAGGED"}) == ["AA_API_KEY", "ZZ_FLAGGED"]
+        assert secret_config_keys(cfg, flagged={"ZZ_FLAGGED"}) == [
+            "AA_API_KEY",
+            "ZZ_FLAGGED",
+        ]
 
     def test_secret_config_keys_includes_empty_valued_secrets(self):
         # Classification is by key, not value — an unset secret is still
         # listed so the UI masks it the moment a value is saved
-        assert secret_config_keys({"GEMINI_API_KEY": ""}, flagged=set()) == ["GEMINI_API_KEY"]
+        assert secret_config_keys({"GEMINI_API_KEY": ""}, flagged=set()) == [
+            "GEMINI_API_KEY"
+        ]
 
 
 class TestRedactConfig:

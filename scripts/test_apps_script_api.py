@@ -13,6 +13,7 @@ Tests:
 Run in Docker:
   docker exec puzzleboss-app python3 /app/scripts/test_apps_script_api.py
 """
+
 import sys
 import os
 import json
@@ -168,11 +169,13 @@ function onEdit(e) {
 }
 """
 
-manifest = json.dumps({
-    "timeZone": "America/New_York",
-    "exceptionLogging": "STACKDRIVER",
-    "runtimeVersion": "V8",
-})
+manifest = json.dumps(
+    {
+        "timeZone": "America/New_York",
+        "exceptionLogging": "STACKDRIVER",
+        "runtimeVersion": "V8",
+    }
+)
 
 update_body = {
     "files": [
@@ -211,11 +214,7 @@ print("Step 3: projects.getContent (verify)")
 print("=" * 60)
 
 try:
-    content = (
-        script_service.projects()
-        .getContent(scriptId=script_id)
-        .execute()
-    )
+    content = script_service.projects().getContent(scriptId=script_id).execute()
     for f in content.get("files", []):
         src = f.get("source", "")
         print(f"  File: {f['name']} ({f['type']}, {len(src)} chars)")
@@ -254,21 +253,24 @@ try:
     ]
 
     # Execute addSheet first to get the new sheet's ID
-    add_result = sheets_service.spreadsheets().batchUpdate(
-        spreadsheetId=sheet_id,
-        body={"requests": batch_requests}
-    ).execute()
+    add_result = (
+        sheets_service.spreadsheets()
+        .batchUpdate(spreadsheetId=sheet_id, body={"requests": batch_requests})
+        .execute()
+    )
 
     # Extract the new sheet's numeric ID from the response
     activity_sheet_id = add_result["replies"][0]["addSheet"]["properties"]["sheetId"]
-    print(f"  ✅ Created hidden sheet '{ACTIVITY_SHEET_NAME}' (sheetId={activity_sheet_id})")
+    print(
+        f"  ✅ Created hidden sheet '{ACTIVITY_SHEET_NAME}' (sheetId={activity_sheet_id})"
+    )
 
     # 4b: Write headers to the activity sheet
     sheets_service.spreadsheets().values().update(
         spreadsheetId=sheet_id,
         range=f"{ACTIVITY_SHEET_NAME}!A1:C1",
         valueInputOption="RAW",
-        body={"values": [["editor", "timestamp", "num_sheets"]]}
+        body={"values": [["editor", "timestamp", "num_sheets"]]},
     ).execute()
     print(f"  ✅ Wrote headers to '{ACTIVITY_SHEET_NAME}'")
 
@@ -277,22 +279,26 @@ try:
     #       - Users see a "this is protected" warning if they try to manually edit
     #       - The simple onEdit trigger can still write (warnings don't block scripts)
     #       - The service account can still read via the Sheets API
-    protect_result = sheets_service.spreadsheets().batchUpdate(
-        spreadsheetId=sheet_id,
-        body={
-            "requests": [
-                {
-                    "addProtectedRange": {
-                        "protectedRange": {
-                            "range": {"sheetId": activity_sheet_id},
-                            "description": "Managed by Puzzleboss — do not edit manually.",
-                            "warningOnly": True,
+    protect_result = (
+        sheets_service.spreadsheets()
+        .batchUpdate(
+            spreadsheetId=sheet_id,
+            body={
+                "requests": [
+                    {
+                        "addProtectedRange": {
+                            "protectedRange": {
+                                "range": {"sheetId": activity_sheet_id},
+                                "description": "Managed by Puzzleboss — do not edit manually.",
+                                "warningOnly": True,
+                            }
                         }
                     }
-                }
-            ]
-        }
-    ).execute()
+                ]
+            },
+        )
+        .execute()
+    )
     print(f"  ✅ Added warning-only protection to '{ACTIVITY_SHEET_NAME}'")
     print(f"     (Users see a warning dialog if they try to edit manually)")
 
@@ -345,7 +351,7 @@ print("  1. Open the sheet URL above in your browser")
 print("  2. Edit any cell (type something and press Enter)")
 print("  3. Check '_pb_activity' via the Sheets API (it's hidden from the UI):")
 print()
-print(f"  python3 -c \"")
+print(f'  python3 -c "')
 print(f"from googleapiclient.discovery import build")
 print(f"from google.oauth2 import service_account")
 print(f"from google.auth.transport.requests import Request")
@@ -359,7 +365,7 @@ print(f"    range='{ACTIVITY_SHEET_NAME}!A:C').execute()")
 print(f"print(r.get('values', []))\"")
 print()
 print("  To clean up (delete the test sheet):")
-print(f"  python3 -c \"")
+print(f'  python3 -c "')
 print(f"from googleapiclient.discovery import build")
 print(f"from google.oauth2 import service_account")
 print(f"from google.auth.transport.requests import Request")

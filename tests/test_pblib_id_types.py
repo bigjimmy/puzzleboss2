@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # 2. puzzleboss.yaml (for YAML config)
 # 3. A working MySQL connection (for config table)
 
-if 'MySQLdb' not in sys.modules or isinstance(sys.modules.get('MySQLdb'), MagicMock):
+if "MySQLdb" not in sys.modules or isinstance(sys.modules.get("MySQLdb"), MagicMock):
     mock_mysqldb = MagicMock()
     mock_cursor = MagicMock()
     mock_cursor.fetchall.return_value = [
@@ -39,11 +39,11 @@ if 'MySQLdb' not in sys.modules or isinstance(sys.modules.get('MySQLdb'), MagicM
     mock_conn.cursor.return_value = mock_cursor
     mock_mysqldb.connect.return_value = mock_conn
     mock_mysqldb.cursors = MagicMock()
-    sys.modules['MySQLdb'] = mock_mysqldb
-    sys.modules['MySQLdb.cursors'] = mock_mysqldb.cursors
+    sys.modules["MySQLdb"] = mock_mysqldb
+    sys.modules["MySQLdb.cursors"] = mock_mysqldb.cursors
 
-if 'pblib' in sys.modules and isinstance(sys.modules['pblib'], MagicMock):
-    del sys.modules['pblib']
+if "pblib" in sys.modules and isinstance(sys.modules["pblib"], MagicMock):
+    del sys.modules["pblib"]
 
 _yaml_config = """
 MYSQL:
@@ -53,11 +53,11 @@ MYSQL:
   DATABASE: test
 """
 
-if 'pblib' not in sys.modules:
-    with patch('builtins.open', mock_open(read_data=_yaml_config)):
+if "pblib" not in sys.modules:
+    with patch("builtins.open", mock_open(read_data=_yaml_config)):
         import pblib
 else:
-    pblib = sys.modules['pblib']
+    pblib = sys.modules["pblib"]
 
 pblib.configstruct.setdefault("LOGLEVEL", "0")
 
@@ -73,7 +73,7 @@ def _make_conn():
 class TestCheckRoundCompletionIdType:
     """check_round_completion() must accept both int and string round_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_round_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = {"total": 1, "solved": 1}
@@ -86,7 +86,7 @@ class TestCheckRoundCompletionIdType:
         first_call_params = execute_calls[0][0][1]
         assert first_call_params == (42,), f"Expected (42,), got {first_call_params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_round_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = {"total": 1, "solved": 1}
@@ -101,7 +101,7 @@ class TestCheckRoundCompletionIdType:
 class TestClearPuzzleSolversIdType:
     """clear_puzzle_solvers() must accept both int and string puzzle_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
 
@@ -113,7 +113,7 @@ class TestClearPuzzleSolversIdType:
         params = execute_calls[0][0][1]
         assert params == (287,), f"Expected (287,), got {params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
 
@@ -127,7 +127,7 @@ class TestClearPuzzleSolversIdType:
 class TestLogActivityIdType:
     """log_activity() must accept both int and string for puzzle_id and solver_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_ids(self, mock_log):
         conn, cursor = _make_conn()
 
@@ -146,7 +146,7 @@ class TestLogActivityIdType:
         assert isinstance(params[0], int)
         assert isinstance(params[1], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_ids(self, mock_log):
         conn, cursor = _make_conn()
 
@@ -158,11 +158,13 @@ class TestLogActivityIdType:
         assert isinstance(params[0], int)
         assert isinstance(params[1], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_with_timestamp_string_ids(self, mock_log):
         conn, cursor = _make_conn()
 
-        pblib.log_activity("287", "revise", "101", "bigjimmybot", conn, timestamp=1700000000)
+        pblib.log_activity(
+            "287", "revise", "101", "bigjimmybot", conn, timestamp=1700000000
+        )
 
         params = cursor.execute.call_args_list[0][0][1]
         assert params[0] == 287
@@ -174,7 +176,7 @@ class TestLogActivityIdType:
 class TestUpdatePuzzleFieldIdType:
     """update_puzzle_field() must accept both int and string puzzle_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_puzzle_id_direct_field(self, mock_log):
         conn, cursor = _make_conn()
 
@@ -188,7 +190,7 @@ class TestUpdatePuzzleFieldIdType:
         assert params[1] == 287, f"puzzle_id should be int 287, got {params[1]!r}"
         assert isinstance(params[1], int)
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_puzzle_id_solver_assignment(self, mock_log):
         """update_puzzle_field with field='solvers' delegates to assign_solver_to_puzzle."""
         conn, cursor = _make_conn()
@@ -200,8 +202,14 @@ class TestUpdatePuzzleFieldIdType:
         def mock_fetchall():
             sql = str(cursor.execute.call_args_list[-1][0][0])
             if "FOR UPDATE" in sql:
-                return [{"id": 287, "status": "Being worked",
-                         "current_solvers": empty, "solver_history": empty}]
+                return [
+                    {
+                        "id": 287,
+                        "status": "Being worked",
+                        "current_solvers": empty,
+                        "solver_history": empty,
+                    }
+                ]
             return []
 
         cursor.fetchall = mock_fetchall
@@ -210,8 +218,7 @@ class TestUpdatePuzzleFieldIdType:
 
         # Verify the JSON stored has int solver_id
         update_calls = [
-            c for c in cursor.execute.call_args_list
-            if 'SET current_solvers' in str(c)
+            c for c in cursor.execute.call_args_list if "SET current_solvers" in str(c)
         ]
         assert len(update_calls) >= 1
         stored_json = update_calls[0][0][1][0]
@@ -223,25 +230,25 @@ class TestUpdatePuzzleFieldIdType:
 class TestGetSolverByIdFromDbIdType:
     """get_solver_by_id_from_db() must accept both int and string solver_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_solver_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = {"id": 101, "name": "testuser"}
 
         # Need to mock get_last_activity_for_solver since it's called internally
-        with patch.object(pblib, 'get_last_activity_for_solver', return_value=None):
+        with patch.object(pblib, "get_last_activity_for_solver", return_value=None):
             result = pblib.get_solver_by_id_from_db("101", conn)
 
         # Verify the SQL parameter is int
         params = cursor.execute.call_args_list[0][0][1]
         assert params == (101,), f"Expected (101,), got {params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_solver_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = {"id": 101, "name": "testuser"}
 
-        with patch.object(pblib, 'get_last_activity_for_solver', return_value=None):
+        with patch.object(pblib, "get_last_activity_for_solver", return_value=None):
             result = pblib.get_solver_by_id_from_db(101, conn)
 
         params = cursor.execute.call_args_list[0][0][1]
@@ -251,7 +258,7 @@ class TestGetSolverByIdFromDbIdType:
 class TestGetLastActivityForSolverIdType:
     """get_last_activity_for_solver() must accept both int and string solver_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_solver_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None
@@ -261,7 +268,7 @@ class TestGetLastActivityForSolverIdType:
         params = cursor.execute.call_args_list[0][0][1]
         assert params == (101,), f"Expected (101,), got {params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_solver_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None
@@ -275,7 +282,7 @@ class TestGetLastActivityForSolverIdType:
 class TestGetLastSheetActivityForPuzzleIdType:
     """get_last_sheet_activity_for_puzzle() must accept both int and string puzzle_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None
@@ -285,7 +292,7 @@ class TestGetLastSheetActivityForPuzzleIdType:
         params = cursor.execute.call_args_list[0][0][1]
         assert params == (287,), f"Expected (287,), got {params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None
@@ -299,7 +306,7 @@ class TestGetLastSheetActivityForPuzzleIdType:
 class TestGetLastActivityForPuzzleIdType:
     """get_last_activity_for_puzzle() must accept both int and string puzzle_id."""
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_string_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None
@@ -309,7 +316,7 @@ class TestGetLastActivityForPuzzleIdType:
         params = cursor.execute.call_args_list[0][0][1]
         assert params == (287,), f"Expected (287,), got {params}"
 
-    @patch('pblib.debug_log')
+    @patch("pblib.debug_log")
     def test_int_puzzle_id(self, mock_log):
         conn, cursor = _make_conn()
         cursor.fetchone.return_value = None

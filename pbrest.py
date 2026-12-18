@@ -13,27 +13,49 @@ from flask import Flask, g, request, Response
 from flask_restful import Api
 from flask_mysqldb import MySQL
 from pblib import (
-    debug_log, config, configstruct, maybe_refresh_config,
+    debug_log,
+    config,
+    configstruct,
+    maybe_refresh_config,
     configure_flask_mysql,
-    get_solver_by_name_from_db, get_solver_by_id_from_db,
-    get_last_activity_for_puzzle, get_last_sheet_activity_for_puzzle,
-    get_last_activity_for_solver, log_activity,
-    assign_solver_to_puzzle, unassign_solver_from_puzzle,
-    clear_puzzle_solvers, check_round_completion,
-    update_puzzle_field, update_botstat, increment_botstat, sanitize_puzzle_name,
-    email_user_verification, email_temp_password, solver_exists,
-    redact_config, internal_token_valid, secret_config_keys,
+    get_solver_by_name_from_db,
+    get_solver_by_id_from_db,
+    get_last_activity_for_puzzle,
+    get_last_sheet_activity_for_puzzle,
+    get_last_activity_for_solver,
+    log_activity,
+    assign_solver_to_puzzle,
+    unassign_solver_from_puzzle,
+    clear_puzzle_solvers,
+    check_round_completion,
+    update_puzzle_field,
+    update_botstat,
+    increment_botstat,
+    sanitize_puzzle_name,
+    email_user_verification,
+    email_temp_password,
+    solver_exists,
+    redact_config,
+    internal_token_valid,
+    secret_config_keys,
 )
 import pbgooglelib
 from pbgooglelib import (
-    initdrive, create_puzzle_sheet_with_tracking, create_round_folder,
-    delete_puzzle_sheet, try_activate_puzzle_sheet,
-    provision_new_google_user, delete_google_user,
+    initdrive,
+    create_puzzle_sheet_with_tracking,
+    create_round_folder,
+    delete_puzzle_sheet,
+    try_activate_puzzle_sheet,
+    provision_new_google_user,
+    delete_google_user,
 )
 from pbdiscordlib import (
-    chat_create_channel_for_puzzle, chat_announce_round,
-    chat_announce_new, chat_announce_solved,
-    chat_announce_attention, chat_say_something,
+    chat_create_channel_for_puzzle,
+    chat_announce_round,
+    chat_announce_new,
+    chat_announce_solved,
+    chat_announce_attention,
+    chat_say_something,
     chat_announce_move,
 )
 from secrets import token_hex
@@ -129,6 +151,7 @@ if PROMETHEUS_AVAILABLE:
         debug_log(0, f"Failed to initialize Prometheus metrics: {e}")
         PROMETHEUS_AVAILABLE = False
 
+
 # Helper to invalidate cache
 def invalidate_cache_with_stats():
     """Invalidate the /all cache. Stats counting happens inside
@@ -145,10 +168,26 @@ def invalidate_cache_with_stats():
 # Columns of the puzzle_view view (GET /puzzles/<id>/<part>).
 PUZZLE_VIEW_COLUMNS = frozenset(
     {
-        "id", "name", "status", "answer", "roundname", "round_id", "comments",
-        "drive_uri", "chat_channel_name", "chat_channel_id",
-        "chat_channel_link", "drive_id", "puzzle_uri", "ismeta", "solvers",
-        "cursolvers", "xyzloc", "sheetcount", "sheetenabled", "tags",
+        "id",
+        "name",
+        "status",
+        "answer",
+        "roundname",
+        "round_id",
+        "comments",
+        "drive_uri",
+        "chat_channel_name",
+        "chat_channel_id",
+        "chat_channel_link",
+        "drive_id",
+        "puzzle_uri",
+        "ismeta",
+        "solvers",
+        "cursolvers",
+        "xyzloc",
+        "sheetcount",
+        "sheetenabled",
+        "tags",
     }
 )
 
@@ -183,6 +222,7 @@ def admin_token_gated(f):
     lets the request through — so callers missing the token are discovered
     in logs before enforcement locks them out.
     """
+
     @wraps(f)
     def wrapper(*args, **kwargs):
         if not internal_token_valid(request.headers.get("X-PB-Internal-Token")):
@@ -194,8 +234,12 @@ def admin_token_gated(f):
             if str(configstruct.get("ADMIN_TOKEN_ENFORCE", "false")).lower() == "true":
                 debug_log(2, f"admin endpoint REJECTED: {detail}")
                 return {"error": "internal token required"}, 403
-            debug_log(2, f"admin endpoint allowed without token (ADMIN_TOKEN_ENFORCE off): {detail}")
+            debug_log(
+                2,
+                f"admin endpoint allowed without token (ADMIN_TOKEN_ENFORCE off): {detail}",
+            )
         return f(*args, **kwargs)
+
     return wrapper
 
 
@@ -205,7 +249,9 @@ def _unsolve_puzzle(id, mypuzzle, source):
     the answer, which is how an un-solve is asked for (puzzcord's !unsolved
     does exactly that; the web tier allows it for puzztech only)."""
     name = mypuzzle["puzzle"]["name"]
-    debug_log(3, f"Puzzle id {id} name {name} UN-SOLVED: answer cleared, status Being worked")
+    debug_log(
+        3, f"Puzzle id {id} name {name} UN-SOLVED: answer cleared, status Being worked"
+    )
     update_puzzle_part_in_db(id, "answer", None, source)
     update_puzzle_part_in_db(id, "status", "Being worked", source)
     pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
@@ -249,9 +295,14 @@ def _acting_solver_id():
             if row:
                 solver_id = int(row["id"])
             else:
-                debug_log(4, f"X-Remote-User {username!r} is not a solver; activity stays with system")
+                debug_log(
+                    4,
+                    f"X-Remote-User {username!r} is not a solver; activity stays with system",
+                )
         except Exception as e:
-            debug_log(2, f"Could not resolve X-Remote-User {username!r} to a solver: {e}")
+            debug_log(
+                2, f"Could not resolve X-Remote-User {username!r} to a solver: {e}"
+            )
             solver_id = pblib.SYSTEM_SOLVER_ID
     g.pb_acting_solver_id = solver_id
     return solver_id
@@ -313,13 +364,17 @@ def handle_error(e):
 
 _HINT_ACTIVE_STATES = "('queued','ready','submitted')"
 
-_HINT_QUERY = """SELECT h.id, h.puzzle_id, h.solver, h.queue_position,
+_HINT_QUERY = (
+    """SELECT h.id, h.puzzle_id, h.solver, h.queue_position,
                       h.request_text, h.status, h.created_at, h.answered_at,
                       h.submitted_at, p.name AS puzzle_name
                FROM hint h
                LEFT JOIN puzzle p ON h.puzzle_id = p.id
-               WHERE h.status IN """ + _HINT_ACTIVE_STATES + """
+               WHERE h.status IN """
+    + _HINT_ACTIVE_STATES
+    + """
                ORDER BY h.queue_position ASC"""
+)
 
 # Answered hints stay in the table (answering only changes the status), so the
 # history is there to show. Newest first, capped: a hunt has dozens, not thousands.
@@ -343,9 +398,21 @@ def _format_hint_row(row):
         "queue_position": row["queue_position"],
         "request_text": row["request_text"],
         "status": row["status"],
-        "created_at": row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if row["created_at"] else None,
-        "answered_at": row["answered_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if row["answered_at"] else None,
-        "submitted_at": row["submitted_at"].strftime("%Y-%m-%dT%H:%M:%SZ") if row.get("submitted_at") else None,
+        "created_at": (
+            row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
+            if row["created_at"]
+            else None
+        ),
+        "answered_at": (
+            row["answered_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
+            if row["answered_at"]
+            else None
+        ),
+        "submitted_at": (
+            row["submitted_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
+            if row.get("submitted_at")
+            else None
+        ),
     }
 
 
@@ -434,8 +501,7 @@ def _get_lastact_map():
     rows = {}
     try:
         conn, cursor = _read_cursor()
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT a.*
             FROM activity a
             INNER JOIN (
@@ -445,8 +511,7 @@ def _get_lastact_map():
             ) latest ON a.puzzle_id = latest.puzzle_id
                     AND a.time = latest.max_time
             ORDER BY a.id DESC
-            """
-        )
+            """)
         for row in cursor.fetchall():
             pid = row["puzzle_id"]
             # ORDER BY a.id DESC means the first row per puzzle_id is the
@@ -590,20 +655,24 @@ def get_hunt_info():
         for status_name in status_names:
             if status_name in status_metadata:
                 meta = status_metadata[status_name]
-                status_list.append({
-                    "name": status_name,
-                    "emoji": meta.get("emoji", "❓"),
-                    "text": meta.get("text", status_name[0]),
-                    "order": meta.get("order", 50)
-                })
+                status_list.append(
+                    {
+                        "name": status_name,
+                        "emoji": meta.get("emoji", "❓"),
+                        "text": meta.get("text", status_name[0]),
+                        "order": meta.get("order", 50),
+                    }
+                )
             else:
                 # Fallback for statuses without metadata
-                status_list.append({
-                    "name": status_name,
-                    "emoji": "❓",
-                    "text": status_name[0] if status_name else "?",
-                    "order": 50
-                })
+                status_list.append(
+                    {
+                        "name": status_name,
+                        "emoji": "❓",
+                        "text": status_name[0] if status_name else "?",
+                        "order": 50,
+                    }
+                )
 
         # Sort by display order
         status_list.sort(key=lambda x: x["order"])
@@ -988,9 +1057,7 @@ def get_solver_by_name(name):
         if solver is None:
             return {"status": "error", "error": f"Solver '{name}' not found"}, 404
     except Exception as e:
-        raise Exception(
-            f"Exception in fetching solver '{name}' from database: {e}"
-        )
+        raise Exception(f"Exception in fetching solver '{name}' from database: {e}")
 
     debug_log(4, f"fetched solver by name: {name}")
     return {
@@ -1083,7 +1150,9 @@ def _update_single_solver_part(id, part, value, source="puzzleboss"):
             )
             current_puzzle = cursor.fetchone()
             if current_puzzle:
-                unassign_solver_from_puzzle(current_puzzle["id"], id, mysql.connection, source)
+                unassign_solver_from_puzzle(
+                    current_puzzle["id"], id, mysql.connection, source
+                )
 
         debug_log(3, f"solver {id} puzz updated to {value}")
         return value
@@ -1096,9 +1165,7 @@ def _update_single_solver_part(id, part, value, source="puzzleboss"):
         cursor.execute(f"UPDATE solver SET {part} = %s WHERE id = %s", (value, id))
         conn.commit()
     except Exception as e:
-        raise Exception(
-            f"Exception in modifying {part} of solver {id}: {e}"
-        )
+        raise Exception(f"Exception in modifying {part} of solver {id}: {e}")
 
     debug_log(3, f"solver {id} {part} updated in database")
     return value
@@ -1324,9 +1391,11 @@ def get_botstats():
         for row in rows:
             botstats[row["key"]] = {
                 "val": row["val"],
-                "updated": row["updated"].strftime("%Y-%m-%dT%H:%M:%SZ")
-                if row["updated"]
-                else None,
+                "updated": (
+                    row["updated"].strftime("%Y-%m-%dT%H:%M:%SZ")
+                    if row["updated"]
+                    else None
+                ),
             }
     except Exception as e:
         raise Exception(f"Exception fetching botstats from database: {e}")
@@ -1350,7 +1419,9 @@ def put_botstats():
             # Array format: [{"key": "k1", "val": "v1"}, {"key": "k2", "val": "v2"}]
             for item in data:
                 if not isinstance(item, dict) or "key" not in item or "val" not in item:
-                    raise Exception("Each item in array must be an object with 'key' and 'val' properties")
+                    raise Exception(
+                        "Each item in array must be an object with 'key' and 'val' properties"
+                    )
                 stats_to_update.append((item["key"], item["val"]))
         elif isinstance(data, dict):
             # Object/dict format: {"k1": "v1", "k2": "v2"}
@@ -1365,7 +1436,9 @@ def put_botstats():
         debug_log(4, f"Updating {len(stats_to_update)} botstats")
 
     except Exception as e:
-        raise Exception(f"Exception interpreting input data for batch botstat update: {e}")
+        raise Exception(
+            f"Exception interpreting input data for batch botstat update: {e}"
+        )
 
     conn, cursor = _cursor()
 
@@ -1432,9 +1505,11 @@ def get_tags():
                 {
                     "id": row["id"],
                     "name": row["name"],
-                    "created_at": row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
-                    if row["created_at"]
-                    else None,
+                    "created_at": (
+                        row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
+                        if row["created_at"]
+                        else None
+                    ),
                 }
             )
     except Exception as e:
@@ -1459,9 +1534,11 @@ def get_tag(tag):
         tag_data = {
             "id": row["id"],
             "name": row["name"],
-            "created_at": row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
-            if row["created_at"]
-            else None,
+            "created_at": (
+                row["created_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
+                if row["created_at"]
+                else None
+            ),
         }
     except Exception as e:
         raise Exception(f"Exception fetching tag {tag} from database: {e}")
@@ -1596,16 +1673,30 @@ def _run_creation_step(code, step):
     if step == 1:
         round_name = get_round_part(round_id, "name")["round"]["name"]
         debug_log(3, f"Step 1: Validated puzzle {name} for round {round_name}")
-        return {"status": "ok", "step": 1, "message": f"Validated puzzle data for {name}", "round_name": round_name}
+        return {
+            "status": "ok",
+            "step": 1,
+            "message": f"Validated puzzle data for {name}",
+            "round_name": round_name,
+        }
 
     elif step == 2:
         if configstruct.get("SKIP_PUZZCORD") == "true":
-            debug_log(3, f"Step 2: Skipping Discord channel creation (SKIP_PUZZCORD enabled)")
-            return {"status": "ok", "step": 2, "skipped": True, "message": "Discord integration disabled"}
+            debug_log(
+                3, f"Step 2: Skipping Discord channel creation (SKIP_PUZZCORD enabled)"
+            )
+            return {
+                "status": "ok",
+                "step": 2,
+                "skipped": True,
+                "message": "Discord integration disabled",
+            }
 
         round_name = get_round_part(round_id, "name")["round"]["name"]
         drive_uri = f"{configstruct['BIN_URI']}/doc.php?pname={name}"
-        chat_channel = chat_create_channel_for_puzzle(name, round_name, puzzle_uri, drive_uri)
+        chat_channel = chat_create_channel_for_puzzle(
+            name, round_name, puzzle_uri, drive_uri
+        )
         chat_id = chat_channel[0]
         chat_link = chat_channel[1]
 
@@ -1616,12 +1707,25 @@ def _run_creation_step(code, step):
         conn.commit()
 
         debug_log(3, f"Step 2: Created Discord channel for {name}")
-        return {"status": "ok", "step": 2, "message": f"Created Discord channel for {name}", "chat_channel_id": chat_id, "chat_link": chat_link}
+        return {
+            "status": "ok",
+            "step": 2,
+            "message": f"Created Discord channel for {name}",
+            "chat_channel_id": chat_id,
+            "chat_link": chat_link,
+        }
 
     elif step == 3:
         if configstruct.get("SKIP_GOOGLE_API") == "true":
-            debug_log(3, f"Step 3: Skipping Google Sheet creation (SKIP_GOOGLE_API enabled)")
-            return {"status": "ok", "step": 3, "skipped": True, "message": "Google API integration disabled"}
+            debug_log(
+                3, f"Step 3: Skipping Google Sheet creation (SKIP_GOOGLE_API enabled)"
+            )
+            return {
+                "status": "ok",
+                "step": 3,
+                "skipped": True,
+                "message": "Google API integration disabled",
+            }
 
         round_drive_uri = get_round_part(round_id, "drive_uri")["round"]["drive_uri"]
         round_name = get_round_part(round_id, "name")["round"]["name"]
@@ -1630,7 +1734,12 @@ def _run_creation_step(code, step):
 
         drive_id, tracked = create_puzzle_sheet_with_tracking(
             round_drive_id,
-            {"name": name, "roundname": round_name, "puzzle_uri": puzzle_uri, "chat_uri": chat_link},
+            {
+                "name": name,
+                "roundname": round_name,
+                "puzzle_uri": puzzle_uri,
+                "chat_uri": chat_link,
+            },
         )
         drive_uri = f"https://docs.google.com/spreadsheets/d/{drive_id}/edit#gid=1"
 
@@ -1644,24 +1753,52 @@ def _run_creation_step(code, step):
         if tracked:
             increment_botstat(pblib.SHEET_STAT_TEMPLATE_COPIES, conn)
 
-        debug_log(3, f"Step 3: Created Google Sheet for {name}" + (" from the tracked template" if tracked else ""))
-        return {"status": "ok", "step": 3, "message": f"Created Google Sheet for {name}", "drive_id": drive_id,
-                "drive_uri": drive_uri, "tracked": tracked}
+        debug_log(
+            3,
+            f"Step 3: Created Google Sheet for {name}"
+            + (" from the tracked template" if tracked else ""),
+        )
+        return {
+            "status": "ok",
+            "step": 3,
+            "message": f"Created Google Sheet for {name}",
+            "drive_id": drive_id,
+            "drive_uri": drive_uri,
+            "tracked": tracked,
+        }
 
     elif step == 4:
         if configstruct.get("SKIP_GOOGLE_API") == "true":
             debug_log(3, f"Step 4: Skipping sheet tracking (SKIP_GOOGLE_API enabled)")
-            return {"status": "ok", "step": 4, "skipped": True, "message": "Google API integration disabled"}
+            return {
+                "status": "ok",
+                "step": 4,
+                "skipped": True,
+                "message": "Google API integration disabled",
+            }
 
         drive_id = req.get("drive_id", "")
         if not drive_id:
             debug_log(2, f"Step 4: No drive_id found for {name}, skipping activation")
-            return {"status": "ok", "step": 4, "addon_activated": False, "message": f"No Google Sheet to activate for {name}"}
+            return {
+                "status": "ok",
+                "step": 4,
+                "addon_activated": False,
+                "message": f"No Google Sheet to activate for {name}",
+            }
 
         if req.get("addon_activated"):
-            debug_log(3, f"Step 4: Sheet for {name} was copied from the tracked template, no activation needed")
-            return {"status": "ok", "step": 4, "addon_activated": True, "from_template": True,
-                    "message": f"Sheet tracking enabled for {name} (tracked template)"}
+            debug_log(
+                3,
+                f"Step 4: Sheet for {name} was copied from the tracked template, no activation needed",
+            )
+            return {
+                "status": "ok",
+                "step": 4,
+                "addon_activated": True,
+                "from_template": True,
+                "message": f"Sheet tracking enabled for {name} (tracked template)",
+            }
 
         addon_activated = False
         try:
@@ -1669,9 +1806,15 @@ def _run_creation_step(code, step):
             pblib.record_sheet_activation_stats(result, conn)
             addon_activated = result["status"] == pbgooglelib.ACTIVATION_ACTIVATED
             if not addon_activated:
-                debug_log(2, f"Step 4: Apps Script activation for {name} ended {result['status']}: {result['error']}")
+                debug_log(
+                    2,
+                    f"Step 4: Apps Script activation for {name} ended {result['status']}: {result['error']}",
+                )
         except Exception as ae:
-            debug_log(2, f"Step 4: Apps Script activation failed for {name}, bigjimmy will fall back: {ae}")
+            debug_log(
+                2,
+                f"Step 4: Apps Script activation failed for {name}, bigjimmy will fall back: {ae}",
+            )
 
         if addon_activated:
             cursor.execute(
@@ -1680,12 +1823,25 @@ def _run_creation_step(code, step):
             )
             conn.commit()
             debug_log(3, f"Step 4: Sheet tracking enabled for {name}")
-            return {"status": "ok", "step": 4, "addon_activated": True, "message": f"Sheet tracking enabled for {name}"}
+            return {
+                "status": "ok",
+                "step": 4,
+                "addon_activated": True,
+                "message": f"Sheet tracking enabled for {name}",
+            }
         else:
             increment_botstat(pblib.SHEET_STAT_FALLBACKS, conn)
-            debug_log(2, f"Step 4: Sheet tracking activation failed for {name}, bigjimmy will use legacy tracking "
-                      "and retry the activation")
-            return {"status": "ok", "step": 4, "addon_activated": False, "message": f"Sheet tracking activation failed for {name} — will use legacy tracking"}
+            debug_log(
+                2,
+                f"Step 4: Sheet tracking activation failed for {name}, bigjimmy will use legacy tracking "
+                "and retry the activation",
+            )
+            return {
+                "status": "ok",
+                "step": 4,
+                "addon_activated": False,
+                "message": f"Sheet tracking activation failed for {name} — will use legacy tracking",
+            }
 
     elif step == 5:
         chat_id = req.get("chat_channel_id", "")
@@ -1701,7 +1857,18 @@ def _run_creation_step(code, step):
             (name, puzzle_uri, round_id, chat_channel_id, chat_channel_link, chat_channel_name, drive_id, drive_uri, ismeta, sheetenabled)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            (name, puzzle_uri, round_id, chat_id, chat_link, name, drive_id, drive_uri, ismeta, sheetenabled),
+            (
+                name,
+                puzzle_uri,
+                round_id,
+                chat_id,
+                chat_link,
+                name,
+                drive_id,
+                drive_uri,
+                ismeta,
+                sheetenabled,
+            ),
         )
         conn.commit()
 
@@ -1713,8 +1880,16 @@ def _run_creation_step(code, step):
         if ismeta:
             check_round_completion(round_id, conn)
 
-        debug_log(3, f"Step 5: Inserted puzzle {name} into database with ID {myid} (sheetenabled={sheetenabled})")
-        return {"status": "ok", "step": 5, "message": f"Inserted puzzle {name} into database", "puzzle_id": myid}
+        debug_log(
+            3,
+            f"Step 5: Inserted puzzle {name} into database with ID {myid} (sheetenabled={sheetenabled})",
+        )
+        return {
+            "status": "ok",
+            "step": 5,
+            "message": f"Inserted puzzle {name} into database",
+            "puzzle_id": myid,
+        }
 
     elif step == 6:
         cursor.execute("SELECT id FROM puzzle WHERE name = %s", (name,))
@@ -1724,21 +1899,33 @@ def _run_creation_step(code, step):
         myid = puzzle["id"]
 
         if is_speculative:
-            cursor.execute("UPDATE puzzle SET status = 'Speculative' WHERE id = %s", (myid,))
+            cursor.execute(
+                "UPDATE puzzle SET status = 'Speculative' WHERE id = %s", (myid,)
+            )
             conn.commit()
             debug_log(3, f"Set puzzle {name} status to Speculative")
 
         try:
             chat_announce_new(name)
         except Exception as e:
-            debug_log(2, f"Step 6: Discord announcement failed for {name}, continuing: {e}")
+            debug_log(
+                2, f"Step 6: Discord announcement failed for {name}, continuing: {e}"
+            )
         invalidate_cache_with_stats()
 
         cursor.execute("DELETE FROM temp_puzzle_creation WHERE code = %s", (code,))
         conn.commit()
 
-        debug_log(3, f"Step 6: Finalized puzzle {name} (ID {myid}) - announced and cleaned up")
-        return {"status": "ok", "step": 6, "message": f"Puzzle {name} creation complete!", "puzzle_id": myid, "is_speculative": is_speculative}
+        debug_log(
+            3, f"Step 6: Finalized puzzle {name} (ID {myid}) - announced and cleaned up"
+        )
+        return {
+            "status": "ok",
+            "step": 6,
+            "message": f"Puzzle {name} creation complete!",
+            "puzzle_id": myid,
+            "is_speculative": is_speculative,
+        }
 
     else:
         raise Exception(f"Invalid step: {step}. Must be 1-6")
@@ -1754,7 +1941,9 @@ def create_puzzle():
     debug_log(4, "start")
     try:
         puzzle_data = request.get_json()
-        debug_log(5, f"Incoming puzzle creation payload: {json.dumps(puzzle_data, indent=2)}")
+        debug_log(
+            5, f"Incoming puzzle creation payload: {json.dumps(puzzle_data, indent=2)}"
+        )
         if not puzzle_data or "puzzle" not in puzzle_data:
             return {"status": "error", "error": "Invalid JSON POST structure"}, 400
 
@@ -1768,7 +1957,10 @@ def create_puzzle():
         raise Exception("failed due to invalid JSON POST structure or empty POST")
 
     if not _valid_puzzle_uri(puzzle_uri):
-        return {"status": "error", "error": "puzzle_uri must start with http:// or https://"}, 400
+        return {
+            "status": "error",
+            "error": "puzzle_uri must start with http:// or https://",
+        }, 400
 
     # Check for duplicate
     conn, cursor = _cursor()
@@ -1803,7 +1995,10 @@ def create_puzzle():
             pass
         raise
 
-    debug_log(3, f"puzzle {name} added to system fully (chat room, spreadsheet, database, etc.)!")
+    debug_log(
+        3,
+        f"puzzle {name} added to system fully (chat room, spreadsheet, database, etc.)!",
+    )
 
     return {
         "status": "ok",
@@ -1818,7 +2013,9 @@ def create_puzzle():
 
 
 @app.route("/puzzles/stepwise", endpoint="post_puzzles_stepwise", methods=["POST"])
-@swag_from("swag/postpuzzlestepwise.yaml", endpoint="post_puzzles_stepwise", methods=["POST"])
+@swag_from(
+    "swag/postpuzzlestepwise.yaml", endpoint="post_puzzles_stepwise", methods=["POST"]
+)
 def create_puzzle_stepwise():
     """
     Initiates step-by-step puzzle creation process.
@@ -1827,7 +2024,10 @@ def create_puzzle_stepwise():
     debug_log(4, "start stepwise puzzle creation")
     try:
         puzzle_data = request.get_json()
-        debug_log(5, f"Incoming stepwise puzzle creation payload: {json.dumps(puzzle_data, indent=2)}")
+        debug_log(
+            5,
+            f"Incoming stepwise puzzle creation payload: {json.dumps(puzzle_data, indent=2)}",
+        )
         if not puzzle_data or "puzzle" not in puzzle_data:
             return {"status": "error", "error": "Invalid JSON POST structure"}, 400
 
@@ -1839,13 +2039,22 @@ def create_puzzle_stepwise():
         is_speculative = puzzle.get("is_speculative", False)
         debug_log(5, f"stepwise request data is - {puzzle}")
     except TypeError:
-        return {"status": "error", "error": "Invalid JSON POST structure or empty POST"}, 400
+        return {
+            "status": "error",
+            "error": "Invalid JSON POST structure or empty POST",
+        }, 400
 
     if not name or not round_id or not puzzle_uri:
-        return {"status": "error", "error": "Missing required fields: name, round_id, puzzle_uri"}, 400
+        return {
+            "status": "error",
+            "error": "Missing required fields: name, round_id, puzzle_uri",
+        }, 400
 
     if not _valid_puzzle_uri(puzzle_uri):
-        return {"status": "error", "error": "puzzle_uri must start with http:// or https://"}, 400
+        return {
+            "status": "error",
+            "error": "puzzle_uri must start with http:// or https://",
+        }, 400
 
     # Check for duplicate
     try:
@@ -1853,10 +2062,16 @@ def create_puzzle_stepwise():
         cursor.execute("SELECT id FROM puzzle WHERE name = %s LIMIT 1", (name,))
         existing_puzzle = cursor.fetchone()
     except Exception as e:
-        return {"status": "error", "error": f"Database error checking for duplicate: {e}"}, 500
+        return {
+            "status": "error",
+            "error": f"Database error checking for duplicate: {e}",
+        }, 500
 
     if existing_puzzle:
-        return {"status": "error", "error": f"Duplicate puzzle name {name} detected"}, 400
+        return {
+            "status": "error",
+            "error": f"Duplicate puzzle name {name} detected",
+        }, 400
 
     # Validate round exists
     try:
@@ -1881,7 +2096,10 @@ def create_puzzle_stepwise():
         conn.commit()
     except Exception as e:
         debug_log(1, f"Failed to store puzzle creation request: {e}")
-        return {"status": "error", "error": f"Failed to store puzzle creation request: {e}"}, 500
+        return {
+            "status": "error",
+            "error": f"Failed to store puzzle creation request: {e}",
+        }, 500
 
     debug_log(3, f"Stepwise puzzle creation request stored with code {code}")
 
@@ -1901,7 +2119,9 @@ def _cleanup_temp_creation(code):
         conn.commit()
         debug_log(3, f"Cleaned up temp_puzzle_creation for code {code}")
     except Exception as cleanup_err:
-        debug_log(2, f"Failed to clean up temp_puzzle_creation for code {code}: {cleanup_err}")
+        debug_log(
+            2, f"Failed to clean up temp_puzzle_creation for code {code}: {cleanup_err}"
+        )
 
 
 @app.route("/createpuzzle/<code>", endpoint="get_createpuzzle", methods=["GET"])
@@ -1960,16 +2180,14 @@ def activate_all_sheets():
 
     try:
         conn, cursor = _cursor()
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT id, name, drive_id FROM puzzle
             WHERE sheetenabled = 0
               AND status <> 'Solved'
               AND drive_id IS NOT NULL
               AND drive_id <> ''
             ORDER BY id DESC
-            """
-        )
+            """)
         puzzles = cursor.fetchall()
     except Exception as e:
         debug_log(1, f"activate_all_sheets error: {e}")
@@ -1994,7 +2212,10 @@ def activate_all_sheets():
     started = time.monotonic()
 
     for index, puzzle in enumerate(puzzles):
-        if rate_limited or time.monotonic() - started >= ACTIVATE_ALL_TIME_BUDGET_SECONDS:
+        if (
+            rate_limited
+            or time.monotonic() - started >= ACTIVATE_ALL_TIME_BUDGET_SECONDS
+        ):
             remaining_names = [p["name"] for p in puzzles[index:]]
             break
         try:
@@ -2025,13 +2246,22 @@ def activate_all_sheets():
             debug_log(2, f"activate_all: error activating {puzzle['name']}: {e}")
 
     remaining = len(remaining_names)
-    debug_log(3, f"activate_all_sheets: {activated} activated, {failed} failed, {remaining} not attempted "
-              f"out of {len(puzzles)} total (rate_limited={rate_limited})")
+    debug_log(
+        3,
+        f"activate_all_sheets: {activated} activated, {failed} failed, {remaining} not attempted "
+        f"out of {len(puzzles)} total (rate_limited={rate_limited})",
+    )
 
     message = f"Activated {activated}/{len(puzzles)} sheets"
     if remaining:
-        reason = "Google is rate-limiting script creation" if rate_limited else "time budget used"
-        message += f"; {remaining} not attempted ({reason}), bigjimmy will keep retrying them"
+        reason = (
+            "Google is rate-limiting script creation"
+            if rate_limited
+            else "time budget used"
+        )
+        message += (
+            f"; {remaining} not attempted ({reason}), bigjimmy will keep retrying them"
+        )
 
     return {
         "status": "ok",
@@ -2062,7 +2292,9 @@ def _store_config_value(cursor, key, value):
 
 
 @app.route("/google/sheet_template", endpoint="post_sheet_template", methods=["POST"])
-@swag_from("swag/postsheettemplate.yaml", endpoint="post_sheet_template", methods=["POST"])
+@swag_from(
+    "swag/postsheettemplate.yaml", endpoint="post_sheet_template", methods=["POST"]
+)
 @admin_token_gated
 def post_sheet_template():
     """Build or refresh the tracked puzzle-sheet template.
@@ -2076,19 +2308,27 @@ def post_sheet_template():
     """
     debug_log(4, "start")
     if configstruct.get("SKIP_GOOGLE_API", "false") == "true":
-        return {"status": "error", "error": "Google API integration is disabled (SKIP_GOOGLE_API)"}, 400
+        return {
+            "status": "error",
+            "error": "Google API integration is disabled (SKIP_GOOGLE_API)",
+        }, 400
 
     data = request.get_json(silent=True) or {}
     rebuild = data.get("rebuild") is True
 
     try:
         template_id = pbgooglelib.tracked_template_id()
-        script_id = str(configstruct.get(SHEET_TEMPLATE_SCRIPT_CONFIG_KEY, "") or "").strip()
+        script_id = str(
+            configstruct.get(SHEET_TEMPLATE_SCRIPT_CONFIG_KEY, "") or ""
+        ).strip()
 
         if template_id and script_id and not rebuild:
             result = pbgooglelib.refresh_sheet_template_script(script_id)
             if result["status"] == pbgooglelib.ACTIVATION_ACTIVATED:
-                debug_log(2, f"Tracked sheet template {template_id} refreshed with current script code")
+                debug_log(
+                    2,
+                    f"Tracked sheet template {template_id} refreshed with current script code",
+                )
                 return {
                     "status": "ok",
                     "action": "refreshed",
@@ -2096,20 +2336,33 @@ def post_sheet_template():
                     "script_id": str(script_id),
                 }
             if result["status"] == pbgooglelib.ACTIVATION_RATE_LIMITED:
-                return {"status": "error", "error": f"Google is rate-limiting Apps Script calls, try again later: {result['error']}"}, 429
-            debug_log(2, f"Could not refresh template script {script_id} ({result['error']}); building a new template")
+                return {
+                    "status": "error",
+                    "error": f"Google is rate-limiting Apps Script calls, try again later: {result['error']}",
+                }, 429
+            debug_log(
+                2,
+                f"Could not refresh template script {script_id} ({result['error']}); building a new template",
+            )
 
         result = pbgooglelib.build_sheet_template()
         if result["status"] != pbgooglelib.ACTIVATION_ACTIVATED:
             if result.get("rate_limited_hits"):
-                increment_botstat(pblib.SHEET_STAT_RATE_LIMITED, mysql.connection, result["rate_limited_hits"])
+                increment_botstat(
+                    pblib.SHEET_STAT_RATE_LIMITED,
+                    mysql.connection,
+                    result["rate_limited_hits"],
+                )
             if result["status"] == pbgooglelib.ACTIVATION_RATE_LIMITED:
                 return {
                     "status": "error",
                     "error": "Google is refusing to create Apps Script projects for this user right now "
-                             f"(per-user quota); try again later: {result['error']}",
+                    f"(per-user quota); try again later: {result['error']}",
                 }, 429
-            return {"status": "error", "error": f"Building the sheet template failed: {result['error']}"}, 500
+            return {
+                "status": "error",
+                "error": f"Building the sheet template failed: {result['error']}",
+            }, 500
 
         new_template_id = str(result["template_id"])
         new_script_id = str(result["script_id"])
@@ -2117,8 +2370,11 @@ def post_sheet_template():
         _store_config_value(cursor, SHEET_TEMPLATE_CONFIG_KEY, new_template_id)
         _store_config_value(cursor, SHEET_TEMPLATE_SCRIPT_CONFIG_KEY, new_script_id)
         conn.commit()
-        debug_log(2, f"Tracked sheet template built and stored: {new_template_id} (script {new_script_id}); "
-                  f"previous template: {template_id or 'none'}")
+        debug_log(
+            2,
+            f"Tracked sheet template built and stored: {new_template_id} (script {new_script_id}); "
+            f"previous template: {template_id or 'none'}",
+        )
         return {
             "status": "ok",
             "action": "built",
@@ -2128,7 +2384,10 @@ def post_sheet_template():
         }
     except Exception as e:
         debug_log(1, f"Sheet template build/refresh failed: {e}")
-        return {"status": "error", "error": f"Sheet template build/refresh failed: {e}"}, 500
+        return {
+            "status": "error",
+            "error": f"Sheet template build/refresh failed: {e}",
+        }, 500
 
 
 @app.route("/rounds", endpoint="post_rounds", methods=["POST"])
@@ -2153,7 +2412,9 @@ def create_round():
         cursor.execute("SELECT id FROM round WHERE name = %s LIMIT 1", (roundname,))
         existing_round = cursor.fetchone()
     except Exception as e:
-        raise Exception("Exception checking database for duplicate round before insert") from e
+        raise Exception(
+            "Exception checking database for duplicate round before insert"
+        ) from e
 
     if existing_round:
         raise Exception(f"Duplicate round name {roundname} detected")
@@ -2176,9 +2437,7 @@ def create_round():
     )
     conn.commit()
 
-    debug_log(
-        3, f"round {roundname} added to database! drive_uri: {round_drive_uri}"
-    )
+    debug_log(3, f"round {roundname} added to database! drive_uri: {round_drive_uri}")
 
     # Invalidate /allcached since new round was created
     invalidate_cache_with_stats()
@@ -2239,9 +2498,7 @@ def _update_single_round_part(id, part, value):
         cursor.execute(f"UPDATE round SET {part} = %s WHERE id = %s", (value, id))
         conn.commit()
     except Exception as e:
-        raise Exception(
-            f"Exception in modifying {part} of round {id}: {e}"
-        )
+        raise Exception(f"Exception in modifying {part} of round {id}: {e}")
 
     debug_log(3, f"round {id} {part} updated to {value}")
     return value
@@ -2363,9 +2620,7 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
                 )
         elif value == "Solved":
             if mypuzzle["puzzle"]["status"] == "Solved":
-                raise Exception(
-                    f"Puzzle {id} is already solved! Refusing to re-solve."
-                )
+                raise Exception(f"Puzzle {id} is already solved! Refusing to re-solve.")
             # Don't mark puzzle as solved if there is no answer filled in
             if not mypuzzle["puzzle"]["answer"]:
                 raise Exception(
@@ -2377,26 +2632,36 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
                     f"Puzzle id {id} name {mypuzzle['puzzle']['name']} has been Solved!!!",
                 )
                 clear_puzzle_solvers(id, mysql.connection)
-                update_puzzle_part_in_db(id, "xyzloc", "", source)  # Clear location on solve
+                update_puzzle_part_in_db(
+                    id, "xyzloc", "", source
+                )  # Clear location on solve
                 update_puzzle_part_in_db(id, part, value, source)
 
                 # Check if this is a meta puzzle and if all metas in the round are solved
                 if mypuzzle["puzzle"]["ismeta"]:
-                    check_round_completion(mypuzzle["puzzle"]["round_id"], mysql.connection)
+                    check_round_completion(
+                        mypuzzle["puzzle"]["round_id"], mysql.connection
+                    )
 
                 # Announce last: best-effort Discord I/O must not undo or
                 # block the already-committed solve.
                 try:
                     chat_announce_solved(mypuzzle["puzzle"]["name"])
                 except Exception as e:
-                    debug_log(2, f"Discord solve announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}")
+                    debug_log(
+                        2,
+                        f"Discord solve announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}",
+                    )
         elif value in ("Needs eyes", "Critical", "WTF"):
             # These statuses trigger an attention announcement (best-effort)
             update_puzzle_part_in_db(id, part, value, source)
             try:
                 chat_announce_attention(mypuzzle["puzzle"]["name"])
             except Exception as e:
-                debug_log(2, f"Discord attention announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}")
+                debug_log(
+                    2,
+                    f"Discord attention announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}",
+                )
         else:
             # All other valid statuses (Being worked, Unnecessary, Under control, Waiting for HQ, Grind, etc.)
             # Activity logging handled by update_puzzle_field() for all non-Solved status changes
@@ -2428,16 +2693,27 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
         if (value == "" or value is None) and mypuzzle["puzzle"]["status"] == "Solved":
             _unsolve_puzzle(id, mypuzzle, source)
             value = None
-        elif value != "" and value is not None and mypuzzle["puzzle"]["status"] == "Solved":
+        elif (
+            value != ""
+            and value is not None
+            and mypuzzle["puzzle"]["status"] == "Solved"
+        ):
             # Already solved: this is the same answer entered again, or a
             # correction. Neither is a new solve, so nothing is announced.
             value = value.upper()
             if value == (mypuzzle["puzzle"]["answer"] or ""):
-                debug_log(3, f"Puzzle id {id} already solved with this answer; nothing to do")
+                debug_log(
+                    3, f"Puzzle id {id} already solved with this answer; nothing to do"
+                )
             else:
                 update_puzzle_part_in_db(id, part, value, source)
-                pblib.log_activity(id, "change", _acting_solver_id(), source, mysql.connection)
-                debug_log(3, f"Puzzle id {id} name {mypuzzle['puzzle']['name']}: answer corrected to {value}")
+                pblib.log_activity(
+                    id, "change", _acting_solver_id(), source, mysql.connection
+                )
+                debug_log(
+                    3,
+                    f"Puzzle id {id} name {mypuzzle['puzzle']['name']}: answer corrected to {value}",
+                )
         elif value != "" and value is not None:
             # Mark puzzle as solved automatically when answer is filled in
             update_puzzle_part_in_db(id, "status", "Solved", source)
@@ -2448,9 +2724,13 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
                 f"Puzzle id {id} name {mypuzzle['puzzle']['name']} has been Solved!!!",
             )
             clear_puzzle_solvers(id, mysql.connection)
-            update_puzzle_part_in_db(id, "xyzloc", "", source)  # Clear location on solve
+            update_puzzle_part_in_db(
+                id, "xyzloc", "", source
+            )  # Clear location on solve
 
-            pblib.log_activity(id, "solve", _acting_solver_id(), source, mysql.connection)
+            pblib.log_activity(
+                id, "solve", _acting_solver_id(), source, mysql.connection
+            )
 
             # Check if this is a meta puzzle and if all metas in the round are solved
             if mypuzzle["puzzle"]["ismeta"]:
@@ -2461,7 +2741,10 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
             try:
                 chat_announce_solved(mypuzzle["puzzle"]["name"])
             except Exception as e:
-                debug_log(2, f"Discord solve announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}")
+                debug_log(
+                    2,
+                    f"Discord solve announcement failed for {mypuzzle['puzzle']['name']}, continuing: {e}",
+                )
 
     elif part == "comments":
         update_puzzle_part_in_db(id, part, value, source)
@@ -2583,7 +2866,9 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
         row = cursor.fetchone()
         current_tags = json.loads(row["tags"]) if row["tags"] else []
 
-        tag_changed = (tag_id not in current_tags) if adding else (tag_id in current_tags)
+        tag_changed = (
+            (tag_id not in current_tags) if adding else (tag_id in current_tags)
+        )
         if tag_changed:
             if adding:
                 current_tags.append(tag_id)
@@ -2607,7 +2892,9 @@ def _update_single_puzzle_part(id, part, value, mypuzzle, source="puzzleboss"):
         # Log tag change to activity table (the acting solver, else system)
         # Use 'comment' type so it doesn't affect lastsheetact (which tracks 'revise' only)
         if tag_changed:
-            pblib.log_activity(id, "comment", _acting_solver_id(), source, mysql.connection)
+            pblib.log_activity(
+                id, "comment", _acting_solver_id(), source, mysql.connection
+            )
             # Tags appear in puzzle_view and the UI filters on them, so a tag
             # change is structural for the /all blob — invalidate (this handler
             # updates puzzle.tags directly, bypassing update_puzzle_field's
@@ -2735,7 +3022,9 @@ def new_account():
         username = data["username"]
         fullname = data["fullname"]
         email = data["email"]
-        debug_log(5, f"request data: username={username} fullname={fullname} email={email}")
+        debug_log(
+            5, f"request data: username={username} fullname={fullname} email={email}"
+        )
     except TypeError:
         raise Exception("failed due to invalid JSON POST structure or empty POST")
     except KeyError:
@@ -2829,16 +3118,29 @@ def _provision_google_account_and_notify(code, username, firstname, lastname, em
     if this code provisioned within the last PROVISION_COOLDOWN_MINUTES and
     nothing was done).
     """
-    result = {"message": "", "reissued": False, "temp_password": None, "email_error": None, "cooldown": False}
+    result = {
+        "message": "",
+        "reissued": False,
+        "temp_password": None,
+        "email_error": None,
+        "cooldown": False,
+    }
 
     if not _claim_provisioning_slot(code):
-        debug_log(3, f"User {username}: Google provisioning requested again within cooldown; not reissuing")
-        result["message"] = "Google account set up moments ago; check your email for the one-time password"
+        debug_log(
+            3,
+            f"User {username}: Google provisioning requested again within cooldown; not reissuing",
+        )
+        result["message"] = (
+            "Google account set up moments ago; check your email for the one-time password"
+        )
         result["cooldown"] = True
         return result
 
     try:
-        status, temp_password, message = provision_new_google_user(username, firstname, lastname, email)
+        status, temp_password, message = provision_new_google_user(
+            username, firstname, lastname, email
+        )
     except Exception:
         _release_provisioning_slot(code)
         raise
@@ -2847,7 +3149,9 @@ def _provision_google_account_and_notify(code, username, firstname, lastname, em
         raise Exception(f"Failed to create Google account: {message}")
 
     if status == "already_active":
-        debug_log(4, f"User {username}: Google account already fully set up; nothing to do")
+        debug_log(
+            4, f"User {username}: Google account already fully set up; nothing to do"
+        )
         result["message"] = "Google account already set up"
         return result
 
@@ -2867,7 +3171,9 @@ def _provision_google_account_and_notify(code, username, firstname, lastname, em
     else:
         debug_log(4, f"User {username}: Google account {status}; temp password emailed")
 
-    result["message"] = "Google account password reissued" if reissued else "Google account created"
+    result["message"] = (
+        "Google account password reissued" if reissued else "Google account created"
+    )
     result["reissued"] = reissued
     result["temp_password"] = temp_password
     return result
@@ -2907,10 +3213,13 @@ def finish_account(code):
         username = newuser["username"]
         fullname = newuser["fullname"]
         email = newuser["email"]
-        debug_log(5, f"newuser lookup: username={username} fullname={fullname} email={email}")
+        debug_log(
+            5, f"newuser lookup: username={username} fullname={fullname} email={email}"
+        )
 
         # Check code expiration (48 hours)
         import datetime
+
         created_at = newuser["created_at"]
         if isinstance(created_at, str):
             created_at = datetime.datetime.fromisoformat(created_at)
@@ -2933,13 +3242,13 @@ def finish_account(code):
 
     # If no step specified, run all steps (backward compatible)
     if step is None:
-        debug_log(
-            4, f"User {username}: Running all steps at once (no step parameter)"
-        )
+        debug_log(4, f"User {username}: Running all steps at once (no step parameter)")
         if configstruct.get("SKIP_GOOGLE_API") != "true":
             # Legacy all-at-once path: the emailed copy is the only way the
             # temp password reaches the user, so surface a mail failure.
-            provision = _provision_google_account_and_notify(code, username, firstname, lastname, email)
+            provision = _provision_google_account_and_notify(
+                code, username, firstname, lastname, email
+            )
             if provision["email_error"]:
                 raise Exception(
                     f"Google account created but the one-time password email failed: {provision['email_error']}"
@@ -2971,12 +3280,20 @@ def finish_account(code):
     # Step 2: Create Google Workspace account
     if step == "2":
         if configstruct.get("SKIP_GOOGLE_API") == "true":
-            debug_log(3, f"User {username}: Step 2 - Skipping Google account (SKIP_GOOGLE_API enabled)")
-            return {"status": "ok", "step": 2, "message": "Google account creation skipped", "skipped": True}
-        debug_log(
-            4, f"User {username}: Step 2 - Creating new Google Workspace account"
+            debug_log(
+                3,
+                f"User {username}: Step 2 - Skipping Google account (SKIP_GOOGLE_API enabled)",
+            )
+            return {
+                "status": "ok",
+                "step": 2,
+                "message": "Google account creation skipped",
+                "skipped": True,
+            }
+        debug_log(4, f"User {username}: Step 2 - Creating new Google Workspace account")
+        provision = _provision_google_account_and_notify(
+            code, username, firstname, lastname, email
         )
-        provision = _provision_google_account_and_notify(code, username, firstname, lastname, email)
         debug_log(4, f"User {username}: Step 2 - {provision['message']}")
         response = {
             "status": "ok",
@@ -3020,9 +3337,7 @@ def finish_account(code):
             (username, f"{firstname} {lastname}"),
         )
         conn.commit()
-        debug_log(
-            4, f"User {username}: Step 3 - Added to solver database successfully"
-        )
+        debug_log(4, f"User {username}: Step 3 - Added to solver database successfully")
         return {"status": "ok", "step": 3, "message": "Added to solver database"}
 
     # Step 4: Cleanup
@@ -3082,7 +3397,9 @@ def get_new_users():
     return {"status": "ok", "newusers": rows}
 
 
-@app.route("/newusers/<int:new_user_id>", endpoint="delete_new_user", methods=["DELETE"])
+@app.route(
+    "/newusers/<int:new_user_id>", endpoint="delete_new_user", methods=["DELETE"]
+)
 @swag_from("swag/deletenewuser.yaml", endpoint="delete_new_user", methods=["DELETE"])
 @admin_token_gated
 def delete_new_user(new_user_id):
@@ -3128,6 +3445,7 @@ def get_google_users():
 
     try:
         from googleapiclient.discovery import build
+
         pbgooglelib.initadmin()
         userservice = build("admin", "directory_v1", credentials=pbgooglelib.admincreds)
         domain = configstruct["DOMAINNAME"]
@@ -3135,30 +3453,38 @@ def get_google_users():
         users = []
         page_token = None
         while True:
-            results = userservice.users().list(
-                domain=domain,
-                maxResults=500,
-                pageToken=page_token,
-                projection="full",
-            ).execute()
+            results = (
+                userservice.users()
+                .list(
+                    domain=domain,
+                    maxResults=500,
+                    pageToken=page_token,
+                    projection="full",
+                )
+                .execute()
+            )
 
             for user in results.get("users", []):
                 primary = user.get("primaryEmail", "")
-                username = primary.split("@")[0].lower() if "@" in primary else primary.lower()
+                username = (
+                    primary.split("@")[0].lower() if "@" in primary else primary.lower()
+                )
                 name = user.get("name", {})
-                users.append({
-                    "username": username,
-                    "primaryEmail": primary,
-                    "givenName": name.get("givenName", ""),
-                    "familyName": name.get("familyName", ""),
-                    "fullName": name.get("fullName", ""),
-                    "recoveryEmail": user.get("recoveryEmail", ""),
-                    "suspended": user.get("suspended", False),
-                    "creationTime": user.get("creationTime", ""),
-                    "lastLoginTime": user.get("lastLoginTime", ""),
-                    "isAdmin": user.get("isAdmin", False),
-                    "orgUnitPath": user.get("orgUnitPath", ""),
-                })
+                users.append(
+                    {
+                        "username": username,
+                        "primaryEmail": primary,
+                        "givenName": name.get("givenName", ""),
+                        "familyName": name.get("familyName", ""),
+                        "fullName": name.get("fullName", ""),
+                        "recoveryEmail": user.get("recoveryEmail", ""),
+                        "suspended": user.get("suspended", False),
+                        "creationTime": user.get("creationTime", ""),
+                        "lastLoginTime": user.get("lastLoginTime", ""),
+                        "isAdmin": user.get("isAdmin", False),
+                        "orgUnitPath": user.get("orgUnitPath", ""),
+                    }
+                )
 
             page_token = results.get("nextPageToken")
             if not page_token:
@@ -3433,11 +3759,13 @@ def list_backups():
                 base = filename[: -len(".gz")]
                 if base not in DOWNLOADABLE_BACKUP_FILES:
                     continue
-                sets.setdefault(timestamp, []).append({
-                    "name": base,
-                    "compressed_bytes": obj["Size"],
-                    "last_modified": obj["LastModified"].isoformat(),
-                })
+                sets.setdefault(timestamp, []).append(
+                    {
+                        "name": base,
+                        "compressed_bytes": obj["Size"],
+                        "last_modified": obj["LastModified"].isoformat(),
+                    }
+                )
     except Exception as e:
         debug_log(1, f"Failed to list hunt archives: {e}")
         return {"status": "error", "error": f"Could not list backups: {e}"}, 500
@@ -3505,6 +3833,7 @@ def force_cache_flush():
 def list_migrations():
     """List all available data migrations."""
     from migrations import get_all_migrations
+
     return {"status": "ok", "migrations": get_all_migrations()}
 
 
@@ -3514,6 +3843,7 @@ def list_migrations():
 def run_migration(name):
     """Run a named data migration."""
     from migrations import run_migration as _run
+
     debug_log(3, f"Running migration: {name}")
     try:
         success, message = _run(name, mysql.connection)
@@ -3536,51 +3866,43 @@ def get_all_activities():
         conn, cursor = _read_cursor()
 
         # Get activity counts by type and source
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT type, source, COUNT(*) as count
             FROM activity
             GROUP BY type, source
-            """
-        )
+            """)
         activities = cursor.fetchall()
 
         # Get puzzle solve timing information
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT
                 COUNT(DISTINCT a1.puzzle_id) as total_solves,
                 SUM(TIMESTAMPDIFF(SECOND, a2.time, a1.time)) as total_solve_time
             FROM activity a1
             JOIN activity a2 ON a1.puzzle_id = a2.puzzle_id AND a2.type = 'create'
             WHERE a1.type = 'solve'
-            """
-        )
+            """)
         solve_timing = cursor.fetchone()
 
         # Get open puzzles timing information
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT
                 COUNT(DISTINCT p.id) as total_open,
                 SUM(TIMESTAMPDIFF(SECOND, a.time, NOW())) as total_open_time
             FROM puzzle p
             JOIN activity a ON p.id = a.puzzle_id AND a.type = 'create'
             WHERE p.status != 'Solved' AND p.status != '[hidden]'
-            """
-        )
+            """)
         open_timing = cursor.fetchone()
 
         # Get time since last solve
-        cursor.execute(
-            """
+        cursor.execute("""
             SELECT TIMESTAMPDIFF(SECOND, time, NOW()) as seconds_since_last_solve
             FROM activity
             WHERE type = 'solve'
             ORDER BY time DESC
             LIMIT 1
-            """
-        )
+            """)
         last_solve = cursor.fetchone()
 
         cursor.close()
@@ -3595,20 +3917,20 @@ def get_all_activities():
             activity_counts[t][s] = row["count"]
 
         return {
-                "status": "ok",
-                "activity": activity_counts,
-                "puzzle_solves_timer": {
-                    "total_solves": solve_timing["total_solves"] or 0,
-                    "total_solve_time_seconds": solve_timing["total_solve_time"] or 0,
-                },
-                "open_puzzles_timer": {
-                    "total_open": open_timing["total_open"] or 0,
-                    "total_open_time_seconds": open_timing["total_open_time"] or 0,
-                },
-                "seconds_since_last_solve": last_solve["seconds_since_last_solve"]
-                if last_solve
-                else None,
-            }
+            "status": "ok",
+            "activity": activity_counts,
+            "puzzle_solves_timer": {
+                "total_solves": solve_timing["total_solves"] or 0,
+                "total_solve_time_seconds": solve_timing["total_solve_time"] or 0,
+            },
+            "open_puzzles_timer": {
+                "total_open": open_timing["total_open"] or 0,
+                "total_open_time_seconds": open_timing["total_open_time"] or 0,
+            },
+            "seconds_since_last_solve": (
+                last_solve["seconds_since_last_solve"] if last_solve else None
+            ),
+        }
     except Exception as e:
         debug_log(1, f"Exception in getting activity counts: {e}")
         return {"status": "error", "error": str(e)}, 500
@@ -3623,9 +3945,22 @@ def get_all_activities():
 @swag_from("swag/getactivitysearch.yaml", endpoint="activitysearch", methods=["GET"])
 def activity_search():
     """Search activity log with filters for type, source, solver, and puzzle."""
-    VALID_TYPES = {"create", "revise", "comment", "interact", "solve", "change", "status", "assignment"}
+    VALID_TYPES = {
+        "create",
+        "revise",
+        "comment",
+        "interact",
+        "solve",
+        "change",
+        "status",
+        "assignment",
+    }
     VALID_SOURCES = set(
-        s.strip() for s in configstruct.get("ACTIVITY_SOURCES", "puzzleboss,bigjimmybot,discord").split(",") if s.strip()
+        s.strip()
+        for s in configstruct.get(
+            "ACTIVITY_SOURCES", "puzzleboss,bigjimmybot,discord"
+        ).split(",")
+        if s.strip()
     )
 
     try:
@@ -3642,7 +3977,10 @@ def activity_search():
         except ValueError:
             return {"status": "error", "error": "limit must be an integer"}, 400
         if limit not in (50, 100, 200, 500):
-            return {"status": "error", "error": "limit must be 50, 100, 200, or 500"}, 400
+            return {
+                "status": "error",
+                "error": "limit must be 50, 100, 200, or 500",
+            }, 400
 
         # Build WHERE clause dynamically
         conditions = []
@@ -3658,7 +3996,9 @@ def activity_search():
             params.extend(valid)
 
         if sources_param:
-            requested_sources = [s.strip() for s in sources_param.split(",") if s.strip()]
+            requested_sources = [
+                s.strip() for s in sources_param.split(",") if s.strip()
+            ]
             valid = [s for s in requested_sources if s in VALID_SOURCES]
             if not valid:
                 return {"status": "error", "error": "No valid sources specified"}, 400
@@ -3705,22 +4045,29 @@ def activity_search():
         # Format results
         results = []
         for row in rows:
-            results.append({
-                "id": row["id"],
-                "time": row["time"].isoformat() if row["time"] else None,
-                "type": row["type"],
-                "source": row["source"],
-                "puzzle_id": row["puzzle_id"],
-                "puzzle_name": row["puzzle_name"],
-                "solver_id": row["solver_id"],
-                "solver_name": row["solver_name"],
-            })
+            results.append(
+                {
+                    "id": row["id"],
+                    "time": row["time"].isoformat() if row["time"] else None,
+                    "type": row["type"],
+                    "source": row["source"],
+                    "puzzle_id": row["puzzle_id"],
+                    "puzzle_name": row["puzzle_name"],
+                    "solver_id": row["solver_id"],
+                    "solver_name": row["solver_name"],
+                }
+            )
 
         has_more = len(results) > limit
         if has_more:
             results = results[:limit]
 
-        return {"status": "ok", "activity": results, "count": len(results), "has_more": has_more}
+        return {
+            "status": "ok",
+            "activity": results,
+            "count": len(results),
+            "has_more": has_more,
+        }
 
     except Exception as e:
         debug_log(1, f"Exception in activity search: {e}")
@@ -3742,12 +4089,18 @@ def llm_query():
     Not exposed directly: callers are puzzcord and the PuzzBot page via the PHP proxy.
     """
     if not GEMINI_AVAILABLE:
-        return {"status": "error", "error": "Google Generative AI SDK not installed"}, 503
+        return {
+            "status": "error",
+            "error": "Google Generative AI SDK not installed",
+        }, 503
 
     # Check for API key in database config
     api_key = configstruct.get("GEMINI_API_KEY", "")
     if not api_key:
-        return {"status": "error", "error": "GEMINI_API_KEY not configured in database"}, 503
+        return {
+            "status": "error",
+            "error": "GEMINI_API_KEY not configured in database",
+        }, 503
 
     # Parse request
     data = request.get_json()
@@ -3774,12 +4127,18 @@ def llm_query():
     # Get system instruction from config (required for LLM to be enabled)
     system_instruction = configstruct.get("GEMINI_SYSTEM_INSTRUCTION", "")
     if not system_instruction:
-        return {"status": "error", "error": "GEMINI_SYSTEM_INSTRUCTION not configured in database"}, 503
+        return {
+            "status": "error",
+            "error": "GEMINI_SYSTEM_INSTRUCTION not configured in database",
+        }, 503
 
     # Get model from config (required for LLM to be enabled)
     model = configstruct.get("GEMINI_MODEL", "")
     if not model:
-        return {"status": "error", "error": "GEMINI_MODEL not configured in database"}, 503
+        return {
+            "status": "error",
+            "error": "GEMINI_MODEL not configured in database",
+        }, 503
 
     # Get database cursor for the library
     conn, cursor = _cursor()
@@ -3857,7 +4216,10 @@ def create_hint():
         solver = data["solver"]
         request_text = data["request_text"]
     except (TypeError, KeyError):
-        return {"status": "error", "error": "Missing required fields: puzzle_id, solver, request_text"}, 400
+        return {
+            "status": "error",
+            "error": "Missing required fields: puzzle_id, solver, request_text",
+        }, 400
 
     if not request_text or not request_text.strip():
         return {"status": "error", "error": "request_text must be non-empty"}, 400
@@ -3875,26 +4237,32 @@ def create_hint():
         # or with HQ would only be a duplicate. Once it is answered, a new
         # request (a follow-up) is fine.
         cursor.execute(
-            "SELECT id FROM hint WHERE puzzle_id = %s AND status IN " + _HINT_ACTIVE_STATES + " ORDER BY id LIMIT 1",
+            "SELECT id FROM hint WHERE puzzle_id = %s AND status IN "
+            + _HINT_ACTIVE_STATES
+            + " ORDER BY id LIMIT 1",
             (puzzle_id,),
         )
         existing = cursor.fetchone()
         if existing:
             conn.rollback()
-            debug_log(3, f"Hint for puzzle {puzzle_id} refused: hint {existing['id']} is still open")
+            debug_log(
+                3,
+                f"Hint for puzzle {puzzle_id} refused: hint {existing['id']} is still open",
+            )
             return {
                 "status": "error",
                 "error": f"This puzzle already has a hint request in the queue (#{existing['id']}). "
-                         "Wait for HQ to answer it before asking again.",
+                "Wait for HQ to answer it before asking again.",
                 "existing_hint": existing["id"],
             }, 409
 
         cursor.execute(
-            "SELECT COALESCE(MAX(queue_position), 0) + 1 AS next_pos FROM hint WHERE status IN " + _HINT_ACTIVE_STATES
+            "SELECT COALESCE(MAX(queue_position), 0) + 1 AS next_pos FROM hint WHERE status IN "
+            + _HINT_ACTIVE_STATES
         )
         next_pos = cursor.fetchone()["next_pos"]
 
-        initial_status = 'ready' if next_pos == 1 else 'queued'
+        initial_status = "ready" if next_pos == 1 else "queued"
         cursor.execute(
             """INSERT INTO hint (puzzle_id, solver, queue_position, request_text, status)
                VALUES (%s, %s, %s, %s, %s)""",
@@ -3918,7 +4286,9 @@ def get_hint_count():
     debug_log(4, "start")
     try:
         conn, cursor = _read_cursor()
-        cursor.execute("SELECT COUNT(*) AS count FROM hint WHERE status IN " + _HINT_ACTIVE_STATES)
+        cursor.execute(
+            "SELECT COUNT(*) AS count FROM hint WHERE status IN " + _HINT_ACTIVE_STATES
+        )
         row = cursor.fetchone()
     except Exception as e:
         raise Exception(f"Exception counting hints: {e}")
@@ -3934,13 +4304,17 @@ def answer_hint(id):
     try:
         conn, cursor = _cursor()
         cursor.execute(
-            "SELECT id, queue_position FROM hint WHERE id = %s AND status IN " + _HINT_ACTIVE_STATES,
+            "SELECT id, queue_position FROM hint WHERE id = %s AND status IN "
+            + _HINT_ACTIVE_STATES,
             (id,),
         )
         hint = cursor.fetchone()
         if not hint:
             debug_log(3, f"Hint {id} not found or already answered")
-            return {"status": "error", "error": f"Hint {id} not found or already answered"}, 404
+            return {
+                "status": "error",
+                "error": f"Hint {id} not found or already answered",
+            }, 404
 
         answered_pos = hint["queue_position"]
 
@@ -3950,7 +4324,9 @@ def answer_hint(id):
         )
 
         cursor.execute(
-            "UPDATE hint SET queue_position = queue_position - 1 WHERE status IN " + _HINT_ACTIVE_STATES + " AND queue_position > %s",
+            "UPDATE hint SET queue_position = queue_position - 1 WHERE status IN "
+            + _HINT_ACTIVE_STATES
+            + " AND queue_position > %s",
             (answered_pos,),
         )
         _promote_top_hint(cursor)
@@ -3972,24 +4348,33 @@ def demote_hint(id):
     try:
         conn, cursor = _cursor()
         cursor.execute(
-            "SELECT id, queue_position, status FROM hint WHERE id = %s AND status IN " + _HINT_ACTIVE_STATES,
+            "SELECT id, queue_position, status FROM hint WHERE id = %s AND status IN "
+            + _HINT_ACTIVE_STATES,
             (id,),
         )
         hint = cursor.fetchone()
         if not hint:
             debug_log(3, f"Hint {id} not found or already answered")
-            return {"status": "error", "error": f"Hint {id} not found or already answered"}, 404
+            return {
+                "status": "error",
+                "error": f"Hint {id} not found or already answered",
+            }, 404
 
         current_pos = hint["queue_position"]
 
         cursor.execute(
-            "SELECT id FROM hint WHERE status IN " + _HINT_ACTIVE_STATES + " AND queue_position = %s",
+            "SELECT id FROM hint WHERE status IN "
+            + _HINT_ACTIVE_STATES
+            + " AND queue_position = %s",
             (current_pos + 1,),
         )
         below = cursor.fetchone()
         if not below:
             debug_log(3, f"Hint {id} is already at the bottom of the queue")
-            return {"status": "error", "error": f"Hint {id} is already at the bottom of the queue"}, 400
+            return {
+                "status": "error",
+                "error": f"Hint {id} is already at the bottom of the queue",
+            }, 400
 
         cursor.execute(
             "UPDATE hint SET queue_position = %s WHERE id = %s",
@@ -4030,7 +4415,10 @@ def submit_hint(id):
         hint = cursor.fetchone()
         if not hint:
             debug_log(3, f"Hint {id} not found or not in 'ready' state")
-            return {"status": "error", "error": f"Hint {id} not found or not in 'ready' state"}, 404
+            return {
+                "status": "error",
+                "error": f"Hint {id} not found or not in 'ready' state",
+            }, 404
 
         cursor.execute(
             "UPDATE hint SET status = 'submitted', submitted_at = NOW() WHERE id = %s",
@@ -4069,7 +4457,9 @@ def delete_hint(id):
 
         if was_active and deleted_pos > 0:
             cursor.execute(
-                "UPDATE hint SET queue_position = queue_position - 1 WHERE status IN " + _HINT_ACTIVE_STATES + " AND queue_position > %s",
+                "UPDATE hint SET queue_position = queue_position - 1 WHERE status IN "
+                + _HINT_ACTIVE_STATES
+                + " AND queue_position > %s",
                 (deleted_pos,),
             )
         _promote_top_hint(cursor)

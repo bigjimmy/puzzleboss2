@@ -20,7 +20,9 @@ def chat_create_channel_for_puzzle(puzname, roundname, puzuri, puzdocuri):
     try:
         retval = call_puzzcord(f"create_json {puzname} {topic}")
     except (socket.error, socket.timeout, OSError) as e:
-        raise RuntimeError(f"Discord (puzzcord) is unreachable: {e}. Set SKIP_PUZZCORD=true in config to disable.") from e
+        raise RuntimeError(
+            f"Discord (puzzcord) is unreachable: {e}. Set SKIP_PUZZCORD=true in config to disable."
+        ) from e
     debug_log(4, f"retval from call_puzzcord is {retval}")
 
     if configstruct["SKIP_PUZZCORD"] == "true":
@@ -30,7 +32,9 @@ def chat_create_channel_for_puzzle(puzname, roundname, puzuri, puzdocuri):
     try:
         newchaninfo = json.loads(retval)
     except (json.JSONDecodeError, TypeError):
-        raise RuntimeError(f"Discord (puzzcord) returned invalid response: {retval!r}. Is puzzcord running?")
+        raise RuntimeError(
+            f"Discord (puzzcord) returned invalid response: {retval!r}. Is puzzcord running?"
+        )
     return (newchaninfo["id"], newchaninfo["url"])
 
 

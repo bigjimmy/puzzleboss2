@@ -34,10 +34,13 @@ def test_unknown_migration_is_refused():
     assert "not found" in msg
 
 
-@pytest.mark.parametrize("name,ddl", [
-    ("drop_newuser_password_column", "DROP COLUMN password"),
-    ("add_newuser_provisioned_at", "ADD COLUMN provisioned_at"),
-])
+@pytest.mark.parametrize(
+    "name,ddl",
+    [
+        ("drop_newuser_password_column", "DROP COLUMN password"),
+        ("add_newuser_provisioned_at", "ADD COLUMN provisioned_at"),
+    ],
+)
 def test_newuser_migrations_are_idempotent(name, ddl):
     # Already applied: no DDL, still reports success.
     already = name.startswith("drop") is False  # add_*: column present => done

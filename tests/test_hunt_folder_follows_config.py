@@ -25,8 +25,10 @@ def gl(pbrest):
         "BIGJIMMY_QUOTAFAIL_MAX_RETRIES": "3",
         "BIGJIMMY_QUOTAFAIL_DELAY": "5",
     }
-    folders = {"OldHunt": [{"id": "old-id", "name": "OldHunt"}],
-               "NewHunt": [{"id": "new-id", "name": "NewHunt"}]}
+    folders = {
+        "OldHunt": [{"id": "old-id", "name": "OldHunt"}],
+        "NewHunt": [{"id": "new-id", "name": "NewHunt"}],
+    }
     service = MagicMock()
 
     def _list(**kwargs):
@@ -36,19 +38,26 @@ def gl(pbrest):
         return result
 
     service.files.return_value.list.side_effect = _list
-    service.files.return_value.create.return_value.execute.return_value = {"id": "created-id"}
-    with patch.object(mod, "configstruct", cfg), \
-         patch.object(mod, "debug_log", lambda sev, msg: None), \
-         patch.object(mod, "service", service), \
-         patch.object(mod, "_rate_limiter", MagicMock()), \
-         patch.object(mod, "initdrive", lambda: 0), \
-         patch.object(mod, "_hunt_folder_name", "OldHunt"), \
-         patch.object(mod.pblib, "huntfolderid", "old-id"):
+    service.files.return_value.create.return_value.execute.return_value = {
+        "id": "created-id"
+    }
+    with (
+        patch.object(mod, "configstruct", cfg),
+        patch.object(mod, "debug_log", lambda sev, msg: None),
+        patch.object(mod, "service", service),
+        patch.object(mod, "_rate_limiter", MagicMock()),
+        patch.object(mod, "initdrive", lambda: 0),
+        patch.object(mod, "_hunt_folder_name", "OldHunt"),
+        patch.object(mod.pblib, "huntfolderid", "old-id"),
+    ):
         yield type("G", (), dict(mod=mod, cfg=cfg, service=service, folders=folders))
 
 
 def _created_parents(service):
-    return [c.kwargs["body"].get("parents") for c in service.files.return_value.create.call_args_list]
+    return [
+        c.kwargs["body"].get("parents")
+        for c in service.files.return_value.create.call_args_list
+    ]
 
 
 def test_unchanged_name_does_not_look_the_folder_up_again(gl):
@@ -71,7 +80,9 @@ def test_round_after_a_name_change_goes_into_the_new_folder(gl):
 def test_a_new_name_with_no_folder_creates_it(gl):
     gl.cfg["HUNT_FOLDER_NAME"] = "BrandNew"
     gl.mod.create_round_folder("Round One")
-    bodies = [c.kwargs["body"] for c in gl.service.files.return_value.create.call_args_list]
+    bodies = [
+        c.kwargs["body"] for c in gl.service.files.return_value.create.call_args_list
+    ]
     assert bodies[0]["name"] == "BrandNew" and "parents" not in bodies[0]
     assert bodies[1]["parents"] == ["created-id"]
 

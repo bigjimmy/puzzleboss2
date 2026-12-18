@@ -28,47 +28,56 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _saved_modules = {
     name: sys.modules.get(name)
     for name in (
-        'MySQLdb', 'MySQLdb.cursors', 'googleapiclient', 'googleapiclient.discovery',
-        'google.auth', 'google.auth.transport', 'google.auth.transport.requests',
-        'google.oauth2', 'google.oauth2.service_account', 'google_auth_httplib2',
-        'httplib2', 'pblib',
+        "MySQLdb",
+        "MySQLdb.cursors",
+        "googleapiclient",
+        "googleapiclient.discovery",
+        "google.auth",
+        "google.auth.transport",
+        "google.auth.transport.requests",
+        "google.oauth2",
+        "google.oauth2.service_account",
+        "google_auth_httplib2",
+        "httplib2",
+        "pblib",
     )
 }
 
-sys.modules['MySQLdb'] = MagicMock()
-sys.modules['MySQLdb.cursors'] = MagicMock()
-sys.modules['googleapiclient'] = MagicMock()
-sys.modules['googleapiclient.discovery'] = MagicMock()
-sys.modules['google.auth'] = MagicMock()
-sys.modules['google.auth.transport'] = MagicMock()
-sys.modules['google.auth.transport.requests'] = MagicMock()
-sys.modules['google.oauth2'] = MagicMock()
-sys.modules['google.oauth2.service_account'] = MagicMock()
-sys.modules['google_auth_httplib2'] = MagicMock()
-sys.modules['httplib2'] = MagicMock()
+sys.modules["MySQLdb"] = MagicMock()
+sys.modules["MySQLdb.cursors"] = MagicMock()
+sys.modules["googleapiclient"] = MagicMock()
+sys.modules["googleapiclient.discovery"] = MagicMock()
+sys.modules["google.auth"] = MagicMock()
+sys.modules["google.auth.transport"] = MagicMock()
+sys.modules["google.auth.transport.requests"] = MagicMock()
+sys.modules["google.oauth2"] = MagicMock()
+sys.modules["google.oauth2.service_account"] = MagicMock()
+sys.modules["google_auth_httplib2"] = MagicMock()
+sys.modules["httplib2"] = MagicMock()
 
 # Mock pblib module with minimal config
 pblib_mock = MagicMock()
 pblib_mock.config = {
-    'MYSQL': {
-        'HOST': 'localhost',
-        'USERNAME': 'test',
-        'PASSWORD': 'test',
-        'DATABASE': 'test',
+    "MYSQL": {
+        "HOST": "localhost",
+        "USERNAME": "test",
+        "PASSWORD": "test",
+        "DATABASE": "test",
     },
 }
 pblib_mock.configstruct = {
-    'BIGJIMMY_GOOGLE_API_QPM': '55',
+    "BIGJIMMY_GOOGLE_API_QPM": "55",
 }
 pblib_mock.debug_log = lambda level, msg: None
-sys.modules['pblib'] = pblib_mock
+sys.modules["pblib"] = pblib_mock
 
 # If pbgooglelib was previously replaced with a MagicMock (by bigjimmybot tests),
 # we need to remove it so the real module gets loaded.
-if 'pbgooglelib' in sys.modules and isinstance(sys.modules['pbgooglelib'], MagicMock):
-    del sys.modules['pbgooglelib']
+if "pbgooglelib" in sys.modules and isinstance(sys.modules["pbgooglelib"], MagicMock):
+    del sys.modules["pbgooglelib"]
 
 import pbgooglelib
+
 importlib.reload(pbgooglelib)
 from pbgooglelib import _GoogleApiRateLimiter, _DEFAULT_QPM
 
@@ -87,7 +96,7 @@ class TestRateLimiterBasics:
     def test_first_acquire_is_immediate(self):
         """First acquire() call should not sleep."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
 
@@ -99,7 +108,7 @@ class TestRateLimiterBasics:
     def test_second_acquire_sleeps(self):
         """Second acquire() should sleep for the minimum interval."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             # Both calls happen at same "now" to force a wait
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
@@ -115,7 +124,7 @@ class TestRateLimiterBasics:
     def test_no_sleep_when_enough_time_passed(self):
         """If enough time passes between calls, second call is immediate."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.sleep = MagicMock()
 
             # First call at t=1000
@@ -133,7 +142,7 @@ class TestRateLimiterBasics:
         """Three rapid calls should space out with increasing wait times."""
         limiter = _GoogleApiRateLimiter()
         waits = []
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock(side_effect=lambda t: waits.append(t))
 
@@ -153,12 +162,12 @@ class TestRateLimiterConfig:
     def test_uses_config_qpm(self):
         """Rate limiter reads QPM from configstruct."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
 
             # Set QPM to 30 (slower rate)
-            with patch('pbgooglelib.configstruct', {'BIGJIMMY_GOOGLE_API_QPM': '30'}):
+            with patch("pbgooglelib.configstruct", {"BIGJIMMY_GOOGLE_API_QPM": "30"}):
                 limiter.acquire()
                 limiter.acquire()
 
@@ -169,11 +178,11 @@ class TestRateLimiterConfig:
     def test_uses_default_qpm_when_not_configured(self):
         """Rate limiter falls back to _DEFAULT_QPM when config is missing."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
 
-            with patch('pbgooglelib.configstruct', {}):
+            with patch("pbgooglelib.configstruct", {}):
                 limiter.acquire()
                 limiter.acquire()
 
@@ -184,11 +193,11 @@ class TestRateLimiterConfig:
     def test_qpm_of_one_gives_60s_interval(self):
         """QPM=1 means one call per minute."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
 
-            with patch('pbgooglelib.configstruct', {'BIGJIMMY_GOOGLE_API_QPM': '1'}):
+            with patch("pbgooglelib.configstruct", {"BIGJIMMY_GOOGLE_API_QPM": "1"}):
                 limiter.acquire()
                 limiter.acquire()
 
@@ -198,11 +207,11 @@ class TestRateLimiterConfig:
     def test_qpm_zero_treated_as_one(self):
         """QPM=0 should not cause division by zero — treated as 1."""
         limiter = _GoogleApiRateLimiter()
-        with patch('pbgooglelib.time') as mock_time:
+        with patch("pbgooglelib.time") as mock_time:
             mock_time.time.return_value = 1000.0
             mock_time.sleep = MagicMock()
 
-            with patch('pbgooglelib.configstruct', {'BIGJIMMY_GOOGLE_API_QPM': '0'}):
+            with patch("pbgooglelib.configstruct", {"BIGJIMMY_GOOGLE_API_QPM": "0"}):
                 limiter.acquire()
                 limiter.acquire()
 
@@ -231,7 +240,7 @@ class TestRateLimiterThreadSafety:
                     errors.append(e)
 
         # Use a high QPM for fast test execution
-        with patch('pbgooglelib.configstruct', {'BIGJIMMY_GOOGLE_API_QPM': '6000'}):
+        with patch("pbgooglelib.configstruct", {"BIGJIMMY_GOOGLE_API_QPM": "6000"}):
             threads = [threading.Thread(target=worker, args=(i,)) for i in range(10)]
             for t in threads:
                 t.start()
@@ -251,7 +260,7 @@ class TestRateLimiterThreadSafety:
             limiter.acquire()
 
         start_time = time.time()
-        with patch('pbgooglelib.configstruct', {'BIGJIMMY_GOOGLE_API_QPM': '6000'}):
+        with patch("pbgooglelib.configstruct", {"BIGJIMMY_GOOGLE_API_QPM": "6000"}):
             threads = [threading.Thread(target=worker) for _ in range(20)]
             for t in threads:
                 t.start()

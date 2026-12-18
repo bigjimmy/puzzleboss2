@@ -21,9 +21,7 @@ def run(conn):
     """Insert SERVICE_ACCOUNT_JSON row if it doesn't already exist."""
     cursor = conn.cursor()
 
-    cursor.execute(
-        "SELECT `key` FROM config WHERE `key` = 'SERVICE_ACCOUNT_JSON'"
-    )
+    cursor.execute("SELECT `key` FROM config WHERE `key` = 'SERVICE_ACCOUNT_JSON'")
     if cursor.fetchone():
         return True, "SERVICE_ACCOUNT_JSON config key already exists, nothing to do"
 

@@ -57,7 +57,9 @@ class TestGenerateTempPassword(unittest.TestCase):
 
     def test_not_predictable_across_calls(self):
         passwords = {pblib.generate_temp_password() for _ in range(50)}
-        self.assertEqual(len(passwords), 50, "generate_temp_password produced a collision")
+        self.assertEqual(
+            len(passwords), 50, "generate_temp_password produced a collision"
+        )
 
 
 # --- pbgooglelib.provision_new_google_user -----------------------------
@@ -83,10 +85,19 @@ class _FakeHttpError(Exception):
 _saved_modules = {
     name: sys.modules.get(name)
     for name in (
-        "MySQLdb", "MySQLdb.cursors", "googleapiclient", "googleapiclient.discovery",
-        "googleapiclient.errors", "google.auth", "google.auth.transport",
-        "google.auth.transport.requests", "google.oauth2", "google.oauth2.service_account",
-        "google_auth_httplib2", "httplib2", "pblib",
+        "MySQLdb",
+        "MySQLdb.cursors",
+        "googleapiclient",
+        "googleapiclient.discovery",
+        "googleapiclient.errors",
+        "google.auth",
+        "google.auth.transport",
+        "google.auth.transport.requests",
+        "google.oauth2",
+        "google.oauth2.service_account",
+        "google_auth_httplib2",
+        "httplib2",
+        "pblib",
     )
 }
 
@@ -142,17 +153,27 @@ class TestProvisionNewGoogleUser(unittest.TestCase):
         # time would otherwise silently win, leaving this file's mocks
         # pointing at stale objects.
         patchers = [
-            patch.object(pbgooglelib, "configstruct", {"DOMAINNAME": "importanthuntpoll.org"}),
-            patch.object(pbgooglelib, "pblib", MagicMock(
-                generate_temp_password=MagicMock(return_value="fixed-temp-pw"),
-            )),
+            patch.object(
+                pbgooglelib, "configstruct", {"DOMAINNAME": "importanthuntpoll.org"}
+            ),
+            patch.object(
+                pbgooglelib,
+                "pblib",
+                MagicMock(
+                    generate_temp_password=MagicMock(return_value="fixed-temp-pw"),
+                ),
+            ),
             # googleapiclient.errors.HttpError specifically must stay _FakeHttpError
             # (a real exception class) for `except googleapiclient.errors.HttpError`
             # in the code under test to work -- same cross-file-collision risk as
             # configstruct/pblib above.
-            patch.object(pbgooglelib, "googleapiclient", MagicMock(
-                errors=MagicMock(HttpError=_FakeHttpError),
-            )),
+            patch.object(
+                pbgooglelib,
+                "googleapiclient",
+                MagicMock(
+                    errors=MagicMock(HttpError=_FakeHttpError),
+                ),
+            ),
             patch.object(pbgooglelib, "_rate_limiter", MagicMock(acquire=lambda: None)),
             patch.object(pbgooglelib, "initadmin", lambda: None),
         ]
@@ -272,8 +293,12 @@ class TestPasswordNeverLogged(unittest.TestCase):
     def test_change_google_user_password_redacts_trace_log(self):
         logged = []
         patchers = [
-            patch.object(pbgooglelib, "configstruct", {"DOMAINNAME": "importanthuntpoll.org"}),
-            patch.object(pbgooglelib, "debug_log", lambda level, msg: logged.append(msg)),
+            patch.object(
+                pbgooglelib, "configstruct", {"DOMAINNAME": "importanthuntpoll.org"}
+            ),
+            patch.object(
+                pbgooglelib, "debug_log", lambda level, msg: logged.append(msg)
+            ),
             patch.object(pbgooglelib, "_rate_limiter", MagicMock(acquire=lambda: None)),
             patch.object(pbgooglelib, "initadmin", lambda: None),
         ]
@@ -309,12 +334,20 @@ class TestRegistrationEmails(unittest.TestCase):
         smtp = MagicMock()
         smtp.return_value.send_message.side_effect = lambda m: self.sent.append(m)
         patchers = [
-            patch.object(pblib, "configstruct", {
-                "TEAMNAME": "Mystik Spiral", "DOMAINNAME": "importanthuntpoll.org",
-                "REGEMAIL": "reg@importanthuntpoll.org", "MAILRELAY": "relay",
-                "ACCT_URI": "https://acct.example",
-            }),
-            patch.object(pblib, "debug_log", lambda level, msg: self.logged.append(msg)),
+            patch.object(
+                pblib,
+                "configstruct",
+                {
+                    "TEAMNAME": "Mystik Spiral",
+                    "DOMAINNAME": "importanthuntpoll.org",
+                    "REGEMAIL": "reg@importanthuntpoll.org",
+                    "MAILRELAY": "relay",
+                    "ACCT_URI": "https://acct.example",
+                },
+            ),
+            patch.object(
+                pblib, "debug_log", lambda level, msg: self.logged.append(msg)
+            ),
             patch.object(pblib.smtplib, "SMTP", smtp),
         ]
         for p in patchers:
@@ -332,14 +365,18 @@ class TestRegistrationEmails(unittest.TestCase):
             self.assertNotIn("pw-abc", line)
 
     def test_temp_password_email_reissued_copy(self):
-        pblib.email_temp_password("a@b.c", "New Solver", "newsolver", "pw-xyz", reissued=True)
+        pblib.email_temp_password(
+            "a@b.c", "New Solver", "newsolver", "pw-xyz", reissued=True
+        )
         msg = self.sent[0]
         self.assertIn("reissued", msg["Subject"])
         self.assertIn("no longer works", msg.get_content())
         self.assertIn("pw-xyz", msg.get_content())
 
     def test_verification_email_never_logs_code(self):
-        result = pblib.email_user_verification("a@b.c", "c0de1234", "New Solver", "newsolver")
+        result = pblib.email_user_verification(
+            "a@b.c", "c0de1234", "New Solver", "newsolver"
+        )
         self.assertEqual(result, "OK")
         self.assertIn("c0de1234", self.sent[0].get_content())
         for line in self.logged:
@@ -375,25 +412,37 @@ if __name__ == "__main__":
 
 class TestGoogleAccountChangesDisabled(unittest.TestCase):
     def _run(self, config, fn):
-        with patch.object(pbgooglelib, "configstruct", config), \
-             patch.object(pbgooglelib, "initadmin", lambda: None), \
-             patch.object(pbgooglelib, "_rate_limiter", MagicMock(acquire=lambda: None)), \
-             patch("pbgooglelib.build") as mock_build:
+        with (
+            patch.object(pbgooglelib, "configstruct", config),
+            patch.object(pbgooglelib, "initadmin", lambda: None),
+            patch.object(pbgooglelib, "_rate_limiter", MagicMock(acquire=lambda: None)),
+            patch("pbgooglelib.build") as mock_build,
+        ):
             return fn(), mock_build
 
     DISABLED = {"DOMAINNAME": "example.org", "GOOGLE_ACCOUNT_CHANGES_DISABLED": "true"}
 
     def test_flag_parsing(self):
-        for value, expected in (("true", True), ("True", True), (" TRUE ", True),
-                                ("false", False), ("", False), ("yes", False)):
-            with patch.object(pbgooglelib, "configstruct", {"GOOGLE_ACCOUNT_CHANGES_DISABLED": value}):
+        for value, expected in (
+            ("true", True),
+            ("True", True),
+            (" TRUE ", True),
+            ("false", False),
+            ("", False),
+            ("yes", False),
+        ):
+            with patch.object(
+                pbgooglelib, "configstruct", {"GOOGLE_ACCOUNT_CHANGES_DISABLED": value}
+            ):
                 self.assertIs(pbgooglelib.account_changes_disabled(), expected, value)
         with patch.object(pbgooglelib, "configstruct", {}):
             self.assertFalse(pbgooglelib.account_changes_disabled())
 
     def test_provisioning_is_refused(self):
         result, mock_build = self._run(
-            self.DISABLED, lambda: pbgooglelib.provision_new_google_user("alice", "A", "L"))
+            self.DISABLED,
+            lambda: pbgooglelib.provision_new_google_user("alice", "A", "L"),
+        )
         self.assertEqual(result[0], "error")
         self.assertIsNone(result[1])
         self.assertIn("disabled", result[2])
@@ -403,21 +452,27 @@ class TestGoogleAccountChangesDisabled(unittest.TestCase):
         # "OK" so that removing the solver row from the test database
         # succeeds; the Workspace account is never touched.
         result, mock_build = self._run(
-            self.DISABLED, lambda: pbgooglelib.delete_google_user("alice"))
+            self.DISABLED, lambda: pbgooglelib.delete_google_user("alice")
+        )
         self.assertEqual(result, "OK")
         mock_build.assert_not_called()
 
     def test_password_change_is_refused(self):
         result, mock_build = self._run(
-            self.DISABLED, lambda: pbgooglelib.change_google_user_password("alice", "pw"))
+            self.DISABLED,
+            lambda: pbgooglelib.change_google_user_password("alice", "pw"),
+        )
         self.assertNotEqual(result, "OK")
         self.assertIn("disabled", result)
         mock_build.assert_not_called()
 
     def test_without_the_flag_delete_still_reaches_google(self):
         result, mock_build = self._run(
-            {"DOMAINNAME": "example.org"}, lambda: pbgooglelib.delete_google_user("alice"))
+            {"DOMAINNAME": "example.org"},
+            lambda: pbgooglelib.delete_google_user("alice"),
+        )
         self.assertEqual(result, "OK")
         mock_build.assert_called_once()
         mock_build.return_value.users.return_value.delete.assert_called_once_with(
-            userKey="alice@example.org")
+            userKey="alice@example.org"
+        )

@@ -33,8 +33,10 @@ def _statements(cursor):
 
 @pytest.fixture(autouse=True)
 def quiet():
-    with patch.object(pblib, "debug_log", lambda *a, **k: None), \
-         patch.object(pblib, "_invalidate_cache", MagicMock()) as inv:
+    with (
+        patch.object(pblib, "debug_log", lambda *a, **k: None),
+        patch.object(pblib, "_invalidate_cache", MagicMock()) as inv,
+    ):
         yield inv
 
 
@@ -66,7 +68,9 @@ def test_unsolving_a_meta_puts_the_round_back_to_new(quiet):
     pblib.check_round_completion(7, conn)
     stmts = _statements(cursor)
     assert "UPDATE round SET status = 'New'" in stmts
-    assert "status = 'Solved'" in stmts, "the revert must be conditional on it being Solved"
+    assert (
+        "status = 'Solved'" in stmts
+    ), "the revert must be conditional on it being Solved"
     conn.commit.assert_called_once()
     quiet.assert_called_once_with(conn)
 
@@ -94,5 +98,7 @@ def test_a_database_error_is_swallowed(quiet):
     conn = MagicMock()
     conn.cursor.side_effect = RuntimeError("db gone")
     with patch.object(pblib, "debug_log", MagicMock()) as log:
-        pblib.check_round_completion(7, conn)   # must not raise
-    assert any(c.args[0] == 1 for c in log.call_args_list), "the error must be logged at SEV1"
+        pblib.check_round_completion(7, conn)  # must not raise
+    assert any(
+        c.args[0] == 1 for c in log.call_args_list
+    ), "the error must be logged at SEV1"

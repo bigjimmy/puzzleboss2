@@ -40,6 +40,7 @@ CONFIG_FILE = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "puzzleboss.yaml"
 )
 
+
 # Simple logging since we may not have full pblib available in mail context
 def log(level, message):
     """Simple logging to stderr for mail script."""
@@ -322,11 +323,19 @@ def send_to_slack(webhook_url, email_data):
 
 
 def _parse_args(argv):
-    parser = argparse.ArgumentParser(description="Forward one email from stdin to Discord/Slack")
-    parser.add_argument("--config", default=CONFIG_FILE,
-                        help="puzzleboss.yaml to read API.APIURI / API.INTERNAL_TOKEN from")
-    parser.add_argument("--check-config", action="store_true",
-                        help="report webhook readability and exit; sends nothing")
+    parser = argparse.ArgumentParser(
+        description="Forward one email from stdin to Discord/Slack"
+    )
+    parser.add_argument(
+        "--config",
+        default=CONFIG_FILE,
+        help="puzzleboss.yaml to read API.APIURI / API.INTERNAL_TOKEN from",
+    )
+    parser.add_argument(
+        "--check-config",
+        action="store_true",
+        help="report webhook readability and exit; sends nothing",
+    )
     return parser.parse_args(argv)
 
 

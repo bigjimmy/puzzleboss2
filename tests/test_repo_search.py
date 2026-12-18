@@ -7,6 +7,7 @@ The properties that matter:
     caller is vouched for;
   * chunks keep honest line numbers.
 """
+
 import io
 import os
 import sys
@@ -37,8 +38,14 @@ def _write(root, rel, text="x = 1\n"):
 @pytest.fixture()
 def tree(tmp_path):
     root = str(tmp_path / "app")
-    for rel in ("pblib.py", "www/index.php", "docs/SETUP.md", "swag/getpuzzles.yaml",
-                "Dockerfile.prod", "puzzleboss-SAMPLE.yaml"):
+    for rel in (
+        "pblib.py",
+        "www/index.php",
+        "docs/SETUP.md",
+        "swag/getpuzzles.yaml",
+        "Dockerfile.prod",
+        "puzzleboss-SAMPLE.yaml",
+    ):
         _write(root, rel)
     # Things that must never be listed or read.
     _write(root, "puzzleboss.yaml", "MYSQL:\n  PASSWORD: hunter2\n")
@@ -55,20 +62,35 @@ def tree(tmp_path):
 
 # --- what may be shown -------------------------------------------------------
 
+
 def test_lists_code_and_docs_only(tree):
     assert repo.list_files(tree) == [
-        "Dockerfile.prod", "docs/SETUP.md", "pblib.py", "puzzleboss-SAMPLE.yaml",
-        "swag/getpuzzles.yaml", "www/index.php",
+        "Dockerfile.prod",
+        "docs/SETUP.md",
+        "pblib.py",
+        "puzzleboss-SAMPLE.yaml",
+        "swag/getpuzzles.yaml",
+        "www/index.php",
     ]
 
 
-@pytest.mark.parametrize("path", [
-    "puzzleboss.yaml", "puzzleboss-ECS.yaml", "service-account.json",
-    "scripts/backups/20260101/full_database_backup.sql", ".git/config",
-    "infra-docs/OPERATIONS.md",          # restricted: not reachable via the app source
-    "../outside.py", "www/../puzzleboss.yaml", "/etc/passwd", "", "www/",
-    "does/not/exist.py",
-])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "puzzleboss.yaml",
+        "puzzleboss-ECS.yaml",
+        "service-account.json",
+        "scripts/backups/20260101/full_database_backup.sql",
+        ".git/config",
+        "infra-docs/OPERATIONS.md",  # restricted: not reachable via the app source
+        "../outside.py",
+        "www/../puzzleboss.yaml",
+        "/etc/passwd",
+        "",
+        "www/",
+        "does/not/exist.py",
+    ],
+)
 def test_reader_refuses(tree, path):
     _write(os.path.dirname(tree), "outside.py")
     assert repo.resolve(tree, path) is None
@@ -97,10 +119,12 @@ def test_a_checkout_nested_inside_the_repo_is_not_part_of_it(tree):
 
     listed = repo.list_files(tree)
     assert not [f for f in listed if "infra" in f or "other-checkout" in f]
-    for path in ("puzzleboss2-infra/OPERATIONS.md",
-                 "puzzleboss2-infra/terraform/templates/utility-init.sh",
-                 "some-other-checkout/OPERATIONS.md",
-                 "docs/puzzleboss2-infra/secrets.tf"):
+    for path in (
+        "puzzleboss2-infra/OPERATIONS.md",
+        "puzzleboss2-infra/terraform/templates/utility-init.sh",
+        "some-other-checkout/OPERATIONS.md",
+        "docs/puzzleboss2-infra/secrets.tf",
+    ):
         assert repo.resolve(tree, path) is None, path
 
 
@@ -109,11 +133,14 @@ def test_indexer_and_reader_agree(tree):
     listed = set(repo.list_files(tree))
     for dirpath, _, filenames in os.walk(tree):
         for name in filenames:
-            rel = os.path.relpath(os.path.join(dirpath, name), tree).replace(os.sep, "/")
+            rel = os.path.relpath(os.path.join(dirpath, name), tree).replace(
+                os.sep, "/"
+            )
             assert (repo.resolve(tree, rel) is not None) == (rel in listed), rel
 
 
 # --- reading and chunking ----------------------------------------------------
+
 
 def test_read_file_numbers_lines_and_pages(tree):
     _write(tree, "big.py", "".join(f"line {i}\n" for i in range(1, 1001)))
@@ -121,7 +148,9 @@ def test_read_file_numbers_lines_and_pages(tree):
     first = repo.read_file(src, "puzzleboss2", "big.py")
     assert first["content"].startswith("1: line 1\n")
     assert first["end_line"] == repo.READ_MAX_LINES and first["truncated"] is True
-    rest = repo.read_file(src, "puzzleboss2", "big.py", start_line=first["end_line"] + 1)
+    rest = repo.read_file(
+        src, "puzzleboss2", "big.py", start_line=first["end_line"] + 1
+    )
     assert rest["content"].startswith("401: line 401")
     last = repo.read_file(src, "puzzleboss2", "big.py", start_line=990)
     assert last["end_line"] == 1000 and last["truncated"] is False
@@ -151,6 +180,7 @@ def test_blank_file_yields_no_chunks():
 
 # --- index, search and restriction ------------------------------------------
 
+
 class FakeCollection:
     def __init__(self, metadata):
         self.metadata = metadata
@@ -166,8 +196,11 @@ class FakeCollection:
     def query(self, query_embeddings, n_results, where, include):
         allowed = where["repo"]["$in"]
         hits = [r for r in self.rows if r[2]["repo"] in allowed][:n_results]
-        return {"documents": [[h[1] for h in hits]], "metadatas": [[h[2] for h in hits]],
-                "distances": [[0.25] * len(hits)]}
+        return {
+            "documents": [[h[1] for h in hits]],
+            "metadatas": [[h[2] for h in hits]],
+            "distances": [[0.25] * len(hits)],
+        }
 
 
 class FakeClient:
@@ -199,7 +232,9 @@ def indexed(tree):
     _embed.calls = 0
     sources = [
         repo.Source("puzzleboss2", tree, "app"),
-        repo.Source("runbooks", os.path.join(tree, "infra-docs"), "ops", restricted=True),
+        repo.Source(
+            "runbooks", os.path.join(tree, "infra-docs"), "ops", restricted=True
+        ),
         repo.Source("puzzcord", os.path.join(tree, "not-fetched"), "bot"),
     ]
     client = FakeClient()
@@ -229,10 +264,14 @@ def test_unchanged_files_are_not_embedded_again(indexed):
 def test_restricted_source_is_invisible_unless_allowed(indexed):
     sources, client, _ = indexed
     public = repo.visible_sources(sources, allow_restricted=False)
-    assert [s.name for s in public] == ["puzzleboss2"]      # runbooks hidden, puzzcord absent
+    assert [s.name for s in public] == [
+        "puzzleboss2"
+    ]  # runbooks hidden, puzzcord absent
 
     found = repo.search(client.collection, _embed, "procedure", public, n_results=50)
-    assert found["count"] > 0 and {r["repo"] for r in found["results"]} == {"puzzleboss2"}
+    assert found["count"] > 0 and {r["repo"] for r in found["results"]} == {
+        "puzzleboss2"
+    }
     assert "secret procedure" not in str(found)
 
     named = repo.search(client.collection, _embed, "procedure", public, repo="runbooks")
@@ -243,35 +282,53 @@ def test_restricted_source_is_invisible_unless_allowed(indexed):
     assert [s.name for s in admin] == ["puzzleboss2", "runbooks"]
     found = repo.search(client.collection, _embed, "procedure", admin, repo="runbooks")
     assert found["results"][0]["path"] == "OPERATIONS.md"
-    assert "secret procedure" in repo.read_file(admin, "runbooks", "OPERATIONS.md")["content"]
+    assert (
+        "secret procedure"
+        in repo.read_file(admin, "runbooks", "OPERATIONS.md")["content"]
+    )
 
 
 def test_search_results_carry_location(indexed):
     sources, client, _ = indexed
-    hit = repo.search(client.collection, _embed, "x", repo.visible_sources(sources))["results"][0]
-    assert set(hit) == {"repo", "path", "start_line", "end_line", "relevance", "content"}
+    hit = repo.search(client.collection, _embed, "x", repo.visible_sources(sources))[
+        "results"
+    ][0]
+    assert set(hit) == {
+        "repo",
+        "path",
+        "start_line",
+        "end_line",
+        "relevance",
+        "content",
+    }
     assert hit["start_line"] == 1 and hit["relevance"] == 0.75
 
 
 # --- fetching a repository ---------------------------------------------------
 
+
 def test_tarball_extraction_keeps_only_servable_regular_files(tmp_path, monkeypatch):
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+
         def add(name, data=b"print('hi')\n", **kw):
             info = tarfile.TarInfo("owner-repo-abc123/" + name)
             info.size = len(data)
             for k, v in kw.items():
                 setattr(info, k, v)
             tar.addfile(info, io.BytesIO(data) if info.isfile() else None)
+
         add("bot.py")
         add("extensions/toys.py")
         add("config.json", b'{"token": "abc"}')
         add("../../escape.py")
         add("logo.png", b"\x89PNG")
         add("link.py", b"", type=tarfile.SYMTYPE, linkname="/etc/passwd", size=0)
-    monkeypatch.setattr(repo.urllib.request, "urlopen",
-                        lambda url, timeout=None: io.BytesIO(buf.getvalue()))
+    monkeypatch.setattr(
+        repo.urllib.request,
+        "urlopen",
+        lambda url, timeout=None: io.BytesIO(buf.getvalue()),
+    )
 
     dest = str(tmp_path / "cache" / "puzzcord")
     os.makedirs(dest)
@@ -288,16 +345,21 @@ def test_tarball_extraction_keeps_only_servable_regular_files(tmp_path, monkeypa
 # a valid internal token. The PHP tier sends that pair only after its own
 # puzztech check; a browser, puzzcord, or anything else on the network cannot.
 
-@pytest.mark.parametrize("flag,token_ok,expected", [
-    (True, True, True),
-    (True, False, False),      # flag claimed without the server tier's token
-    (None, True, False),       # token but no flag: an ordinary internal caller
-    (False, True, False),
-    ("true", True, False),     # must be JSON true, not a truthy string
-    (1, True, False),
-])
+
+@pytest.mark.parametrize(
+    "flag,token_ok,expected",
+    [
+        (True, True, True),
+        (True, False, False),  # flag claimed without the server tier's token
+        (None, True, False),  # token but no flag: an ordinary internal caller
+        (False, True, False),
+        ("true", True, False),  # must be JSON true, not a truthy string
+        (1, True, False),
+    ],
+)
 def test_query_opens_restricted_sources_only_with_flag_and_token(
-        pbrest, client, flag, token_ok, expected):
+    pbrest, client, flag, token_ok, expected
+):
     from unittest.mock import MagicMock, patch
 
     seen = {}
@@ -309,12 +371,18 @@ def test_query_opens_restricted_sources_only_with_flag_and_token(
     body = {"text": "how do I deploy?", "user_id": "someone"}
     if flag is not None:
         body["restricted"] = flag
-    config = {"GEMINI_API_KEY": "k", "GEMINI_SYSTEM_INSTRUCTION": "s", "GEMINI_MODEL": "m"}
-    with patch.dict(pbrest.configstruct, config), \
-         patch.object(pbrest, "GEMINI_AVAILABLE", True), \
-         patch.object(pbrest, "internal_token_valid", lambda _t: token_ok), \
-         patch.object(pbrest, "llm_process_query", fake_process), \
-         patch.object(pbrest, "mysql", MagicMock()):
+    config = {
+        "GEMINI_API_KEY": "k",
+        "GEMINI_SYSTEM_INSTRUCTION": "s",
+        "GEMINI_MODEL": "m",
+    }
+    with (
+        patch.dict(pbrest.configstruct, config),
+        patch.object(pbrest, "GEMINI_AVAILABLE", True),
+        patch.object(pbrest, "internal_token_valid", lambda _t: token_ok),
+        patch.object(pbrest, "llm_process_query", fake_process),
+        patch.object(pbrest, "mysql", MagicMock()),
+    ):
         resp = client.post("/v1/query", json=body)
 
     assert resp.status_code == 200, resp.get_data(as_text=True)

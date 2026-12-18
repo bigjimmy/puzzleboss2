@@ -26,7 +26,9 @@ explicit choice).
 from pblib import is_secret_config_key
 
 name = "add_config_secret_flag"
-description = "Add config.secret flag column and backfill from the secret-name heuristic"
+description = (
+    "Add config.secret flag column and backfill from the secret-name heuristic"
+)
 
 # Legacy keys that held credentials but don't match the name heuristic.
 # Deprecated (hidden in the config UI) yet may persist in older databases.
@@ -42,14 +44,12 @@ def run(conn):
     """Add config.secret column and backfill flags. Returns (success, message)."""
     cursor = conn.cursor()
 
-    cursor.execute(
-        """
+    cursor.execute("""
         SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
         WHERE TABLE_SCHEMA = DATABASE()
           AND TABLE_NAME = 'config'
           AND COLUMN_NAME = 'secret'
-        """
-    )
+        """)
     column_existed = cursor.fetchone() is not None
 
     if not column_existed:
@@ -63,8 +63,7 @@ def run(conn):
     # DictCursor connection, direct scripts a plain one.)
     cursor.execute("SELECT `key` FROM config WHERE `secret` = 0")
     unflagged = [
-        row["key"] if isinstance(row, dict) else row[0]
-        for row in cursor.fetchall()
+        row["key"] if isinstance(row, dict) else row[0] for row in cursor.fetchall()
     ]
     to_flag = [
         key
@@ -80,9 +79,7 @@ def run(conn):
 
     conn.commit()
 
-    column_msg = (
-        "column already existed" if column_existed else "added `secret` column"
-    )
+    column_msg = "column already existed" if column_existed else "added `secret` column"
     return True, (
         f"config.secret: {column_msg}; flagged {len(to_flag)} key(s) "
         f"({', '.join(sorted(to_flag)) if to_flag else 'none needed'})"

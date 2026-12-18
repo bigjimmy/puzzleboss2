@@ -297,8 +297,13 @@ def reset_hunt():
         # on its own when it finds no EC2 metadata service, but some CI
         # runners answer that probe, and then each step fails for lack of the
         # aws CLI and aborts the reset.
-        ["python3", script, "--yes-i-am-sure-i-want-to-destroy-all-data",
-         "--skip-s3-backup", "--skip-tsdb-snapshot"],
+        [
+            "python3",
+            script,
+            "--yes-i-am-sure-i-want-to-destroy-all-data",
+            "--skip-s3-backup",
+            "--skip-tsdb-snapshot",
+        ],
         capture_output=True,
         text=True,
     )
@@ -307,7 +312,8 @@ def reset_hunt():
         # A failed reset is a failed run: this is the script that resets the
         # real hunt, and the suites are the only place it is exercised.
         tail = "\n".join(
-            f"    {line}" for line in (result.stdout + result.stderr).strip().splitlines()[-25:]
+            f"    {line}"
+            for line in (result.stdout + result.stderr).strip().splitlines()[-25:]
         )
         raise RuntimeError(f"reset-hunt.py failed (exit {result.returncode}):\n{tail}")
     print("Hunt reset completed successfully")
@@ -455,7 +461,9 @@ def handle_list_and_destructive(args, test_names=None, all_tests=None):
         if all_tests is not None:
             print("Available tests:")
             for number, name, _, display_name in all_tests:
-                print(f"  {number}. {display_name} (--tests {number} or --tests {name})")
+                print(
+                    f"  {number}. {display_name} (--tests {number} or --tests {name})"
+                )
         elif test_names is not None:
             for i, name in enumerate(test_names, 1):
                 print(f"  {i:2d}. {name}")
@@ -595,7 +603,9 @@ class MainPage:
     def add_tag_to_puzzle(self, puzzle_elem, tag_name):
         """Open the note-tags modal and add a tag."""
         icons = self.get_puzzle_icons(puzzle_elem)
-        assert len(icons) > 4, f"Not enough puzzle icons for note-tags (found {len(icons)})"
+        assert (
+            len(icons) > 4
+        ), f"Not enough puzzle icons for note-tags (found {len(icons)})"
         icons[4].click()
         self.page.wait_for_selector("dialog", timeout=DIALOG_TIMEOUT)
         tag_input = self.page.locator("dialog input[list='taglist']")
@@ -674,7 +684,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_solver_on_puzzle(self, puzzle_name, solver_name, timeout=REFRESH_TIMEOUT):
+    def wait_for_solver_on_puzzle(
+        self, puzzle_name, solver_name, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to show a solver on a puzzle's workstate tooltip."""
         self.page.wait_for_function(
             f"""() => {{
@@ -691,7 +703,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_solver_removed(self, puzzle_name, solver_name, timeout=REFRESH_TIMEOUT):
+    def wait_for_solver_removed(
+        self, puzzle_name, solver_name, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to show a solver removed from a puzzle."""
         self.page.wait_for_function(
             f"""() => {{
@@ -724,7 +738,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_solver_reassignment(self, old_puzzle, new_puzzle, solver_name, timeout=REFRESH_TIMEOUT):
+    def wait_for_solver_reassignment(
+        self, old_puzzle, new_puzzle, solver_name, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to show solver moved from old_puzzle to new_puzzle."""
         self.page.wait_for_function(
             f"""() => {{
@@ -745,7 +761,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_puzzle_in_round(self, puzzle_name, round_name, timeout=REFRESH_TIMEOUT):
+    def wait_for_puzzle_in_round(
+        self, puzzle_name, round_name, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to show a puzzle within a specific round."""
         self.page.wait_for_function(
             f"""() => {{
@@ -762,7 +780,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_puzzle_not_in_round(self, puzzle_name, round_name, timeout=REFRESH_TIMEOUT):
+    def wait_for_puzzle_not_in_round(
+        self, puzzle_name, round_name, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to confirm a puzzle is NOT in a specific round."""
         self.page.wait_for_function(
             f"""() => {{
@@ -779,7 +799,9 @@ class MainPage:
             timeout=timeout,
         )
 
-    def wait_for_puzzle_moved(self, puzzle_name, from_round, to_round, timeout=REFRESH_TIMEOUT):
+    def wait_for_puzzle_moved(
+        self, puzzle_name, from_round, to_round, timeout=REFRESH_TIMEOUT
+    ):
         """Wait for auto-refresh to show puzzle moved between rounds."""
         self.page.wait_for_function(
             f"""() => {{
@@ -846,16 +868,14 @@ class MainPage:
 
     def click_round_header(self, round_name):
         """Click a round header by name (via JavaScript)."""
-        self.page.evaluate(
-            f"""() => {{
+        self.page.evaluate(f"""() => {{
                 const rounds = document.querySelectorAll('.round');
                 for (let round of rounds) {{
                     const header = round.querySelector('.round-header');
                     if (header && header.innerText.includes('{round_name}')) {{ header.click(); return true; }}
                 }}
                 return false;
-            }}"""
-        )
+            }}""")
 
 
 # ============================================================================
@@ -876,13 +896,23 @@ def create_round_via_ui(page, round_name, base_url=BASE_URL):
     return {"name": unique_name.replace(" ", "")}
 
 
-def create_puzzle_via_ui(page, puzzle_name, round_name, is_meta=False, is_speculative=False, base_url=BASE_URL):
+def create_puzzle_via_ui(
+    page,
+    puzzle_name,
+    round_name,
+    is_meta=False,
+    is_speculative=False,
+    base_url=BASE_URL,
+):
     """Create a puzzle using the addpuzzle.php 5-step workflow. Returns {"name": sanitized}."""
     page.goto(f"{base_url}/addpuzzle.php?assumedid=testuser")
     page.wait_for_selector("input[name='name']", timeout=PAGE_LOAD_TIMEOUT)
 
     page.fill("input[name='name']", puzzle_name)
-    page.fill("input[name='puzzle_uri']", f"https://example.com/{puzzle_name.replace(' ', '_')}")
+    page.fill(
+        "input[name='puzzle_uri']",
+        f"https://example.com/{puzzle_name.replace(' ', '_')}",
+    )
     page.select_option("select[name='round_id']", label=round_name)
 
     if is_meta:

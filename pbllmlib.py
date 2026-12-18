@@ -10,6 +10,7 @@ import threading
 import fcntl
 import os
 import importlib.util
+
 # Embedding model for wiki RAG (GEMINI_EMBEDDING_MODEL). The index and every
 # query MUST use the same model (vectors from different models are not
 # comparable): the indexer stamps the model into the collection metadata and
@@ -17,7 +18,6 @@ import importlib.util
 # the indexer can use them without importing this module.
 from pblib import debug_log, DEFAULT_EMBEDDING_MODEL, embedding_model_id  # noqa: F401
 import pbrepolib
-
 
 # Lazy-loaded modules (imported on first use to speed up worker startup)
 genai = None
@@ -46,6 +46,7 @@ index_wiki = None
 load_wiki_config = None
 try:
     from scripts.wiki_indexer import index_wiki, load_config as load_wiki_config
+
     WIKI_INDEXER_AVAILABLE = True
 except ImportError:
     pass  # Silent - wiki indexing is optional
@@ -62,6 +63,7 @@ def _ensure_genai_imported():
         try:
             from google import genai as _genai
             from google.genai import types as _types
+
             genai = _genai
             types = _types
             debug_log(3, "google-genai SDK loaded (lazy import)")
@@ -78,6 +80,7 @@ def _ensure_chromadb_imported():
         try:
             import chromadb as _chromadb
             from chromadb.config import Settings as _Settings
+
             chromadb = _chromadb
             Settings = _Settings
             debug_log(3, "ChromaDB loaded (lazy import)")
@@ -384,10 +387,16 @@ def search_wiki(query, chromadb_path, api_key, n_results=5, embedding_model=None
     - Recency (more recently modified pages rank higher)
     """
     if not CHROMADB_AVAILABLE or not _ensure_chromadb_imported():
-        return {"status": "error", "error": "Wiki search not available - chromadb not installed"}
+        return {
+            "status": "error",
+            "error": "Wiki search not available - chromadb not installed",
+        }
 
     if not GEMINI_AVAILABLE or not _ensure_genai_imported():
-        return {"status": "error", "error": "Wiki search not available - google-genai not installed"}
+        return {
+            "status": "error",
+            "error": "Wiki search not available - google-genai not installed",
+        }
 
     collection = _init_wiki_search(chromadb_path, api_key)
     if collection is None:
@@ -481,16 +490,19 @@ def repo_sources(chromadb_path):
     cache = os.path.join(chromadb_path or "/var/lib/puzzleboss/chromadb", "_repos")
     return [
         pbrepolib.Source(
-            "puzzleboss2", APP_ROOT,
+            "puzzleboss2",
+            APP_ROOT,
             "The Puzzleboss application: API, web UI, BigJimmy bot, scripts and docs",
         ),
         pbrepolib.Source(
-            "runbooks", os.path.join(APP_ROOT, "infra-docs"),
+            "runbooks",
+            os.path.join(APP_ROOT, "infra-docs"),
             "Operations runbooks from the private infrastructure repository",
             restricted=True,
         ),
         pbrepolib.Source(
-            "puzzcord", os.path.join(cache, "puzzcord"),
+            "puzzcord",
+            os.path.join(cache, "puzzcord"),
             "The puzzcord Discord bot (fetched only when REPO_INDEX_PUZZCORD_REF is set)",
         ),
     ]
@@ -526,7 +538,9 @@ def _get_repo_collection(chromadb_path):
     global _chroma_client, _repo_collection
     if _repo_collection is not None:
         return _repo_collection
-    if not chromadb_path or not os.path.exists(os.path.join(chromadb_path, "chroma.sqlite3")):
+    if not chromadb_path or not os.path.exists(
+        os.path.join(chromadb_path, "chroma.sqlite3")
+    ):
         return None
     try:
         if _chroma_client is None:
@@ -539,14 +553,26 @@ def _get_repo_collection(chromadb_path):
     return _repo_collection
 
 
-def search_repos(query, chromadb_path, api_key, repo=None, embedding_model=None,
-                 allow_restricted=False):
+def search_repos(
+    query,
+    chromadb_path,
+    api_key,
+    repo=None,
+    embedding_model=None,
+    allow_restricted=False,
+):
     """Search the software's code and docs (and, when allowed, the runbooks)."""
     global _repo_collection
     if not CHROMADB_AVAILABLE or not _ensure_chromadb_imported():
-        return {"status": "error", "error": "Repository search not available - chromadb not installed"}
+        return {
+            "status": "error",
+            "error": "Repository search not available - chromadb not installed",
+        }
     if not GEMINI_AVAILABLE or not _ensure_genai_imported():
-        return {"status": "error", "error": "Repository search not available - google-genai not installed"}
+        return {
+            "status": "error",
+            "error": "Repository search not available - google-genai not installed",
+        }
 
     sources = pbrepolib.visible_sources(repo_sources(chromadb_path), allow_restricted)
     not_ready = {
@@ -577,7 +603,11 @@ def search_repos(query, chromadb_path, api_key, repo=None, embedding_model=None,
                     "results": [],
                 }
             return pbrepolib.search(
-                collection, _embed_fn(api_key, embedding_model), query, sources, repo=repo
+                collection,
+                _embed_fn(api_key, embedding_model),
+                query,
+                sources,
+                repo=repo,
             )
         except Exception as e:
             _repo_collection = None
@@ -705,7 +735,11 @@ def get_puzzles_by_tag(tag_name, get_tag_id_by_name_fn, get_puzzles_by_tag_id_fn
     # Find tag ID
     tag_id = get_tag_id_by_name_fn(tag_name)
     if tag_id is None:
-        return {"status": "error", "error": f"Tag '{tag_name}' not found", "puzzles": []}
+        return {
+            "status": "error",
+            "error": f"Tag '{tag_name}' not found",
+            "puzzles": [],
+        }
 
     # Get puzzles with this tag
     puzzles = get_puzzles_by_tag_id_fn(tag_id)
@@ -858,19 +892,24 @@ def execute_tool(
         return get_all_data(get_all_data_fn)
     elif tool_name == "search_wiki":
         return search_wiki(
-            tool_args.get("query", ""), wiki_chromadb_path, api_key,
+            tool_args.get("query", ""),
+            wiki_chromadb_path,
+            api_key,
             embedding_model=embedding_model,
         )
     elif tool_name == "search_repos":
         return search_repos(
-            tool_args.get("query", ""), wiki_chromadb_path, api_key,
+            tool_args.get("query", ""),
+            wiki_chromadb_path,
+            api_key,
             repo=tool_args.get("repo") or None,
             embedding_model=embedding_model,
             allow_restricted=allow_restricted,
         )
     elif tool_name == "read_repo_file":
         return read_repo_file(
-            tool_args.get("repo", ""), tool_args.get("path", ""),
+            tool_args.get("repo", ""),
+            tool_args.get("path", ""),
             wiki_chromadb_path,
             start_line=tool_args.get("start_line") or 1,
             allow_restricted=allow_restricted,
@@ -1154,15 +1193,23 @@ def index_repos(config):
     (a branch, tag or commit of dannybd/puzzcord to fetch and include; blank,
     the default, leaves puzzcord out).
     """
-    if str(config.get("REPO_INDEX_ENABLED", "true")).strip().lower() in ("false", "0", "no"):
+    if str(config.get("REPO_INDEX_ENABLED", "true")).strip().lower() in (
+        "false",
+        "0",
+        "no",
+    ):
         debug_log(3, "REPO_INDEX_ENABLED is false - skipping repository index")
         return 0
     api_key = config.get("GEMINI_API_KEY", "")
     if not api_key:
         debug_log(3, "GEMINI_API_KEY not configured - skipping repository index")
         return 0
-    if not (CHROMADB_AVAILABLE and _ensure_chromadb_imported()
-            and GEMINI_AVAILABLE and _ensure_genai_imported()):
+    if not (
+        CHROMADB_AVAILABLE
+        and _ensure_chromadb_imported()
+        and GEMINI_AVAILABLE
+        and _ensure_genai_imported()
+    ):
         return 0
 
     chromadb_path = config.get("WIKI_CHROMADB_PATH", "/var/lib/puzzleboss/chromadb")
@@ -1172,9 +1219,14 @@ def index_repos(config):
     puzzcord = next(s for s in sources if s.name == "puzzcord")
     if puzzcord_ref:
         try:
-            pbrepolib.fetch_github_tarball("dannybd/puzzcord", puzzcord_ref, puzzcord.root)
+            pbrepolib.fetch_github_tarball(
+                "dannybd/puzzcord", puzzcord_ref, puzzcord.root
+            )
         except Exception as e:
-            debug_log(2, f"Could not fetch puzzcord@{puzzcord_ref} for the repository index: {e}")
+            debug_log(
+                2,
+                f"Could not fetch puzzcord@{puzzcord_ref} for the repository index: {e}",
+            )
     else:
         pbrepolib._rmtree(puzzcord.root)
 
@@ -1184,7 +1236,9 @@ def index_repos(config):
     )
     embedding_model = config.get("GEMINI_EMBEDDING_MODEL")
     return pbrepolib.build_index(
-        client, sources, _embed_fn(api_key, embedding_model),
+        client,
+        sources,
+        _embed_fn(api_key, embedding_model),
         embedding_model_id(embedding_model),
     )
 
@@ -1234,7 +1288,9 @@ def _run_wiki_index_background():
             try:
                 count = index_repos(wiki_config)
                 if count:
-                    debug_log(3, f"Background repository index completed ({count} chunks)")
+                    debug_log(
+                        3, f"Background repository index completed ({count} chunks)"
+                    )
             except Exception as e:
                 debug_log(2, f"Background repository index error: {e}")
         finally:

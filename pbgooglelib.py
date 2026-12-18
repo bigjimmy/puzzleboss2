@@ -16,7 +16,6 @@ import pblib
 import json
 from pblib import debug_log, configstruct
 
-
 service = None
 sheetsservice = None
 creds = None
@@ -42,7 +41,9 @@ def _get_thread_http():
     """
     http = getattr(_thread_local, "authorized_http", None)
     if http is None and creds is not None:
-        http = google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=GOOGLE_HTTP_TIMEOUT_SEC))
+        http = google_auth_httplib2.AuthorizedHttp(
+            creds, http=httplib2.Http(timeout=GOOGLE_HTTP_TIMEOUT_SEC)
+        )
         _thread_local.authorized_http = http
     return http
 
@@ -140,12 +141,17 @@ def _get_service_account_info():
             return json.loads(sa_json)
         except json.JSONDecodeError as e:
             debug_log(0, f"SERVICE_ACCOUNT_JSON is invalid JSON: {e}")
-            raise Exception(f"SERVICE_ACCOUNT_JSON in config table is not valid JSON: {e}")
+            raise Exception(
+                f"SERVICE_ACCOUNT_JSON in config table is not valid JSON: {e}"
+            )
 
     # Fall back to file-based credential
     sa_file = configstruct.get("SERVICE_ACCOUNT_FILE", "service-account.json")
     if not os.path.exists(sa_file):
-        debug_log(0, f"Service account not configured: no SERVICE_ACCOUNT_JSON and file not found: {sa_file}")
+        debug_log(
+            0,
+            f"Service account not configured: no SERVICE_ACCOUNT_JSON and file not found: {sa_file}",
+        )
         raise Exception(
             "Google service account not configured. Set SERVICE_ACCOUNT_JSON in the config table "
             "with the full contents of your service account key file, or place the key file at "
@@ -215,7 +221,9 @@ def initdrive():
     sa_info = _get_service_account_info()
     subject = _get_impersonation_subject()
 
-    debug_log(4, f"Loading Drive/Sheets credentials from service account (subject: {subject})")
+    debug_log(
+        4, f"Loading Drive/Sheets credentials from service account (subject: {subject})"
+    )
     creds = service_account.Credentials.from_service_account_info(
         sa_info, scopes=SCOPES, subject=subject
     )
@@ -247,9 +255,7 @@ def _resolve_hunt_folder(fatal=False):
     _rate_limiter.acquire()
     huntfoldercheck = (
         service.files()
-        .list(
-            fields="files(name), files(id)", spaces="drive", q=f"name='{foldername}'"
-        )
+        .list(fields="files(name), files(id)", spaces="drive", q=f"name='{foldername}'")
         .execute()
     )
     matchingfolders = huntfoldercheck.get("files", None)
@@ -328,12 +334,23 @@ def get_puzzle_sheet_info_activity(myfileid, puzzlename=None):
         puzzlename: Optional puzzle name for logging
     """
     puzz_label = puzzlename if puzzlename else myfileid
-    debug_log(5, f"start _pb_activity read for puzzle {puzz_label} (fileid: {myfileid})")
+    debug_log(
+        5, f"start _pb_activity read for puzzle {puzz_label} (fileid: {myfileid})"
+    )
 
-    max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    max_retries = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+    )
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
-    result = {"editors": [], "sheetcount": None, "error": False, "error_transient": False}
+    result = {
+        "editors": [],
+        "sheetcount": None,
+        "error": False,
+        "error_transient": False,
+    }
 
     if configstruct["SKIP_GOOGLE_API"] == "true":
         debug_log(3, "google API skipped by config.")
@@ -378,10 +395,12 @@ def get_puzzle_sheet_info_activity(myfileid, puzzlename=None):
                 # Convert email to puzzleboss username (strip @domain)
                 solvername = email.split("@")[0] if "@" in email else email
 
-                result["editors"].append({
-                    "solvername": solvername,
-                    "timestamp": timestamp,
-                })
+                result["editors"].append(
+                    {
+                        "solvername": solvername,
+                        "timestamp": timestamp,
+                    }
+                )
 
                 # Use the most recent num_sheets value as the sheet count
                 if len(row) >= 3:
@@ -464,8 +483,12 @@ def get_puzzle_sheet_info_legacy(myfileid, puzzlename=None):
     puzz_label = puzzlename if puzzlename else myfileid
     debug_log(5, f"start (legacy) for puzzle {puzz_label} (fileid: {myfileid})")
 
-    max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    max_retries = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+    )
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     result = {"revisions": [], "sheetcount": None, "error": False}
 
@@ -591,8 +614,12 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
         debug_log(3, f"[{puzz_label}] Skipping repair (SKIP_GOOGLE_API)")
         return False
 
-    max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    max_retries = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+    )
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     threadsafe_http = _get_thread_http()
 
@@ -601,10 +628,14 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
     for attempt in range(max_retries):
         try:
             _rate_limiter.acquire()
-            spreadsheet = sheetsservice.spreadsheets().get(
-                spreadsheetId=sheet_id,
-                fields="sheets.properties",
-            ).execute(http=threadsafe_http)
+            spreadsheet = (
+                sheetsservice.spreadsheets()
+                .get(
+                    spreadsheetId=sheet_id,
+                    fields="sheets.properties",
+                )
+                .execute(http=threadsafe_http)
+            )
 
             for sheet in spreadsheet.get("sheets", []):
                 props = sheet.get("properties", {})
@@ -615,7 +646,10 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
         except Exception as e:
             if "429" in str(e) or "RATE_LIMIT_EXCEEDED" in str(e):
                 _increment_quota_failure()
-                debug_log(3, f"[{puzz_label}] Rate limit getting metadata, waiting {retry_delay}s (attempt {attempt + 1}/{max_retries})")
+                debug_log(
+                    3,
+                    f"[{puzz_label}] Rate limit getting metadata, waiting {retry_delay}s (attempt {attempt + 1}/{max_retries})",
+                )
                 time.sleep(retry_delay * random.uniform(0.5, 1.5))
             else:
                 debug_log(1, f"[{puzz_label}] Failed to get spreadsheet metadata: {e}")
@@ -631,19 +665,25 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
                 _rate_limiter.acquire()
                 sheetsservice.spreadsheets().batchUpdate(
                     spreadsheetId=sheet_id,
-                    body={"requests": [{
-                        "deleteSheet": {"sheetId": activity_tab_id}
-                    }]},
+                    body={"requests": [{"deleteSheet": {"sheetId": activity_tab_id}}]},
                 ).execute(http=threadsafe_http)
-                debug_log(2, f"[{puzz_label}] Deleted corrupt _pb_activity tab (sheetId={activity_tab_id})")
+                debug_log(
+                    2,
+                    f"[{puzz_label}] Deleted corrupt _pb_activity tab (sheetId={activity_tab_id})",
+                )
                 break
             except Exception as e:
                 if "429" in str(e) or "RATE_LIMIT_EXCEEDED" in str(e):
                     _increment_quota_failure()
-                    debug_log(3, f"[{puzz_label}] Rate limit deleting tab, waiting {retry_delay}s (attempt {attempt + 1}/{max_retries})")
+                    debug_log(
+                        3,
+                        f"[{puzz_label}] Rate limit deleting tab, waiting {retry_delay}s (attempt {attempt + 1}/{max_retries})",
+                    )
                     time.sleep(retry_delay * random.uniform(0.5, 1.5))
                 else:
-                    debug_log(1, f"[{puzz_label}] Failed to delete _pb_activity tab: {e}")
+                    debug_log(
+                        1, f"[{puzz_label}] Failed to delete _pb_activity tab: {e}"
+                    )
                     return False
         else:
             debug_log(1, f"[{puzz_label}] EXHAUSTED retries deleting _pb_activity tab")
@@ -654,17 +694,25 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
     # ── Step 3: Recreate the tab (hidden + protected + headers) ───
     try:
         _rate_limiter.acquire()
-        add_result = sheetsservice.spreadsheets().batchUpdate(
-            spreadsheetId=sheet_id,
-            body={"requests": [{
-                "addSheet": {
-                    "properties": {
-                        "title": _ACTIVITY_SHEET_NAME,
-                        "hidden": True,
-                    }
-                }
-            }]},
-        ).execute(http=threadsafe_http)
+        add_result = (
+            sheetsservice.spreadsheets()
+            .batchUpdate(
+                spreadsheetId=sheet_id,
+                body={
+                    "requests": [
+                        {
+                            "addSheet": {
+                                "properties": {
+                                    "title": _ACTIVITY_SHEET_NAME,
+                                    "hidden": True,
+                                }
+                            }
+                        }
+                    ]
+                },
+            )
+            .execute(http=threadsafe_http)
+        )
 
         new_sheet_id = add_result["replies"][0]["addSheet"]["properties"]["sheetId"]
 
@@ -681,15 +729,19 @@ def repair_activity_sheet(sheet_id: str, puzzlename: Optional[str] = None) -> bo
         _rate_limiter.acquire()
         sheetsservice.spreadsheets().batchUpdate(
             spreadsheetId=sheet_id,
-            body={"requests": [{
-                "addProtectedRange": {
-                    "protectedRange": {
-                        "range": {"sheetId": new_sheet_id},
-                        "description": "Managed by Puzzleboss — do not edit manually.",
-                        "warningOnly": True,
+            body={
+                "requests": [
+                    {
+                        "addProtectedRange": {
+                            "protectedRange": {
+                                "range": {"sheetId": new_sheet_id},
+                                "description": "Managed by Puzzleboss — do not edit manually.",
+                                "warningOnly": True,
+                            }
+                        }
                     }
-                }
-            }]},
+                ]
+            },
         ).execute(http=threadsafe_http)
 
         debug_log(2, f"[{puzz_label}] Recreated _pb_activity sheet successfully")
@@ -717,14 +769,20 @@ def create_round_folder(foldername):
         "parents": [pblib.huntfolderid],
     }
 
-    max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    max_retries = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+    )
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     folder_file = None
     for attempt in range(max_retries):
         try:
             _rate_limiter.acquire()
-            folder_file = service.files().create(body=file_metadata, fields="id").execute()
+            folder_file = (
+                service.files().create(body=file_metadata, fields="id").execute()
+            )
             debug_log(4, f"folder id returned: {folder_file.get('id')}")
             break  # Success
         except Exception as e:
@@ -781,9 +839,7 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
     Apps Script API activation. Otherwise the source is, as before, the
     SHEETS_TEMPLATE_ID copy or a blank spreadsheet ("none").
     """
-    debug_log(
-        4, f"start with parentfolder: {parentfolder}, puzzledict {puzzledict}"
-    )
+    debug_log(4, f"start with parentfolder: {parentfolder}, puzzledict {puzzledict}")
     name = puzzledict["name"]
 
     if configstruct["SKIP_GOOGLE_API"] == "true":
@@ -798,13 +854,21 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
         "mimeType": "application/vnd.google-apps.spreadsheet",
     }
 
-    max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    max_retries = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+    )
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     # Source of the new file: the tracked template if configured, else the
     # legacy SHEETS_TEMPLATE_ID copy, else ("none") a blank spreadsheet.
     tracked_source = tracked_template_id()
-    legacy_source = None if configstruct["SHEETS_TEMPLATE_ID"] == "none" else configstruct["SHEETS_TEMPLATE_ID"]
+    legacy_source = (
+        None
+        if configstruct["SHEETS_TEMPLATE_ID"] == "none"
+        else configstruct["SHEETS_TEMPLATE_ID"]
+    )
     source_id = tracked_source or legacy_source
     tracked = bool(tracked_source)
 
@@ -814,7 +878,9 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
         try:
             _rate_limiter.acquire()
             if source_id is None:
-                sheet_file = service.files().create(body=file_metadata, fields="id").execute()
+                sheet_file = (
+                    service.files().create(body=file_metadata, fields="id").execute()
+                )
                 debug_log(4, f"file ID returned from creation: {sheet_file.get('id')}")
             else:
                 sheet_file = (
@@ -826,7 +892,10 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
                     )
                     .execute()
                 )
-                debug_log(4, f"file ID returned from copy of {source_id}: {sheet_file.get('id')}")
+                debug_log(
+                    4,
+                    f"file ID returned from copy of {source_id}: {sheet_file.get('id')}",
+                )
             break  # Success
         except Exception as e:
             if "429" in str(e) or "RATE_LIMIT_EXCEEDED" in str(e):
@@ -1090,9 +1159,7 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
                 sys.exit(255)
 
     if response is None:
-        debug_log(
-            0, f"EXHAUSTED all {max_retries} retries on batchUpdate - giving up"
-        )
+        debug_log(0, f"EXHAUSTED all {max_retries} retries on batchUpdate - giving up")
         sys.exit(255)
 
     permission = {
@@ -1131,7 +1198,9 @@ def create_puzzle_sheet_with_tracking(parentfolder, puzzledict):
         sys.exit(255)
 
     if tracked:
-        _clear_copied_activity_rows(sheet_file.get("id"), name, max_retries, retry_delay)
+        _clear_copied_activity_rows(
+            sheet_file.get("id"), name, max_retries, retry_delay
+        )
 
     return sheet_file.get("id"), tracked
 
@@ -1158,11 +1227,16 @@ def _clear_copied_activity_rows(sheet_id, puzz_label, max_retries, retry_delay):
             return True
         except Exception as e:
             if _is_rate_limit_error(e):
-                debug_log(3, f"[{puzz_label}] Rate limit clearing _pb_activity, waiting {retry_delay}s "
-                          f"(attempt {attempt + 1}/{max_retries}): {e}")
+                debug_log(
+                    3,
+                    f"[{puzz_label}] Rate limit clearing _pb_activity, waiting {retry_delay}s "
+                    f"(attempt {attempt + 1}/{max_retries}): {e}",
+                )
                 _retry_sleep(retry_delay, attempt, max_retries)
             else:
-                debug_log(2, f"[{puzz_label}] Could not clear copied _pb_activity rows: {e}")
+                debug_log(
+                    2, f"[{puzz_label}] Could not clear copied _pb_activity rows: {e}"
+                )
                 return False
     debug_log(2, f"[{puzz_label}] EXHAUSTED retries clearing copied _pb_activity rows")
     return False
@@ -1249,11 +1323,13 @@ function onEdit(e) {
 }
 """
 
-_APPS_SCRIPT_MANIFEST = json.dumps({
-    "timeZone": "America/New_York",
-    "exceptionLogging": "STACKDRIVER",
-    "runtimeVersion": "V8",
-})
+_APPS_SCRIPT_MANIFEST = json.dumps(
+    {
+        "timeZone": "America/New_York",
+        "exceptionLogging": "STACKDRIVER",
+        "runtimeVersion": "V8",
+    }
+)
 
 _ACTIVITY_SHEET_NAME = "_pb_activity"
 _ACTIVITY_HEADERS = ["editor", "timestamp", "num_sheets"]
@@ -1279,7 +1355,9 @@ def _is_rate_limit_error(e) -> bool:
     RESOURCE_EXHAUSTED that the Apps Script API returns once one user has
     created too many script projects."""
     text = str(e)
-    return "429" in text or "RATE_LIMIT_EXCEEDED" in text or "RESOURCE_EXHAUSTED" in text
+    return (
+        "429" in text or "RATE_LIMIT_EXCEEDED" in text or "RESOURCE_EXHAUSTED" in text
+    )
 
 
 def _retry_sleep(retry_delay, attempt, max_retries):
@@ -1298,7 +1376,10 @@ def _resolve_addon_source(puzz_label):
         addon_code = _APPS_SCRIPT_ONEDIT_CODE
         debug_log(4, f"[{puzz_label}] Using default onEdit activity tracker")
     else:
-        debug_log(3, f"[{puzz_label}] Using custom Apps Script code from config (GOOGLE_APPS_SCRIPT_CODE)")
+        debug_log(
+            3,
+            f"[{puzz_label}] Using custom Apps Script code from config (GOOGLE_APPS_SCRIPT_CODE)",
+        )
 
     if not addon_manifest:
         addon_manifest = _APPS_SCRIPT_MANIFEST
@@ -1307,7 +1388,10 @@ def _resolve_addon_source(puzz_label):
         try:
             json.loads(addon_manifest)
         except json.JSONDecodeError as e:
-            debug_log(1, f"[{puzz_label}] GOOGLE_APPS_SCRIPT_MANIFEST is invalid JSON ({e}), using default")
+            debug_log(
+                1,
+                f"[{puzz_label}] GOOGLE_APPS_SCRIPT_MANIFEST is invalid JSON ({e}), using default",
+            )
             addon_manifest = _APPS_SCRIPT_MANIFEST
     return addon_code, addon_manifest
 
@@ -1321,7 +1405,10 @@ def _get_script_service(puzz_label):
             sa_info = _get_service_account_info()
             subject = _get_impersonation_subject()
             if not sa_info or not subject:
-                debug_log(1, f"[{puzz_label}] Cannot activate via API — service account not configured")
+                debug_log(
+                    1,
+                    f"[{puzz_label}] Cannot activate via API — service account not configured",
+                )
                 return None
             try:
                 api_creds = service_account.Credentials.from_service_account_info(
@@ -1335,14 +1422,18 @@ def _get_script_service(puzz_label):
                 )
                 api_creds.refresh(Request())
                 _script_service = build("script", "v1", credentials=api_creds)
-                debug_log(3, f"[{puzz_label}] Created and cached Apps Script service client")
+                debug_log(
+                    3, f"[{puzz_label}] Created and cached Apps Script service client"
+                )
             except Exception as e:
                 debug_log(1, f"[{puzz_label}] Failed to create API credentials: {e}")
                 return None
         return _script_service
 
 
-def _create_bound_script(script_service, sheet_id, puzz_label, max_retries, retry_delay, result):
+def _create_bound_script(
+    script_service, sheet_id, puzz_label, max_retries, retry_delay, result
+):
     """projects.create a container-bound script on sheet_id. Returns the
     script id, or None with result["status"]/["error"] set.
 
@@ -1354,10 +1445,16 @@ def _create_bound_script(script_service, sheet_id, puzz_label, max_retries, retr
     for attempt in range(max_retries):
         try:
             _rate_limiter.acquire()
-            project = script_service.projects().create(body={
-                "title": "Puzzle Tools",
-                "parentId": sheet_id,
-            }).execute()
+            project = (
+                script_service.projects()
+                .create(
+                    body={
+                        "title": "Puzzle Tools",
+                        "parentId": sheet_id,
+                    }
+                )
+                .execute()
+            )
             script_id = project["scriptId"]
             debug_log(3, f"[{puzz_label}] Created script project {script_id}")
             return script_id
@@ -1366,22 +1463,30 @@ def _create_bound_script(script_service, sheet_id, puzz_label, max_retries, retr
                 _increment_quota_failure()
                 result["rate_limited_hits"] += 1
                 last_error = str(e)
-                debug_log(2, f"[{puzz_label}] Rate limit creating script, waiting {retry_delay}s "
-                          f"(attempt {attempt + 1}/{max_retries}): {e}")
+                debug_log(
+                    2,
+                    f"[{puzz_label}] Rate limit creating script, waiting {retry_delay}s "
+                    f"(attempt {attempt + 1}/{max_retries}): {e}",
+                )
                 _retry_sleep(retry_delay, attempt, max_retries)
             else:
                 debug_log(1, f"[{puzz_label}] Failed to create script project: {e}")
                 result["status"] = ACTIVATION_FAILED
                 result["error"] = str(e)
                 return None
-    debug_log(1, f"[{puzz_label}] EXHAUSTED retries creating script project "
-              f"({max_retries} attempts); last error: {last_error}")
+    debug_log(
+        1,
+        f"[{puzz_label}] EXHAUSTED retries creating script project "
+        f"({max_retries} attempts); last error: {last_error}",
+    )
     result["status"] = ACTIVATION_RATE_LIMITED
     result["error"] = last_error
     return None
 
 
-def _push_script_content(script_service, script_id, puzz_label, max_retries, retry_delay, result):
+def _push_script_content(
+    script_service, script_id, puzz_label, max_retries, retry_delay, result
+):
     """updateContent the add-on code onto script_id. Returns True on success,
     else False with result["status"]/["error"] set."""
     addon_code, addon_manifest = _resolve_addon_source(puzz_label)
@@ -1393,30 +1498,41 @@ def _push_script_content(script_service, script_id, puzz_label, max_retries, ret
                 scriptId=script_id,
                 body={
                     "files": [
-                        {"name": "Code", "type": "SERVER_JS",
-                         "source": addon_code},
-                        {"name": "appsscript", "type": "JSON",
-                         "source": addon_manifest},
+                        {"name": "Code", "type": "SERVER_JS", "source": addon_code},
+                        {
+                            "name": "appsscript",
+                            "type": "JSON",
+                            "source": addon_manifest,
+                        },
                     ]
-                }
+                },
             ).execute()
-            debug_log(3, f"[{puzz_label}] Pushed Apps Script code to script {script_id} ({len(addon_code)} chars)")
+            debug_log(
+                3,
+                f"[{puzz_label}] Pushed Apps Script code to script {script_id} ({len(addon_code)} chars)",
+            )
             return True
         except Exception as e:
             if _is_rate_limit_error(e):
                 _increment_quota_failure()
                 result["rate_limited_hits"] += 1
                 last_error = str(e)
-                debug_log(2, f"[{puzz_label}] Rate limit pushing code, waiting {retry_delay}s "
-                          f"(attempt {attempt + 1}/{max_retries}): {e}")
+                debug_log(
+                    2,
+                    f"[{puzz_label}] Rate limit pushing code, waiting {retry_delay}s "
+                    f"(attempt {attempt + 1}/{max_retries}): {e}",
+                )
                 _retry_sleep(retry_delay, attempt, max_retries)
             else:
                 debug_log(1, f"[{puzz_label}] Failed to push script code: {e}")
                 result["status"] = ACTIVATION_FAILED
                 result["error"] = str(e)
                 return False
-    debug_log(1, f"[{puzz_label}] EXHAUSTED retries pushing script code "
-              f"({max_retries} attempts); last error: {last_error}")
+    debug_log(
+        1,
+        f"[{puzz_label}] EXHAUSTED retries pushing script code "
+        f"({max_retries} attempts); last error: {last_error}",
+    )
     result["status"] = ACTIVATION_RATE_LIMITED
     result["error"] = last_error
     return False
@@ -1429,21 +1545,25 @@ def _head_and_protect_activity_tab(sheet_id, tab_sheet_id):
         spreadsheetId=sheet_id,
         range=f"{_ACTIVITY_SHEET_NAME}!A1:C1",
         valueInputOption="RAW",
-        body={"values": [_ACTIVITY_HEADERS]}
+        body={"values": [_ACTIVITY_HEADERS]},
     ).execute()
 
     _rate_limiter.acquire()
     sheetsservice.spreadsheets().batchUpdate(
         spreadsheetId=sheet_id,
-        body={"requests": [{
-            "addProtectedRange": {
-                "protectedRange": {
-                    "range": {"sheetId": tab_sheet_id},
-                    "description": "Managed by Puzzleboss — do not edit manually.",
-                    "warningOnly": True,
+        body={
+            "requests": [
+                {
+                    "addProtectedRange": {
+                        "protectedRange": {
+                            "range": {"sheetId": tab_sheet_id},
+                            "description": "Managed by Puzzleboss — do not edit manually.",
+                            "warningOnly": True,
+                        }
+                    }
                 }
-            }
-        }]}
+            ]
+        },
     ).execute()
 
 
@@ -1451,8 +1571,9 @@ def _new_result():
     return {"status": None, "error": None, "rate_limited_hits": 0}
 
 
-def try_activate_puzzle_sheet(sheet_id: str, puzzlename: Optional[str] = None,
-                              max_retries: Optional[int] = None) -> dict:
+def try_activate_puzzle_sheet(
+    sheet_id: str, puzzlename: Optional[str] = None, max_retries: Optional[int] = None
+) -> dict:
     """
     Activate puzzle tools/tracking via the official Apps Script API, and say
     how it went.
@@ -1486,7 +1607,9 @@ def try_activate_puzzle_sheet(sheet_id: str, puzzlename: Optional[str] = None,
     """
     result = _new_result()
     puzz_label = puzzlename if puzzlename else sheet_id
-    debug_log(4, f"[{puzz_label}] activate_puzzle_sheet_via_api start (sheet_id: {sheet_id})")
+    debug_log(
+        4, f"[{puzz_label}] activate_puzzle_sheet_via_api start (sheet_id: {sheet_id})"
+    )
 
     if configstruct.get("SKIP_GOOGLE_API") == "true":
         debug_log(3, f"[{puzz_label}] Skipping API activation (SKIP_GOOGLE_API)")
@@ -1494,9 +1617,13 @@ def try_activate_puzzle_sheet(sheet_id: str, puzzlename: Optional[str] = None,
         return result
 
     if max_retries is None:
-        max_retries = int(configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES))
+        max_retries = int(
+            configstruct.get("BIGJIMMY_QUOTAFAIL_MAX_RETRIES", _DEFAULT_MAX_RETRIES)
+        )
     max_retries = max(1, int(max_retries))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     script_service = _get_script_service(puzz_label)
     if script_service is None:
@@ -1505,53 +1632,76 @@ def try_activate_puzzle_sheet(sheet_id: str, puzzlename: Optional[str] = None,
         return result
 
     # ── Step 1: Create container-bound script project ──────────────
-    script_id = _create_bound_script(script_service, sheet_id, puzz_label, max_retries, retry_delay, result)
+    script_id = _create_bound_script(
+        script_service, sheet_id, puzz_label, max_retries, retry_delay, result
+    )
     if script_id is None:
         return result
 
     # ── Step 2: Push Apps Script code ───────────────────────────────
-    if not _push_script_content(script_service, script_id, puzz_label, max_retries, retry_delay, result):
+    if not _push_script_content(
+        script_service, script_id, puzz_label, max_retries, retry_delay, result
+    ):
         return result
 
     # ── Step 3: Pre-create _pb_activity sheet (hidden + protected) ─
     # Reuse the module-level sheetsservice instead of build()ing a new one.
     try:
         _rate_limiter.acquire()
-        add_result = sheetsservice.spreadsheets().batchUpdate(
-            spreadsheetId=sheet_id,
-            body={"requests": [{
-                "addSheet": {
-                    "properties": {
-                        "title": _ACTIVITY_SHEET_NAME,
-                        "hidden": True,
-                    }
-                }
-            }]}
-        ).execute()
+        add_result = (
+            sheetsservice.spreadsheets()
+            .batchUpdate(
+                spreadsheetId=sheet_id,
+                body={
+                    "requests": [
+                        {
+                            "addSheet": {
+                                "properties": {
+                                    "title": _ACTIVITY_SHEET_NAME,
+                                    "hidden": True,
+                                }
+                            }
+                        }
+                    ]
+                },
+            )
+            .execute()
+        )
 
-        activity_sheet_id = add_result["replies"][0]["addSheet"]["properties"]["sheetId"]
+        activity_sheet_id = add_result["replies"][0]["addSheet"]["properties"][
+            "sheetId"
+        ]
         _head_and_protect_activity_tab(sheet_id, activity_sheet_id)
         debug_log(3, f"[{puzz_label}] Created hidden + protected _pb_activity sheet")
 
     except Exception as e:
         # Non-fatal — the onEdit trigger will create _pb_activity if missing
-        debug_log(2, f"[{puzz_label}] Could not pre-create _pb_activity sheet: {e} "
-                  "(trigger will create it on first edit)")
+        debug_log(
+            2,
+            f"[{puzz_label}] Could not pre-create _pb_activity sheet: {e} "
+            "(trigger will create it on first edit)",
+        )
 
-    debug_log(3, f"[{puzz_label}] Apps Script API activation complete (script_id={script_id})")
+    debug_log(
+        3, f"[{puzz_label}] Apps Script API activation complete (script_id={script_id})"
+    )
     result["status"] = ACTIVATION_ACTIVATED
     return result
 
 
-def activate_puzzle_sheet_via_api(sheet_id: str, puzzlename: Optional[str] = None,
-                                  max_retries: Optional[int] = None) -> bool:
+def activate_puzzle_sheet_via_api(
+    sheet_id: str, puzzlename: Optional[str] = None, max_retries: Optional[int] = None
+) -> bool:
     """
     Activate puzzle tools/tracking via the Apps Script API (see
     try_activate_puzzle_sheet). Returns True on success, False on failure.
     Failures are non-fatal; bigjimmybot falls back to the legacy Revisions
     API for tracking and retries the activation later.
     """
-    return try_activate_puzzle_sheet(sheet_id, puzzlename, max_retries)["status"] == ACTIVATION_ACTIVATED
+    return (
+        try_activate_puzzle_sheet(sheet_id, puzzlename, max_retries)["status"]
+        == ACTIVATION_ACTIVATED
+    )
 
 
 # ── Tracked sheet template ──────────────────────────────────────────
@@ -1597,7 +1747,9 @@ def build_sheet_template(max_retries: Optional[int] = None) -> dict:
     if max_retries is None:
         max_retries = 2
     max_retries = max(1, int(max_retries))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     initdrive()
     script_service = _get_script_service(label)
@@ -1608,30 +1760,56 @@ def build_sheet_template(max_retries: Optional[int] = None) -> dict:
 
     try:
         _rate_limiter.acquire()
-        created = sheetsservice.spreadsheets().create(
-            body={
-                "properties": {"title": SHEET_TEMPLATE_TITLE},
-                "sheets": [
-                    {"properties": {
-                        "sheetId": _TEMPLATE_METADATA_SHEET_ID, "title": "Metadata", "index": 0,
-                        "gridProperties": {"rowCount": 7, "columnCount": 2, "hideGridlines": True},
-                    }},
-                    {"properties": {
-                        "sheetId": _TEMPLATE_WORK_SHEET_ID, "title": "Work", "index": 1,
-                        "gridProperties": {"rowCount": 100, "columnCount": 26, "frozenRowCount": 1},
-                    }},
-                    {"properties": {
-                        "sheetId": _TEMPLATE_ACTIVITY_SHEET_ID, "title": _ACTIVITY_SHEET_NAME,
-                        "index": 2, "hidden": True,
-                    }},
-                ],
-            },
-            fields="spreadsheetId",
-        ).execute()
+        created = (
+            sheetsservice.spreadsheets()
+            .create(
+                body={
+                    "properties": {"title": SHEET_TEMPLATE_TITLE},
+                    "sheets": [
+                        {
+                            "properties": {
+                                "sheetId": _TEMPLATE_METADATA_SHEET_ID,
+                                "title": "Metadata",
+                                "index": 0,
+                                "gridProperties": {
+                                    "rowCount": 7,
+                                    "columnCount": 2,
+                                    "hideGridlines": True,
+                                },
+                            }
+                        },
+                        {
+                            "properties": {
+                                "sheetId": _TEMPLATE_WORK_SHEET_ID,
+                                "title": "Work",
+                                "index": 1,
+                                "gridProperties": {
+                                    "rowCount": 100,
+                                    "columnCount": 26,
+                                    "frozenRowCount": 1,
+                                },
+                            }
+                        },
+                        {
+                            "properties": {
+                                "sheetId": _TEMPLATE_ACTIVITY_SHEET_ID,
+                                "title": _ACTIVITY_SHEET_NAME,
+                                "index": 2,
+                                "hidden": True,
+                            }
+                        },
+                    ],
+                },
+                fields="spreadsheetId",
+            )
+            .execute()
+        )
         template_id = created["spreadsheetId"]
     except Exception as e:
         debug_log(1, f"[{label}] Failed to create template spreadsheet: {e}")
-        result["status"] = ACTIVATION_RATE_LIMITED if _is_rate_limit_error(e) else ACTIVATION_FAILED
+        result["status"] = (
+            ACTIVATION_RATE_LIMITED if _is_rate_limit_error(e) else ACTIVATION_FAILED
+        )
         result["error"] = str(e)
         return result
 
@@ -1641,26 +1819,38 @@ def build_sheet_template(max_retries: Optional[int] = None) -> dict:
         _head_and_protect_activity_tab(template_id, _TEMPLATE_ACTIVITY_SHEET_ID)
     except Exception as e:
         debug_log(1, f"[{label}] Failed to set up _pb_activity on the template: {e}")
-        result["status"] = ACTIVATION_RATE_LIMITED if _is_rate_limit_error(e) else ACTIVATION_FAILED
+        result["status"] = (
+            ACTIVATION_RATE_LIMITED if _is_rate_limit_error(e) else ACTIVATION_FAILED
+        )
         result["error"] = str(e)
     else:
-        script_id = _create_bound_script(script_service, template_id, label, max_retries, retry_delay, result)
+        script_id = _create_bound_script(
+            script_service, template_id, label, max_retries, retry_delay, result
+        )
         if script_id is not None and _push_script_content(
             script_service, script_id, label, max_retries, retry_delay, result
         ):
             result["status"] = ACTIVATION_ACTIVATED
             result["template_id"] = template_id
             result["script_id"] = script_id
-            debug_log(2, f"[{label}] Tracked sheet template built: {template_id} (script {script_id})")
+            debug_log(
+                2,
+                f"[{label}] Tracked sheet template built: {template_id} (script {script_id})",
+            )
             return result
 
-    debug_log(1, f"[{label}] Template build failed ({result['status']}): {result['error']}; "
-              f"trashing half-built spreadsheet {template_id}")
+    debug_log(
+        1,
+        f"[{label}] Template build failed ({result['status']}): {result['error']}; "
+        f"trashing half-built spreadsheet {template_id}",
+    )
     delete_puzzle_sheet(template_id)
     return result
 
 
-def refresh_sheet_template_script(script_id: str, max_retries: Optional[int] = None) -> dict:
+def refresh_sheet_template_script(
+    script_id: str, max_retries: Optional[int] = None
+) -> dict:
     """Push the current GOOGLE_APPS_SCRIPT_CODE / manifest onto the existing
     template's bound script (updateContent only: no projects.create, so the
     per-user creation quota is not touched). Later copies get the new code;
@@ -1678,16 +1868,23 @@ def refresh_sheet_template_script(script_id: str, max_retries: Optional[int] = N
     if max_retries is None:
         max_retries = 2
     max_retries = max(1, int(max_retries))
-    retry_delay = int(configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS))
+    retry_delay = int(
+        configstruct.get("BIGJIMMY_QUOTAFAIL_DELAY", _DEFAULT_RETRY_DELAY_SECONDS)
+    )
 
     script_service = _get_script_service(label)
     if script_service is None:
         result["status"] = ACTIVATION_FAILED
         result["error"] = "Apps Script API client unavailable"
         return result
-    if _push_script_content(script_service, script_id, label, max_retries, retry_delay, result):
+    if _push_script_content(
+        script_service, script_id, label, max_retries, retry_delay, result
+    ):
         result["status"] = ACTIVATION_ACTIVATED
-        debug_log(2, f"[{label}] Refreshed template script {script_id} with current GOOGLE_APPS_SCRIPT_CODE")
+        debug_log(
+            2,
+            f"[{label}] Refreshed template script {script_id} with current GOOGLE_APPS_SCRIPT_CODE",
+        )
     return result
 
 
@@ -1756,7 +1953,10 @@ def account_changes_disabled():
     it should be able to create sheets and folders, but its solver table is a
     copy, and deleting a "test" solver must not delete a real person's account.
     """
-    return str(configstruct.get("GOOGLE_ACCOUNT_CHANGES_DISABLED", "")).strip().lower() == "true"
+    return (
+        str(configstruct.get("GOOGLE_ACCOUNT_CHANGES_DISABLED", "")).strip().lower()
+        == "true"
+    )
 
 
 def provision_new_google_user(username, firstname, lastname, recovery_email=None):
@@ -1782,8 +1982,15 @@ def provision_new_google_user(username, firstname, lastname, recovery_email=None
       "error"          -- provisioning failed; message explains why
     """
     if account_changes_disabled():
-        debug_log(2, f"refusing to provision Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
-        return ("error", None, "Google account changes are disabled in this environment")
+        debug_log(
+            2,
+            f"refusing to provision Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED",
+        )
+        return (
+            "error",
+            None,
+            "Google account changes are disabled in this environment",
+        )
     initadmin()
     userservice = build("admin", "directory_v1", credentials=admincreds)
     email = f"{username}@{configstruct['DOMAINNAME']}"
@@ -1836,10 +2043,14 @@ def provision_new_google_user(username, firstname, lastname, recovery_email=None
         )
         return "already_active", None, "OK"
 
-    result = change_google_user_password(username, temp_password, change_password_at_next_login=True)
+    result = change_google_user_password(
+        username, temp_password, change_password_at_next_login=True
+    )
     if result != "OK":
         return "error", None, result
-    debug_log(4, f"Reissued temp password for existing (not-yet-activated) user {username}")
+    debug_log(
+        4, f"Reissued temp password for existing (not-yet-activated) user {username}"
+    )
     return "reissued", temp_password, "OK"
 
 
@@ -1853,7 +2064,10 @@ def delete_google_user(username):
     if account_changes_disabled():
         # Same outcome as SKIP_GOOGLE_API for this one operation: the solver
         # row goes, the Workspace account is left alone.
-        debug_log(2, f"NOT deleting Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
+        debug_log(
+            2,
+            f"NOT deleting Google account {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED",
+        )
         return "OK"
 
     initadmin()
@@ -1876,7 +2090,9 @@ def delete_google_user(username):
     return "OK"
 
 
-def change_google_user_password(username, password, change_password_at_next_login=False):
+def change_google_user_password(
+    username, password, change_password_at_next_login=False
+):
     """Change a Google Workspace user's password. Returns 'OK' or error message.
 
     change_password_at_next_login=True marks the new password as one-time:
@@ -1887,7 +2103,10 @@ def change_google_user_password(username, password, change_password_at_next_logi
     debug_log(4, f"start with (username, password): {username} REDACTED")
     msg = ""
     if account_changes_disabled():
-        debug_log(2, f"refusing to change Google password for {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED")
+        debug_log(
+            2,
+            f"refusing to change Google password for {username}: GOOGLE_ACCOUNT_CHANGES_DISABLED",
+        )
         return "Google account changes are disabled in this environment"
     initadmin()
 
@@ -1898,7 +2117,9 @@ def change_google_user_password(username, password, change_password_at_next_logi
         userbody["changePasswordAtNextLogin"] = True
 
     safe_body = {**userbody, "password": "REDACTED"}
-    debug_log(5, f"Attempting to change user pass with post body: {json.dumps(safe_body)}")
+    debug_log(
+        5, f"Attempting to change user pass with post body: {json.dumps(safe_body)}"
+    )
     try:
         _rate_limiter.acquire()
         changeresponse = (

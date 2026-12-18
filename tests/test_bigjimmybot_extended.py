@@ -26,31 +26,31 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 # import the real pblib (e.g. test_pblib_cache).
 _saved_modules = {
     name: sys.modules.get(name)
-    for name in ('MySQLdb', 'MySQLdb.cursors', 'pbgooglelib', 'pblib')
+    for name in ("MySQLdb", "MySQLdb.cursors", "pbgooglelib", "pblib")
 }
 
-sys.modules['MySQLdb'] = MagicMock()
-sys.modules['MySQLdb.cursors'] = MagicMock()
-sys.modules['pbgooglelib'] = MagicMock()
+sys.modules["MySQLdb"] = MagicMock()
+sys.modules["MySQLdb.cursors"] = MagicMock()
+sys.modules["pbgooglelib"] = MagicMock()
 
 # Mock pblib module with minimal config
 pblib_mock = MagicMock()
 pblib_mock.config = {
-    'MYSQL': {
-        'HOST': 'localhost',
-        'USERNAME': 'test',
-        'PASSWORD': 'test',
-        'DATABASE': 'test',
+    "MYSQL": {
+        "HOST": "localhost",
+        "USERNAME": "test",
+        "PASSWORD": "test",
+        "DATABASE": "test",
     },
 }
 pblib_mock.configstruct = {
-    'BIGJIMMY_AUTOASSIGN': 'true',
-    'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES': '10',
-    'BIGJIMMY_ABANDONED_STATUS': 'Abandoned'
+    "BIGJIMMY_AUTOASSIGN": "true",
+    "BIGJIMMY_ABANDONED_TIMEOUT_MINUTES": "10",
+    "BIGJIMMY_ABANDONED_STATUS": "Abandoned",
 }
 pblib_mock.debug_log = lambda level, msg: None  # Suppress debug logs in tests
 pblib_mock.create_db_connection.return_value = MagicMock()
-sys.modules['pblib'] = pblib_mock
+sys.modules["pblib"] = pblib_mock
 
 # Now we can import bigjimmybot
 from bigjimmybot import (
@@ -82,8 +82,8 @@ from conftest import load_fixture
 class TestRecordSolverActivity:
     """Test _record_solver_activity function."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.log_activity')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.log_activity")
     def test_record_activity_success(self, mock_log_activity, mock_conn):
         """Test successfully recording solver activity."""
         # Test
@@ -95,19 +95,24 @@ class TestRecordSolverActivity:
             123, "revise", 456, "bigjimmybot", mock_conn.return_value, timestamp=None
         )
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.log_activity')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.log_activity")
     def test_record_activity_with_edit_ts(self, mock_log_activity, mock_conn):
         """Test recording activity with explicit edit timestamp."""
         result = _record_solver_activity(123, 456, "test-thread", edit_ts=1770873089)
 
         assert result is True
         mock_log_activity.assert_called_once_with(
-            123, "revise", 456, "bigjimmybot", mock_conn.return_value, timestamp=1770873089
+            123,
+            "revise",
+            456,
+            "bigjimmybot",
+            mock_conn.return_value,
+            timestamp=1770873089,
         )
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.log_activity')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.log_activity")
     def test_record_activity_db_failure(self, mock_log_activity, mock_conn):
         """Test handling database failure when recording activity."""
         # Mock database failure
@@ -123,8 +128,8 @@ class TestRecordSolverActivity:
 class TestAssignSolverToPuzzle:
     """Test _assign_solver_to_puzzle function."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.assign_solver_to_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.assign_solver_to_puzzle")
     def test_assign_solver_success(self, mock_assign, mock_conn):
         """Test successfully assigning solver to puzzle."""
         # Test
@@ -136,8 +141,8 @@ class TestAssignSolverToPuzzle:
             123, 456, mock_conn.return_value, source="bigjimmybot"
         )
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.assign_solver_to_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.assign_solver_to_puzzle")
     def test_assign_solver_db_failure(self, mock_assign, mock_conn):
         """Test handling database failure when assigning solver."""
         # Mock database failure
@@ -153,8 +158,8 @@ class TestAssignSolverToPuzzle:
 class TestFetchLastSheetActivity:
     """Test _fetch_last_sheet_activity function."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_fetch_lastsheetact_success(self, mock_get_activity, mock_conn):
         """Test successfully fetching last sheet activity."""
         # Mock database response with datetime object
@@ -175,8 +180,8 @@ class TestFetchLastSheetActivity:
         assert isinstance(result["time"], dt)
         mock_get_activity.assert_called_once_with(123, mock_conn.return_value)
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_fetch_lastsheetact_none_result(self, mock_get_activity, mock_conn):
         """Test fetching last sheet activity when there's no activity (None)."""
         # Mock database returning None
@@ -189,8 +194,8 @@ class TestFetchLastSheetActivity:
         # Verify None is returned (valid state)
         assert result is None
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_fetch_lastsheetact_db_error(self, mock_get_activity, mock_conn):
         """Test handling database error."""
         # Mock database exception
@@ -203,8 +208,8 @@ class TestFetchLastSheetActivity:
         # Verify None returned on error
         assert result is None
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_fetch_lastsheetact_connection_failure(self, mock_get_activity, mock_conn):
         """Test handling connection failure."""
         # Mock connection failure
@@ -221,8 +226,8 @@ class TestFetchLastSheetActivity:
 class TestUpdateSheetCount:
     """Test _update_sheet_count function."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.update_puzzle_field')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.update_puzzle_field")
     def test_update_when_count_changed(self, mock_update, mock_conn):
         """Test updating sheet count when it has changed."""
         # Test with changed count
@@ -236,8 +241,8 @@ class TestUpdateSheetCount:
             123, "sheetcount", 47, mock_conn.return_value
         )
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.update_puzzle_field')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.update_puzzle_field")
     def test_skip_update_when_count_unchanged(self, mock_update, mock_conn):
         """Test skipping update when sheet count hasn't changed."""
         # Test with unchanged count
@@ -253,16 +258,18 @@ class TestUpdateSheetCount:
 class TestCheckAbandonedPuzzle:
     """Test _check_abandoned_puzzle function."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_activity_for_puzzle')
-    def test_puzzle_with_current_solvers_not_abandoned(self, mock_get_activity, mock_conn):
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_activity_for_puzzle")
+    def test_puzzle_with_current_solvers_not_abandoned(
+        self, mock_get_activity, mock_conn
+    ):
         """Test that puzzles with current solvers are not marked abandoned."""
         # Puzzle with solvers assigned
         puzzle = {
             "id": 123,
             "name": "TestPuzzle",
             "cursolvers": "Alice, Bob",
-            "status": "Being worked"
+            "status": "Being worked",
         }
 
         _check_abandoned_puzzle(puzzle, "test-thread")
@@ -270,14 +277,17 @@ class TestCheckAbandonedPuzzle:
         # Verify no database call was made for lastact
         mock_get_activity.assert_not_called()
 
-    @patch('bigjimmybot.configstruct', {
-        'BIGJIMMY_ABANDONED_TIMEOUT_MINUTES': '10',
-        'BIGJIMMY_ABANDONED_STATUS': 'Abandoned',
-    })
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.update_puzzle_field')
-    @patch('bigjimmybot.get_last_activity_for_puzzle')
-    @patch('bigjimmybot.datetime')
+    @patch(
+        "bigjimmybot.configstruct",
+        {
+            "BIGJIMMY_ABANDONED_TIMEOUT_MINUTES": "10",
+            "BIGJIMMY_ABANDONED_STATUS": "Abandoned",
+        },
+    )
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.update_puzzle_field")
+    @patch("bigjimmybot.get_last_activity_for_puzzle")
+    @patch("bigjimmybot.datetime")
     def test_puzzle_abandoned_after_timeout(
         self, mock_datetime, mock_get_activity, mock_update, mock_conn
     ):
@@ -300,7 +310,7 @@ class TestCheckAbandonedPuzzle:
             "id": 123,
             "name": "TestPuzzle",
             "cursolvers": "",  # No solvers assigned
-            "status": "Being worked"
+            "status": "Being worked",
         }
 
         _check_abandoned_puzzle(puzzle, "test-thread")
@@ -316,10 +326,10 @@ class TestCheckAbandonedPuzzle:
 class TestPuzzleProcessing:
     """Test _process_puzzle function."""
 
-    @patch('bigjimmybot._check_abandoned_puzzle')
-    @patch('bigjimmybot._process_sheet_activity')
-    @patch('bigjimmybot._update_sheet_count')
-    @patch('bigjimmybot._fetch_sheet_info')
+    @patch("bigjimmybot._check_abandoned_puzzle")
+    @patch("bigjimmybot._process_sheet_activity")
+    @patch("bigjimmybot._update_sheet_count")
+    @patch("bigjimmybot._fetch_sheet_info")
     def test_process_puzzle_calls_all_subfunctions(
         self, mock_fetch, mock_update, mock_activity, mock_abandoned
     ):
@@ -339,10 +349,10 @@ class TestPuzzleProcessing:
         mock_activity.assert_called_once()
         mock_abandoned.assert_called_once_with(puzzle, "test-thread")
 
-    @patch('bigjimmybot._check_abandoned_puzzle')
-    @patch('bigjimmybot._process_sheet_activity')
-    @patch('bigjimmybot._update_sheet_count')
-    @patch('bigjimmybot._fetch_sheet_info')
+    @patch("bigjimmybot._check_abandoned_puzzle")
+    @patch("bigjimmybot._process_sheet_activity")
+    @patch("bigjimmybot._update_sheet_count")
+    @patch("bigjimmybot._fetch_sheet_info")
     def test_process_puzzle_handles_errors_gracefully(
         self, mock_fetch, mock_update, mock_activity, mock_abandoned
     ):
@@ -364,8 +374,8 @@ class TestPuzzleProcessing:
 class TestEdgeCases:
     """Test edge cases and error handling."""
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_handle_db_exception(self, mock_get_activity, mock_conn):
         """Test handling database exception gracefully."""
         # Mock database exception
@@ -378,8 +388,8 @@ class TestEdgeCases:
         # Should return None instead of raising exception
         assert result is None
 
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_last_sheet_activity_for_puzzle')
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_last_sheet_activity_for_puzzle")
     def test_handle_empty_activity_result(self, mock_get_activity, mock_conn):
         """Test handling empty/None activity result from database."""
         # Mock database returning None (no activity)
@@ -396,12 +406,13 @@ class TestEdgeCases:
 class TestGetDbConnection:
     """Test _get_db_connection thread-local connection management."""
 
-    @patch('bigjimmybot.create_db_connection')
+    @patch("bigjimmybot.create_db_connection")
     def test_creates_new_connection(self, mock_create):
         """Test that a new connection is created when none exists."""
         # Clear any existing thread-local state
         import bigjimmybot
-        if hasattr(bigjimmybot._thread_local, 'db_conn'):
+
+        if hasattr(bigjimmybot._thread_local, "db_conn"):
             del bigjimmybot._thread_local.db_conn
 
         mock_conn = MagicMock()
@@ -412,7 +423,7 @@ class TestGetDbConnection:
         assert result == mock_conn
         mock_create.assert_called_once()
 
-    @patch('bigjimmybot.create_db_connection')
+    @patch("bigjimmybot.create_db_connection")
     def test_reuses_existing_connection(self, mock_create):
         """Test that an existing connection is reused via ping."""
         import bigjimmybot
@@ -443,16 +454,20 @@ class TestFetchSheetInfoErrorHandling:
         _sheet_skip_until.clear()
         bigjimmybot._last_activity_read_ok = bigjimmybot.time.monotonic()
 
-    @patch('bigjimmybot.repair_activity_sheet', return_value=False)
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.repair_activity_sheet", return_value=False)
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_error_flag_triggers_failure_tracking(self, mock_get_activity, mock_repair):
         """Test that error responses increment the failure counter."""
         mock_get_activity.return_value = {
-            "editors": [], "sheetcount": None, "error": True
+            "editors": [],
+            "sheetcount": None,
+            "error": True,
         }
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 1,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 1,
         }
 
         # Call 3 times — each should increment the counter
@@ -461,18 +476,22 @@ class TestFetchSheetInfoErrorHandling:
 
         assert _sheet_failure_counts["test_drive_id"] == 3
 
-    @patch('bigjimmybot.repair_activity_sheet')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.repair_activity_sheet")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_repair_attempted_after_threshold(self, mock_get_activity, mock_repair):
         """Test that repair is attempted after REPAIR_AFTER_FAILURES consecutive errors."""
         mock_get_activity.return_value = {
-            "editors": [], "sheetcount": None, "error": True
+            "editors": [],
+            "sheetcount": None,
+            "error": True,
         }
         mock_repair.return_value = True  # Repair succeeds
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 1,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 1,
         }
 
         # Call exactly REPAIR_AFTER_FAILURES times
@@ -484,15 +503,17 @@ class TestFetchSheetInfoErrorHandling:
         # Verify counter was reset after successful repair
         assert _sheet_failure_counts.get("test_drive_id", 0) == 0
 
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_skip_during_cooldown(self, mock_get_activity):
         """A sheet in its failure cooldown is not read at all."""
         _sheet_failure_counts["test_drive_id"] = _SKIP_AFTER_FAILURES
         _sheet_skip_until["test_drive_id"] = bigjimmybot.time.monotonic() + 600
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 1,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 1,
         }
 
         result, sheetenabled = _fetch_sheet_info(puzzle, "test-thread")
@@ -504,7 +525,7 @@ class TestFetchSheetInfoErrorHandling:
         assert result["editors"] == []
         assert sheetenabled == 1
 
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_success_resets_failure_count(self, mock_get_activity):
         """Test that successful responses reset the failure counter."""
         mock_get_activity.return_value = {
@@ -517,8 +538,10 @@ class TestFetchSheetInfoErrorHandling:
         _sheet_failure_counts["test_drive_id"] = 2
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 1,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 1,
         }
 
         result, sheetenabled = _fetch_sheet_info(puzzle, "test-thread")
@@ -535,16 +558,26 @@ class TestFetchSheetInfoTransientErrors:
     shut tracking off for good (audit finding H4)."""
 
     PUZZLE = {"id": 123, "name": "TestPuzzle", "drive_id": "d1", "sheetenabled": 1}
-    TRANSIENT = {"editors": [], "sheetcount": None, "error": True, "error_transient": True}
-    SHEET_ERROR = {"editors": [], "sheetcount": None, "error": True, "error_transient": False}
+    TRANSIENT = {
+        "editors": [],
+        "sheetcount": None,
+        "error": True,
+        "error_transient": True,
+    }
+    SHEET_ERROR = {
+        "editors": [],
+        "sheetcount": None,
+        "error": True,
+        "error_transient": False,
+    }
     OK = {"editors": [], "sheetcount": 2, "error": False, "error_transient": False}
 
     def setup_method(self):
         _sheet_failure_counts.clear()
         _sheet_skip_until.clear()
 
-    @patch('bigjimmybot.repair_activity_sheet')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.repair_activity_sheet")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_outage_never_triggers_repair(self, mock_get, mock_repair):
         bigjimmybot._last_activity_read_ok = None  # nothing has read lately
         mock_get.return_value = self.TRANSIENT
@@ -554,8 +587,8 @@ class TestFetchSheetInfoTransientErrors:
         assert _sheet_failure_counts.get("d1", 0) == 0
         assert "d1" not in _sheet_skip_until
 
-    @patch('bigjimmybot.repair_activity_sheet')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.repair_activity_sheet")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_outage_right_after_boot_is_not_counted(self, mock_get, mock_repair):
         """monotonic() counts from boot: a task that starts into an outage
         must not mistake "never read" for "read just now"."""
@@ -567,9 +600,11 @@ class TestFetchSheetInfoTransientErrors:
         mock_repair.assert_not_called()
         assert _sheet_failure_counts.get("d1", 0) == 0
 
-    @patch('bigjimmybot.repair_activity_sheet', return_value=False)
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
-    def test_transient_error_counts_while_google_is_healthy(self, mock_get, mock_repair):
+    @patch("bigjimmybot.repair_activity_sheet", return_value=False)
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
+    def test_transient_error_counts_while_google_is_healthy(
+        self, mock_get, mock_repair
+    ):
         """Other sheets reading fine means this sheet is the problem."""
         bigjimmybot._last_activity_read_ok = bigjimmybot.time.monotonic()
         mock_get.return_value = self.TRANSIENT
@@ -577,17 +612,19 @@ class TestFetchSheetInfoTransientErrors:
             _fetch_sheet_info(self.PUZZLE, "t")
         mock_repair.assert_called_once()
 
-    @patch('bigjimmybot.repair_activity_sheet', return_value=False)
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
-    def test_sheet_error_counts_even_without_recent_success(self, mock_get, mock_repair):
+    @patch("bigjimmybot.repair_activity_sheet", return_value=False)
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
+    def test_sheet_error_counts_even_without_recent_success(
+        self, mock_get, mock_repair
+    ):
         bigjimmybot._last_activity_read_ok = None
         mock_get.return_value = self.SHEET_ERROR
         for _ in range(_REPAIR_AFTER_FAILURES):
             _fetch_sheet_info(self.PUZZLE, "t")
         mock_repair.assert_called_once()
 
-    @patch('bigjimmybot.repair_activity_sheet', return_value=False)
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.repair_activity_sheet", return_value=False)
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_cooldown_expires_and_success_clears_it(self, mock_get, mock_repair):
         mock_get.return_value = self.SHEET_ERROR
         for _ in range(_SKIP_AFTER_FAILURES):
@@ -606,7 +643,7 @@ class TestFetchSheetInfoTransientErrors:
         assert "d1" not in _sheet_failure_counts
         assert "d1" not in _sheet_skip_until
 
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_success_marks_google_healthy(self, mock_get):
         bigjimmybot._last_activity_read_ok = None
         mock_get.return_value = self.OK
@@ -617,10 +654,12 @@ class TestFetchSheetInfoTransientErrors:
 class TestFetchSheetInfoProbe:
     """Test _fetch_sheet_info probe behavior when sheetenabled=0."""
 
-    @patch('bigjimmybot.update_puzzle_field')
-    @patch('bigjimmybot._get_db_connection')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
-    def test_probe_promotes_when_hidden_sheet_has_data(self, mock_get_activity, mock_conn, mock_update):
+    @patch("bigjimmybot.update_puzzle_field")
+    @patch("bigjimmybot._get_db_connection")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
+    def test_probe_promotes_when_hidden_sheet_has_data(
+        self, mock_get_activity, mock_conn, mock_update
+    ):
         """When sheetenabled=0 but hidden sheet returns data, promote to sheetenabled=1."""
         mock_get_activity.return_value = {
             "editors": [{"solvername": "alice", "timestamp": 1234567890}],
@@ -629,8 +668,10 @@ class TestFetchSheetInfoProbe:
         }
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 0,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 0,
         }
 
         result, sheetenabled = _fetch_sheet_info(puzzle, "test-thread")
@@ -639,14 +680,20 @@ class TestFetchSheetInfoProbe:
         assert sheetenabled == 1
         assert len(result["editors"]) == 1
         # Should update DB to set sheetenabled=1
-        mock_update.assert_called_once_with(123, "sheetenabled", 1, mock_conn.return_value)
+        mock_update.assert_called_once_with(
+            123, "sheetenabled", 1, mock_conn.return_value
+        )
 
-    @patch('bigjimmybot.get_puzzle_sheet_info_legacy')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
-    def test_probe_falls_back_to_legacy_when_no_hidden_sheet(self, mock_get_activity, mock_get_legacy):
+    @patch("bigjimmybot.get_puzzle_sheet_info_legacy")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
+    def test_probe_falls_back_to_legacy_when_no_hidden_sheet(
+        self, mock_get_activity, mock_get_legacy
+    ):
         """When sheetenabled=0 and hidden sheet has no data, fall back to legacy."""
         mock_get_activity.return_value = {
-            "editors": [], "sheetcount": None, "error": False,
+            "editors": [],
+            "sheetcount": None,
+            "error": False,
         }
         mock_get_legacy.return_value = {
             "revisions": [{"modifiedTime": "2026-02-12T01:00:00.000Z"}],
@@ -655,8 +702,10 @@ class TestFetchSheetInfoProbe:
         }
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 0,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 0,
         }
 
         result, sheetenabled = _fetch_sheet_info(puzzle, "test-thread")
@@ -666,20 +715,26 @@ class TestFetchSheetInfoProbe:
         assert "revisions" in result
         mock_get_legacy.assert_called_once()
 
-    @patch('bigjimmybot.get_puzzle_sheet_info_legacy')
-    @patch('bigjimmybot.get_puzzle_sheet_info_activity')
+    @patch("bigjimmybot.get_puzzle_sheet_info_legacy")
+    @patch("bigjimmybot.get_puzzle_sheet_info_activity")
     def test_probe_falls_back_on_error(self, mock_get_activity, mock_get_legacy):
         """When sheetenabled=0 and hidden sheet returns error, fall back to legacy."""
         mock_get_activity.return_value = {
-            "editors": [], "sheetcount": None, "error": True,
+            "editors": [],
+            "sheetcount": None,
+            "error": True,
         }
         mock_get_legacy.return_value = {
-            "revisions": [], "sheetcount": 2, "error": False,
+            "revisions": [],
+            "sheetcount": 2,
+            "error": False,
         }
 
         puzzle = {
-            "id": 123, "name": "TestPuzzle",
-            "drive_id": "test_drive_id", "sheetenabled": 0,
+            "id": 123,
+            "name": "TestPuzzle",
+            "drive_id": "test_drive_id",
+            "sheetenabled": 0,
         }
 
         result, sheetenabled = _fetch_sheet_info(puzzle, "test-thread")

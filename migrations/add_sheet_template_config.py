@@ -63,7 +63,9 @@ def run(conn):
     for key, value in NEW_KEYS.items():
         cursor.execute("SELECT `key` FROM config WHERE `key` = %s", (key,))
         if not cursor.fetchone():
-            cursor.execute("INSERT INTO config (`key`, val) VALUES (%s, %s)", (key, value))
+            cursor.execute(
+                "INSERT INTO config (`key`, val) VALUES (%s, %s)", (key, value)
+            )
             inserted.append(key)
     if inserted:
         parts.append(f"added config keys: {', '.join(inserted)}")
@@ -75,7 +77,9 @@ def run(conn):
             metadata = json.loads(row["val"])
         except Exception as e:
             conn.commit()
-            return False, "; ".join(parts + [f"METRICS_METADATA is not valid JSON: {e}"])
+            return False, "; ".join(
+                parts + [f"METRICS_METADATA is not valid JSON: {e}"]
+            )
         added = [k for k in NEW_METRICS if k not in metadata]
         for k in added:
             metadata[k] = NEW_METRICS[k]

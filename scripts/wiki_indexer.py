@@ -114,7 +114,9 @@ def parse_wiki_namespaces(value):
     return tuple(namespaces) or DEFAULT_WIKI_NAMESPACES
 
 
-def get_all_wiki_pages(wiki_url, exclude_prefixes=None, namespaces=DEFAULT_WIKI_NAMESPACES):
+def get_all_wiki_pages(
+    wiki_url, exclude_prefixes=None, namespaces=DEFAULT_WIKI_NAMESPACES
+):
     """Fetch all page titles from MediaWiki, across the given namespaces."""
     debug_log(3, f"Fetching page list from {wiki_url} (namespaces {list(namespaces)})")
 
@@ -146,7 +148,9 @@ def get_all_wiki_pages(wiki_url, exclude_prefixes=None, namespaces=DEFAULT_WIKI_
                 # Skip excluded pages
                 skip = False
                 for prefix in exclude_prefixes:
-                    if title.startswith(prefix) or title.lower().startswith(prefix.lower()):
+                    if title.startswith(prefix) or title.lower().startswith(
+                        prefix.lower()
+                    ):
                         debug_log(4, f"Skipping excluded page: {title}")
                         skip = True
                         break
@@ -372,7 +376,9 @@ def index_wiki(config, full_reindex=False):
         "description": "MediaWiki page chunks for RAG",
         "embedding_model": embedding_model_id(embedding_model),
     }
-    collection = client.get_or_create_collection(name=collection_name, metadata=collection_metadata)
+    collection = client.get_or_create_collection(
+        name=collection_name, metadata=collection_metadata
+    )
     indexed_with = (collection.metadata or {}).get("embedding_model")
     if indexed_with and indexed_with != collection_metadata["embedding_model"]:
         debug_log(
@@ -385,12 +391,19 @@ def index_wiki(config, full_reindex=False):
     if not indexed_with:
         # Pre-existing index from before the model was recorded: stamp it with
         # the model that built it (the old hardcoded default).
-        collection.modify(metadata={**(collection.metadata or {}), "embedding_model": embedding_model_id(DEFAULT_EMBEDDING_MODEL)})
+        collection.modify(
+            metadata={
+                **(collection.metadata or {}),
+                "embedding_model": embedding_model_id(DEFAULT_EMBEDDING_MODEL),
+            }
+        )
 
     # Fetch all wiki pages
     try:
         pages = get_all_wiki_pages(
-            wiki_url, exclude_prefixes, parse_wiki_namespaces(config.get("WIKI_NAMESPACES"))
+            wiki_url,
+            exclude_prefixes,
+            parse_wiki_namespaces(config.get("WIKI_NAMESPACES")),
         )
     except Exception as e:
         debug_log(1, f"Error fetching wiki pages: {e}")

@@ -73,10 +73,7 @@ def is_mysql_client():
     """Detect if mysqldump is MySQL (not MariaDB) client"""
     try:
         result = subprocess.run(
-            ["mysqldump", "--version"],
-            capture_output=True,
-            text=True,
-            check=True
+            ["mysqldump", "--version"], capture_output=True, text=True, check=True
         )
         # MySQL client will have "MySQL" in version, MariaDB will have "MariaDB"
         return "MariaDB" not in result.stdout
@@ -149,13 +146,15 @@ def dump_table(config, table_name, output_file):
     if is_mysql_client():
         cmd.append("--set-gtid-purged=OFF")
 
-    cmd.extend([
-        "--add-drop-table",
-        config["MYSQL"]["DATABASE"],
-        table_name,
-        "-r",
-        str(output_file),
-    ])
+    cmd.extend(
+        [
+            "--add-drop-table",
+            config["MYSQL"]["DATABASE"],
+            table_name,
+            "-r",
+            str(output_file),
+        ]
+    )
 
     return run_command(cmd, f"Failed to dump table {table_name}")
 
@@ -197,13 +196,16 @@ def dump_query_csv(config, query, output_file, label):
     debug_log(f"Writing {label} CSV to {output_file}")
     cmd = [
         "mysql",
-        "-h", config["MYSQL"]["HOST"],
-        "-u", config["MYSQL"]["USERNAME"],
+        "-h",
+        config["MYSQL"]["HOST"],
+        "-u",
+        config["MYSQL"]["USERNAME"],
         f"-p{config['MYSQL']['PASSWORD']}",
         *mysql_cli_tls_args(config),
         "--batch",  # tab-separated with escaping; do NOT add --raw
         config["MYSQL"]["DATABASE"],
-        "-e", query,
+        "-e",
+        query,
     ]
     debug_log(f"Running command: {' '.join(_redact(cmd))}")
     try:
@@ -251,18 +253,20 @@ def dump_full_database(config, output_file):
     if is_mysql_client():
         cmd.append("--set-gtid-purged=OFF")
 
-    cmd.extend([
-        # Stored functions are NOT dumped by default, and all three views call
-        # them -- without this the backup restores to a broken database.
-        "--routines",
-        # Consistent snapshot without locking (everything is InnoDB).
-        "--single-transaction",
-        "--add-drop-database",
-        "--databases",
-        config["MYSQL"]["DATABASE"],
-        "-r",
-        str(output_file),
-    ])
+    cmd.extend(
+        [
+            # Stored functions are NOT dumped by default, and all three views call
+            # them -- without this the backup restores to a broken database.
+            "--routines",
+            # Consistent snapshot without locking (everything is InnoDB).
+            "--single-transaction",
+            "--add-drop-database",
+            "--databases",
+            config["MYSQL"]["DATABASE"],
+            "-r",
+            str(output_file),
+        ]
+    )
 
     return run_command(cmd, "Failed to dump full database")
 
@@ -283,13 +287,13 @@ def drop_all_views(config):
         "-N",  # No column names
         "-B",  # Batch mode
         "-e",
-        "SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE();"
+        "SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE();",
     ]
 
     try:
         # Get list of views
         result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-        views = result.stdout.strip().split('\n')
+        views = result.stdout.strip().split("\n")
         views = [v.strip() for v in views if v.strip()]
 
         if not views:
@@ -308,9 +312,9 @@ def drop_all_views(config):
                 config["MYSQL"]["USERNAME"],
                 f"-p{config['MYSQL']['PASSWORD']}",
                 *mysql_cli_tls_args(config),
-                        config["MYSQL"]["DATABASE"],
+                config["MYSQL"]["DATABASE"],
                 "-e",
-                f"DROP VIEW IF EXISTS `{view}`;"
+                f"DROP VIEW IF EXISTS `{view}`;",
             ]
             subprocess.run(drop_cmd, capture_output=True, text=True, check=True)
             debug_log(f"Dropped view: {view}")
@@ -345,11 +349,18 @@ def load_sql_file(config, sql_file):
         # Remove DEFINER clauses (common in views/stored procedures)
         # This is necessary for AWS RDS which doesn't grant SYSTEM_USER privilege
         import re
-        sql_content = re.sub(r'DEFINER\s*=\s*`[^`]+`@`[^`]+`\s*', '', sql_content, flags=re.IGNORECASE)
+
+        sql_content = re.sub(
+            r"DEFINER\s*=\s*`[^`]+`@`[^`]+`\s*", "", sql_content, flags=re.IGNORECASE
+        )
 
         # Execute the modified SQL
         process = subprocess.Popen(
-            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         stdout, stderr = process.communicate(input=sql_content)
 
@@ -363,18 +374,20 @@ def load_sql_file(config, sql_file):
         return False
 
 
-
 def imds(path):
     """Read one EC2 instance-metadata path (IMDSv2). Raises off EC2."""
     import urllib.request
 
     req = urllib.request.Request(
-        "http://169.254.169.254/latest/api/token", method="PUT",
-        headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"})
+        "http://169.254.169.254/latest/api/token",
+        method="PUT",
+        headers={"X-aws-ec2-metadata-token-ttl-seconds": "60"},
+    )
     token = urllib.request.urlopen(req, timeout=2).read().decode()
     req = urllib.request.Request(
         "http://169.254.169.254/latest/" + path,
-        headers={"X-aws-ec2-metadata-token": token})
+        headers={"X-aws-ec2-metadata-token": token},
+    )
     return urllib.request.urlopen(req, timeout=2).read().decode()
 
 
@@ -400,7 +413,9 @@ def upload_backups_to_s3(backup_dir, label):
     try:
         region = json.loads(imds("dynamic/instance-identity/document"))["region"]
     except Exception:
-        debug_log("Not running on EC2 (no instance metadata); skipping S3 backup upload")
+        debug_log(
+            "Not running on EC2 (no instance metadata); skipping S3 backup upload"
+        )
         return None
 
     prefix = f"s3://{S3_BACKUP_BUCKET}/db/{label}"
@@ -411,12 +426,22 @@ def upload_backups_to_s3(backup_dir, label):
         gz_path = sql_file.with_suffix(sql_file.suffix + ".gz")
         with open(sql_file, "rb") as src, gzip.open(gz_path, "wb") as dst:
             shutil.copyfileobj(src, dst)
-        debug_log(f"Uploading {gz_path.name} ({gz_path.stat().st_size} bytes) to {prefix}/")
+        debug_log(
+            f"Uploading {gz_path.name} ({gz_path.stat().st_size} bytes) to {prefix}/"
+        )
         subprocess.run(
-            ["aws", "--region", region, "s3", "cp", str(gz_path),
-             f"{prefix}/{gz_path.name}",
-             "--sse", "AES256",
-             "--only-show-errors"],
+            [
+                "aws",
+                "--region",
+                region,
+                "s3",
+                "cp",
+                str(gz_path),
+                f"{prefix}/{gz_path.name}",
+                "--sse",
+                "AES256",
+                "--only-show-errors",
+            ],
             check=True,
         )
         gz_path.unlink()
@@ -448,70 +473,99 @@ def snapshot_tsdb_volume(label: str):
 
     aws = ["aws", "--region", region, "--output", "json"]
     out = subprocess.run(
-        aws + ["ec2", "describe-volumes", "--filters",
-               f"Name=attachment.instance-id,Values={instance_id}",
-               "Name=tag:Name,Values=puzzleboss-prometheus-data"],
-        capture_output=True, text=True, check=True).stdout
+        aws
+        + [
+            "ec2",
+            "describe-volumes",
+            "--filters",
+            f"Name=attachment.instance-id,Values={instance_id}",
+            "Name=tag:Name,Values=puzzleboss-prometheus-data",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     vols = json.loads(out)["Volumes"]
     if not vols:
-        raise RuntimeError("no volume tagged puzzleboss-prometheus-data is attached to this instance")
+        raise RuntimeError(
+            "no volume tagged puzzleboss-prometheus-data is attached to this instance"
+        )
     vol_id = vols[0]["VolumeId"]
     mount = "/var/lib/prometheus"
 
     frozen = False
     if os.geteuid() == 0:
         subprocess.run(["sync"], check=False)
-        frozen = subprocess.run(["fsfreeze", "-f", mount], capture_output=True).returncode == 0
+        frozen = (
+            subprocess.run(["fsfreeze", "-f", mount], capture_output=True).returncode
+            == 0
+        )
         if not frozen:
-            debug_log(f"fsfreeze of {mount} failed; taking a crash-consistent snapshot instead")
+            debug_log(
+                f"fsfreeze of {mount} failed; taking a crash-consistent snapshot instead"
+            )
     else:
         debug_log("not root; taking a crash-consistent snapshot (no fsfreeze)")
     try:
         out = subprocess.run(
-            aws + ["ec2", "create-snapshot", "--volume-id", vol_id,
-                   "--description", f"puzzleboss Prometheus TSDB archive ({label})",
-                   "--tag-specifications",
-                   "ResourceType=snapshot,Tags=["
-                   f"{{Key=Name,Value=puzzleboss-prometheus-{label}}},"
-                   "{Key=Project,Value=puzzleboss},"
-                   "{Key=Purpose,Value=hunt-telemetry-archive}]"],
-            capture_output=True, text=True, check=True).stdout
+            aws
+            + [
+                "ec2",
+                "create-snapshot",
+                "--volume-id",
+                vol_id,
+                "--description",
+                f"puzzleboss Prometheus TSDB archive ({label})",
+                "--tag-specifications",
+                "ResourceType=snapshot,Tags=["
+                f"{{Key=Name,Value=puzzleboss-prometheus-{label}}},"
+                "{Key=Project,Value=puzzleboss},"
+                "{Key=Purpose,Value=hunt-telemetry-archive}]",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
     finally:
         if frozen:
             subprocess.run(["fsfreeze", "-u", mount], check=False)
     snap_id = json.loads(out)["SnapshotId"]
-    debug_log(f"TSDB snapshot started: {snap_id} of {vol_id} (completes in the background)")
+    debug_log(
+        f"TSDB snapshot started: {snap_id} of {vol_id} (completes in the background)"
+    )
     return snap_id
+
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description='Reset hunt database (DESTRUCTIVE)')
+
+    parser = argparse.ArgumentParser(description="Reset hunt database (DESTRUCTIVE)")
     parser.add_argument(
-        '--yes-i-am-sure-i-want-to-destroy-all-data',
-        action='store_true',
-        help='Bypass interactive confirmation (DANGEROUS - for automated testing only)'
+        "--yes-i-am-sure-i-want-to-destroy-all-data",
+        action="store_true",
+        help="Bypass interactive confirmation (DANGEROUS - for automated testing only)",
     )
     parser.add_argument(
-        '--tsdb-snapshot-only',
-        action='store_true',
-        help='Only snapshot the Prometheus data volume (non-destructive). Run this right after a hunt.'
+        "--tsdb-snapshot-only",
+        action="store_true",
+        help="Only snapshot the Prometheus data volume (non-destructive). Run this right after a hunt.",
     )
     parser.add_argument(
-        '--skip-tsdb-snapshot',
-        action='store_true',
-        help='Reset without snapshotting the Prometheus data volume'
+        "--skip-tsdb-snapshot",
+        action="store_true",
+        help="Reset without snapshotting the Prometheus data volume",
     )
     parser.add_argument(
-        '--skip-s3-backup',
-        action='store_true',
-        help='Reset without copying the database backups to S3 (they then exist '
-             'only on this server, and a rebuild discards them)'
+        "--skip-s3-backup",
+        action="store_true",
+        help="Reset without copying the database backups to S3 (they then exist "
+        "only on this server, and a rebuild discards them)",
     )
     parser.add_argument(
-        '--api-url',
-        default=os.environ.get('PUZZLEBOSS_API_URL'),
-        help='Base URL of the Flask API for the post-reset cache flush '
-             '(default: $PUZZLEBOSS_API_URL, else API.APIURI from puzzleboss.yaml)'
+        "--api-url",
+        default=os.environ.get("PUZZLEBOSS_API_URL"),
+        help="Base URL of the Flask API for the post-reset cache flush "
+        "(default: $PUZZLEBOSS_API_URL, else API.APIURI from puzzleboss.yaml)",
     )
     args = parser.parse_args()
 
@@ -607,7 +661,9 @@ def main():
             s3_prefix = upload_backups_to_s3(backup_dir, timestamp)
         except Exception as e:
             print(f"Failed to upload backups to S3: {e}")
-            print("Aborting. Re-run with --skip-s3-backup to reset without an off-server copy.")
+            print(
+                "Aborting. Re-run with --skip-s3-backup to reset without an off-server copy."
+            )
             sys.exit(1)
 
     # Archive the Prometheus data volume before touching anything. Abort on a
@@ -635,7 +691,7 @@ def main():
         f"-p{config['MYSQL']['PASSWORD']}",
         *mysql_cli_tls_args(config),
         "-e",
-        f"DROP DATABASE IF EXISTS {config['MYSQL']['DATABASE']}; CREATE DATABASE {config['MYSQL']['DATABASE']};"
+        f"DROP DATABASE IF EXISTS {config['MYSQL']['DATABASE']}; CREATE DATABASE {config['MYSQL']['DATABASE']};",
     ]
 
     try:
@@ -666,7 +722,9 @@ def main():
     # Flush Redis: the /all blob self-heals in 15s, but the lastact hash is
     # never invalidated by the app and puzzle ids restart after a reset, so
     # without this the new hunt's puzzles would show last hunt's activity.
-    api_base = args.api_url or config.get("API", {}).get("APIURI", "http://localhost:5000")
+    api_base = args.api_url or config.get("API", {}).get(
+        "APIURI", "http://localhost:5000"
+    )
     debug_log(f"Flushing cache via {api_base}/cache/flush ...")
     cache_flushed = False
     try:
@@ -675,7 +733,9 @@ def main():
             debug_log("Cache flushed")
             cache_flushed = True
         else:
-            debug_log(f"Warning: cache flush returned status {resp.status_code}: {resp.text[:200]}")
+            debug_log(
+                f"Warning: cache flush returned status {resp.status_code}: {resp.text[:200]}"
+            )
     except Exception as e:
         debug_log(f"Warning: could not reach the API to flush the cache: {e}")
     if not cache_flushed:
@@ -688,13 +748,19 @@ def main():
     print("\nHunt reset completed successfully!")
     print(f"Backups saved in: {backup_dir}")
     if tsdb_snapshot:
-        print(f"Prometheus TSDB snapshot: {tsdb_snapshot} (EBS, tagged Purpose=hunt-telemetry-archive)")
+        print(
+            f"Prometheus TSDB snapshot: {tsdb_snapshot} (EBS, tagged Purpose=hunt-telemetry-archive)"
+        )
     print(f"Full database backup: {full_backup_file}")
     print(f"Readable archive: {backup_dir}/puzzle_view.csv, {backup_dir}/activity.csv")
     if s3_prefix:
-        print(f"Off-server copy: {s3_prefix}/ (SSE-S3 encrypted; restoring is an admin action)")
+        print(
+            f"Off-server copy: {s3_prefix}/ (SSE-S3 encrypted; restoring is an admin action)"
+        )
     else:
-        print("NOTE: no off-server copy was made -- these backups live only on this server.")
+        print(
+            "NOTE: no off-server copy was made -- these backups live only on this server."
+        )
 
 
 if __name__ == "__main__":

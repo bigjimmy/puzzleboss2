@@ -8,6 +8,7 @@ under www/ instead; this test keeps a remote script from creeping back in.
 It also keeps every module importing Vue from the SAME path: two different
 URLs are two Vue instances, and refs made by one are not reactive in the other.
 """
+
 import glob
 import os
 import re
@@ -16,9 +17,9 @@ WWW = os.path.join(os.path.dirname(__file__), "..", "www")
 VENDORED = re.compile(r"(\.min\.js|vue\.(esm-browser|global)\.prod\.js)$")
 
 REMOTE_SCRIPT = re.compile(
-    r"""<script[^>]*\bsrc\s*=\s*["'](?:https?:)?//"""       # <script src="https://...">
-    r"""|\bfrom\s+["']https?://"""                           # import ... from 'https://...'
-    r"""|\bimport\s*\(\s*["']https?://"""                    # import('https://...')
+    r"""<script[^>]*\bsrc\s*=\s*["'](?:https?:)?//"""  # <script src="https://...">
+    r"""|\bfrom\s+["']https?://"""  # import ... from 'https://...'
+    r"""|\bimport\s*\(\s*["']https?://"""  # import('https://...')
     r"""|<link[^>]*\bhref\s*=\s*["'](?:https?:)?//[^"']*\.css""",  # remote stylesheet
     re.IGNORECASE,
 )
@@ -26,7 +27,9 @@ VUE_IMPORT = re.compile(r"""\bfrom\s+["']([^"']*vue[^"']*)["']""")
 
 
 def _sources():
-    for path in sorted(glob.glob(os.path.join(WWW, "*.php")) + glob.glob(os.path.join(WWW, "*.js"))):
+    for path in sorted(
+        glob.glob(os.path.join(WWW, "*.php")) + glob.glob(os.path.join(WWW, "*.js"))
+    ):
         if not VENDORED.search(path):
             with open(path, encoding="utf-8") as fh:
                 yield os.path.basename(path), fh.read()

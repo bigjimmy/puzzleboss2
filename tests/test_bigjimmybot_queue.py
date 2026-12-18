@@ -30,20 +30,24 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 def bjb():
     """Import bigjimmybot with its DB/Google dependencies stubbed, restoring
     sys.modules afterwards so other test files still see the real pblib."""
-    saved = {n: sys.modules.get(n) for n in
-             ("MySQLdb", "MySQLdb.cursors", "pbgooglelib", "pblib")}
+    saved = {
+        n: sys.modules.get(n)
+        for n in ("MySQLdb", "MySQLdb.cursors", "pbgooglelib", "pblib")
+    }
     sys.modules["MySQLdb"] = MagicMock()
     sys.modules["MySQLdb.cursors"] = MagicMock()
     sys.modules["pbgooglelib"] = MagicMock()
     pblib_mock = MagicMock()
-    pblib_mock.config = {"MYSQL": {"HOST": "h", "USERNAME": "u",
-                                   "PASSWORD": "p", "DATABASE": "d"}}
+    pblib_mock.config = {
+        "MYSQL": {"HOST": "h", "USERNAME": "u", "PASSWORD": "p", "DATABASE": "d"}
+    }
     pblib_mock.configstruct = {"BIGJIMMY_AUTOASSIGN": "true"}
     pblib_mock.debug_log = lambda level, msg: None
     sys.modules["pblib"] = pblib_mock
     if isinstance(sys.modules.get("bigjimmybot"), MagicMock):
         del sys.modules["bigjimmybot"]
     import bigjimmybot as mod
+
     yield mod
     for name, orig in saved.items():
         if orig is None:
@@ -54,16 +58,20 @@ def bjb():
 
 def _run_worker(bjb, q, processed, fail_on=(), timeout=5):
     """Run the loop in a thread until the queue drains, then stop it."""
+
     def fake_process(puzzle, threadname):
         processed.append(puzzle["name"])
         if puzzle["name"] in fail_on:
             raise RuntimeError(f"boom on {puzzle['name']}")
 
     bjb.EXIT_FLAG = 0
-    with patch.object(bjb, "_process_puzzle", fake_process), \
-         patch.object(bjb, "debug_log", lambda *a, **k: None):
-        t = threading.Thread(target=bjb._check_puzzle_from_queue,
-                             args=("testthread", q), daemon=True)
+    with (
+        patch.object(bjb, "_process_puzzle", fake_process),
+        patch.object(bjb, "debug_log", lambda *a, **k: None),
+    ):
+        t = threading.Thread(
+            target=bjb._check_puzzle_from_queue, args=("testthread", q), daemon=True
+        )
         t.start()
         deadline = time.time() + timeout
         while q.unfinished_tasks and time.time() < deadline:
@@ -93,7 +101,11 @@ def test_a_failing_puzzle_does_not_stall_the_queue(bjb):
         q.put({"name": n})
     processed = []
     _run_worker(bjb, q, processed, fail_on=("bad",))
-    assert processed == ["ok1", "bad", "ok2"], "a raising puzzle must not stop the worker"
+    assert processed == [
+        "ok1",
+        "bad",
+        "ok2",
+    ], "a raising puzzle must not stop the worker"
     assert q.unfinished_tasks == 0, "task_done() must run even when processing raised"
     q.join()  # would hang if the count were wrong
 
@@ -106,7 +118,9 @@ def test_more_items_than_the_production_queue_bound(bjb):
     for i in range(400):
         q.put({"name": f"p{i}"})
     processed = []
-    _run_worker(bjb, q, processed, fail_on={f"p{i}" for i in range(0, 400, 7)}, timeout=10)
+    _run_worker(
+        bjb, q, processed, fail_on={f"p{i}" for i in range(0, 400, 7)}, timeout=10
+    )
     assert len(processed) == 400
     assert q.unfinished_tasks == 0
 
@@ -126,10 +140,13 @@ def test_empty_queue_blocks_instead_of_spinning(bjb):
         return real_get(*a, **kw)
 
     bjb.EXIT_FLAG = 0
-    with patch.object(bjb, "debug_log", lambda *a, **k: None), \
-         patch.object(q, "get", counting_get):
-        t = threading.Thread(target=bjb._check_puzzle_from_queue,
-                             args=("idlethread", q), daemon=True)
+    with (
+        patch.object(bjb, "debug_log", lambda *a, **k: None),
+        patch.object(q, "get", counting_get),
+    ):
+        t = threading.Thread(
+            target=bjb._check_puzzle_from_queue, args=("idlethread", q), daemon=True
+        )
         t.start()
         time.sleep(2.2)
         bjb.EXIT_FLAG = 1
@@ -147,4 +164,6 @@ def test_exit_flag_stops_a_busy_worker(bjb):
     processed = []
     t = _run_worker(bjb, q, processed)
     assert not t.is_alive()
-    assert bjb._check_puzzle_from_queue.__doc__, "keep the docstring; it explains the fix"
+    assert (
+        bjb._check_puzzle_from_queue.__doc__
+    ), "keep the docstring; it explains the fix"
