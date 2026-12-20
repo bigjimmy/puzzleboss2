@@ -49,8 +49,8 @@ FROM public.ecr.aws/docker/library/python:3.11-slim
 
 # The build reuses a registry layer cache, so the apt layer below never picks
 # up security updates on its own. Bump this date to force a fresh apt-get
-# (last: 2026-12-11, apache2, openssl and glibc security updates).
-ARG APT_REFRESH=2026-12-11
+# (last: 2026-12-18, php8.4 and passwd security updates).
+ARG APT_REFRESH=2026-12-18
 
 # Install runtime system packages (no compilers)
 # The upgrade applies fixes to packages the python base image already ships
